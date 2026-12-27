@@ -46,14 +46,14 @@ jobs:
           grep -q . notes.md || { echo "CHANGELOG.md has no section for this version"; exit 1; }
       - uses: actions/download-artifact@v8
         with:
-          path: files
+          path: out
           merge-multiple: true
       - run: sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
-        working-directory: files
+        working-directory: out
       - uses: actions/attest-build-provenance@v4
         if: ${{ !github.event.repository.private }}
         with:
-          subject-path: files/*
-      - run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md files/*
+          subject-path: out/*
+      - run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md out/*
         env:
           GH_TOKEN: ${{ github.token }}
