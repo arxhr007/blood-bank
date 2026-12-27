@@ -1,0 +1,11 @@
+{
+  "about": "Copies files and folders",
+  "group": "files",
+  "like": [
+    "cp"
+  ],
+  "ask_first": "cp",
+  "systems": [
+    "linux"
+  ]
+}

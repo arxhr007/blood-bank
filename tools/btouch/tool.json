@@ -1,0 +1,11 @@
+{
+  "about": "Makes empty files and sets times",
+  "group": "files",
+  "like": [
+    "touch"
+  ],
+  "alias": "touch",
+  "systems": [
+    "linux"
+  ]
+}

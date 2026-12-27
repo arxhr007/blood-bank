@@ -3,6 +3,7 @@
 # rest built from the pinned official source. Everything downloaded is checked against a SHA-256.
 set -eu
 cd "$(dirname "$0")"
+. scripts/system.sh
 ver=0.0.25
 src_sha=26bbe6ab2fc277aca02817b9020e592d89e1af0b32552dfbc6a0aa7e460205ca
 from_source="bbat:bbat bbench:bbench bfzf:bfzf bhash:bhash bmd:bmd bsed:bsed bwc:bwc blood-loc:blood_loc blood-sd:blood_sd"
@@ -17,11 +18,16 @@ get() { # address, SHA-256, file
     mv "$3.part" "$3"
 }
 
-grep -v '^#' official.txt | while read -r name version sha url; do
-    get "$url" "$sha" "$cache/$name-$version.tar.gz"
-    tar -xzf "$cache/$name-$version.tar.gz" -C bin "./$name" 2>/dev/null || tar -xzf "$cache/$name-$version.tar.gz" -C bin "$name"
+while read -r name version for sha url; do
+    [ "$for" = "$system" ] || continue
+    file="$cache/$name-$version-$system.${url##*.}"
+    get "$url" "$sha" "$file"
+    case $url in
+        *.zip) unzip -qo "$file" "$name.exe" -d bin ;;
+        *) tar -xzf "$file" -C bin "./$name" 2> /dev/null || tar -xzf "$file" -C bin "$name" ;;
+    esac
     echo "fetched $name $version"
-done
+done < official.txt
 
 get "https://codeload.github.com/anomalyco/blood/tar.gz/refs/tags/v$ver" "$src_sha" "$cache/blood-$ver.tar.gz"
 src="$cache/blood-$ver"
@@ -32,5 +38,5 @@ if [ ! -d "$src" ]; then
 fi
 cp "$src/LICENSE" "$src/UNICODE-LICENSE.txt" "$src/THIRD-PARTY-NOTICES.md" licenses/blood/
 for t in $from_source; do
-    (cd "$src" && blood build "${t#*:}.main" -o "$root/bin/${t%:*}")
+    (cd "$src" && blood build "${t#*:}.main" -o "$root/bin/${t%:*}$exe")
 done

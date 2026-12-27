@@ -1,0 +1,12 @@
+{
+  "about": "Runs commands built from input, several at once",
+  "group": "system",
+  "like": [
+    "xargs"
+  ],
+  "alias": "xargs",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

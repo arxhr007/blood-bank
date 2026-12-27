@@ -1,0 +1,12 @@
+{
+  "about": "Runs a command again when files change",
+  "group": "system",
+  "like": [
+    "watchexec",
+    "entr"
+  ],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

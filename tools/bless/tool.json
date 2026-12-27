@@ -1,0 +1,11 @@
+{
+  "about": "Reads text a screen at a time",
+  "group": "text",
+  "like": [
+    "less"
+  ],
+  "alias": "less",
+  "systems": [
+    "linux"
+  ]
+}

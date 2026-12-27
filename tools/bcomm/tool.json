@@ -1,0 +1,12 @@
+{
+  "about": "Compares two sorted files",
+  "group": "text",
+  "like": [
+    "comm"
+  ],
+  "alias": "comm",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

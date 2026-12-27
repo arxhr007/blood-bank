@@ -1,0 +1,214 @@
+{
+  "bgrep": {
+    "about": "Searches files recursively",
+    "group": "text",
+    "like": [
+      "rg",
+      "grep"
+    ],
+    "ask_first": "rg",
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bfd": {
+    "about": "Finds files by name",
+    "group": "files",
+    "like": [
+      "fd",
+      "find"
+    ],
+    "ask_first": "fd",
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bdu": {
+    "about": "Shows what uses disk space",
+    "group": "files",
+    "like": [
+      "du"
+    ],
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bsort": {
+    "about": "Sorts lines",
+    "group": "text",
+    "like": [
+      "sort"
+    ],
+    "alias": "sort",
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bawk": {
+    "about": "Runs awk programs",
+    "group": "text",
+    "like": [
+      "awk"
+    ],
+    "alias": "awk",
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bsed": {
+    "about": "Edits text with sed scripts",
+    "group": "text",
+    "like": [
+      "sed"
+    ],
+    "alias": "sed",
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bdiff": {
+    "about": "Compares files and folders",
+    "group": "text",
+    "like": [
+      "diff"
+    ],
+    "alias": "diff",
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bjq": {
+    "about": "Queries JSON",
+    "group": "data",
+    "like": [
+      "jq"
+    ],
+    "ask_first": "jq",
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "btoml": {
+    "about": "Queries and edits TOML",
+    "group": "data",
+    "like": [],
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bcsv": {
+    "about": "Counts, selects and filters CSV",
+    "group": "data",
+    "like": [],
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bpm": {
+    "about": "Shows running processes",
+    "group": "system",
+    "like": [
+      "ps",
+      "top"
+    ],
+    "systems": [
+      "linux"
+    ]
+  },
+  "bbat": {
+    "about": "Prints files with syntax colours",
+    "group": "text",
+    "like": [
+      "bat",
+      "cat"
+    ],
+    "ask_first": "bat",
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bwc": {
+    "about": "Counts lines, words and bytes",
+    "group": "text",
+    "like": [
+      "wc"
+    ],
+    "alias": "wc",
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bhash": {
+    "about": "Makes and checks BLAKE3 or SHA-256 sums",
+    "group": "files",
+    "like": [
+      "sha256sum"
+    ],
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bmd": {
+    "about": "Shows Markdown in the terminal",
+    "group": "text",
+    "like": [],
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bfzf": {
+    "about": "Filters lines by fuzzy match (not interactive)",
+    "group": "text",
+    "like": [
+      "fzf"
+    ],
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "bbench": {
+    "about": "Times commands",
+    "group": "system",
+    "like": [],
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "blood-loc": {
+    "about": "Counts lines of code",
+    "group": "system",
+    "like": [],
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  },
+  "blood-sd": {
+    "about": "Finds and replaces text",
+    "group": "text",
+    "like": [
+      "sd"
+    ],
+    "ask_first": "sd",
+    "systems": [
+      "linux",
+      "windows"
+    ]
+  }
+}

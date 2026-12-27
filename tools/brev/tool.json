@@ -1,0 +1,12 @@
+{
+  "about": "Reverses each line",
+  "group": "text",
+  "like": [
+    "rev"
+  ],
+  "alias": "rev",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

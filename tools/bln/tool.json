@@ -1,0 +1,11 @@
+{
+  "about": "Makes links",
+  "group": "files",
+  "like": [
+    "ln"
+  ],
+  "alias": "ln",
+  "systems": [
+    "linux"
+  ]
+}

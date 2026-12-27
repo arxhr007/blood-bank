@@ -1,0 +1,12 @@
+{
+  "about": "Joins files side by side",
+  "group": "text",
+  "like": [
+    "paste"
+  ],
+  "alias": "paste",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

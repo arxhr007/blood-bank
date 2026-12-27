@@ -1,0 +1,12 @@
+{
+  "about": "First lines or bytes of a file",
+  "group": "text",
+  "like": [
+    "head"
+  ],
+  "alias": "head",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

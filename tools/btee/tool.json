@@ -1,0 +1,12 @@
+{
+  "about": "Copies input to files and to the screen",
+  "group": "text",
+  "like": [
+    "tee"
+  ],
+  "alias": "tee",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

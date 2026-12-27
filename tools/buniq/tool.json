@@ -1,0 +1,12 @@
+{
+  "about": "Drops or counts repeated neighbouring lines",
+  "group": "text",
+  "like": [
+    "uniq"
+  ],
+  "alias": "uniq",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

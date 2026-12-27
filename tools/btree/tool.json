@@ -1,0 +1,11 @@
+{
+  "about": "Draws a folder as a tree",
+  "group": "files",
+  "like": [
+    "tree"
+  ],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

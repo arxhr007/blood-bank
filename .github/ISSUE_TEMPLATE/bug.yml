@@ -1,0 +1,26 @@
+name: Something is wrong
+description: A tool does something it should not, or differs from the original
+labels: [bug]
+body:
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: bhead -n 3 notes.txt
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: If the original does it right, paste its output too.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and version
+      description: Your system, and what `blood-bank --version` prints.
+      placeholder: Ubuntu 24.04, 0.4.0
+    validations:
+      required: true

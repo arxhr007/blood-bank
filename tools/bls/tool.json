@@ -1,0 +1,11 @@
+{
+  "about": "Lists folders",
+  "group": "files",
+  "like": [
+    "ls"
+  ],
+  "alias": "ls",
+  "systems": [
+    "linux"
+  ]
+}

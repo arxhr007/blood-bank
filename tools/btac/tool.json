@@ -1,0 +1,12 @@
+{
+  "about": "Prints lines last to first",
+  "group": "text",
+  "like": [
+    "tac"
+  ],
+  "alias": "tac",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

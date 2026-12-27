@@ -1,0 +1,12 @@
+{
+  "about": "Translates, squeezes or deletes bytes",
+  "group": "text",
+  "like": [
+    "tr"
+  ],
+  "alias": "tr",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

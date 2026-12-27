@@ -1,0 +1,11 @@
+{
+  "about": "Shows everything recorded about a file",
+  "group": "files",
+  "like": [
+    "stat"
+  ],
+  "alias": "stat",
+  "systems": [
+    "linux"
+  ]
+}

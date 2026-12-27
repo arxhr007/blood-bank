@@ -1,0 +1,12 @@
+{
+  "about": "Last lines or bytes, and what is added later",
+  "group": "text",
+  "like": [
+    "tail"
+  ],
+  "alias": "tail",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

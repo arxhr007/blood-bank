@@ -83,9 +83,32 @@ def run(cmd, dir, stdin, env):
         p = subprocess.run(cmd, cwd=dir, stdin=f, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, timeout=20)
     return p.stdout, p.returncode == 0
 
+def official():
+    """Anomaly's tools that stand in for the originals under their old names (alias in official.json)."""
+    plain = ["t2", "t4", "t5", "empty", "blanks", "s1"]
+    def each(tool, gnu, options, names=plain, env=C):
+        for o in options:
+            for f in names:
+                yield tool, gnu, o + [f], None, env
+                yield tool, gnu, o, f, env
+    yield from each("bawk", "awk", [[p] for p in (
+        "{print $1}", "{print NR, NF, $0}", "NR==2", "/a/", "!/a/ {n++} END {print n+0}", "{s+=$1} END {printf \"%d %.2f\\n\", s, s/3}",
+        "{print toupper($0), length($0)}", "{gsub(/a/, \"<&>\"); print}", "{c[$1]++} END {print length(c)}", "{print substr($0, 2, 3)}",
+        "{n=split($0, p, \":\"); print n, p[1]}", "NR%2 {print; next} {print \"-\"}")] + [["-F:", "{print $2}"], ["-v", "x=7", "{print x, $1}"]])
+    yield from each("bsed", "sed", [["s/a/X/"], ["s/a/X/g"], ["-n", "2p"], ["-n", "$p"], ["2,4d"], ["/a/d"], ["/a/!d"], ["-E", "s/(a+)(b?)/[\\2\\1]/"],
+        ["-e", "1d", "-e", "s/b/c/"], ["y/ab/xy/"], ["3q"], ["s/^/> /"], ["s/ *$//"], ["-n", "/a/="], ["1i top"], ["$a end"], ["-s", "s/B/&&/2"]])
+    yield from each("bsort", "sort", [[], ["-r"], ["-u"], ["-n"], ["-rn"], ["-f"], ["-k2"], ["-k", "2,2n"], ["-t:", "-k2"], ["-V"], ["-b"], ["-s", "-k1,1"], ["-nu"], ["-h"]])
+    yield from each("bwc", "wc", [[], ["-l"], ["-w"], ["-c"], ["-m"], ["-L"], ["-lc"]], plain + ["long"], UTF8)
+    # Not s1 against s2: files that differ a lot can be described in several correct ways.
+    for o in ([], ["-q"], ["-i"], ["-w"], ["-b"], ["-B"], ["-s"], ["-y"], ["-n"], ["-e"]):
+        for a, b in (("t4", "t5"), ("t2", "t4"), ("t4", "t4"), ("empty", "t2"), ("blanks", "newline"), ("t5", "missing")):
+            yield "bdiff", "diff", o + [a, b], None, C
+
 def main():
     with tempfile.TemporaryDirectory() as dir:
         todo = list(cases(make(dir)))
+        if os.path.exists(f"{BIN}/bawk"):
+            todo += official()
         def one(c):
             tool, gnu, args, stdin, env = c
             return run([f"{BIN}/{tool}"] + args, dir, stdin, env), run(gnu.split() + args, dir, stdin, env)

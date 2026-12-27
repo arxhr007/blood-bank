@@ -1,0 +1,12 @@
+{
+  "about": "Numbers lines",
+  "group": "text",
+  "like": [
+    "nl"
+  ],
+  "alias": "nl",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

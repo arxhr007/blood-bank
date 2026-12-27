@@ -1,0 +1,6 @@
+{
+  "about": "@ABOUT@",
+  "group": "text",
+  "like": [],
+  "systems": ["linux", "windows"]
+}

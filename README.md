@@ -1,88 +1,128 @@
-# blood-bank
+<p align="center"><img src="docs/banner.png" alt="blood-bank: everyday commands, written in Blood" width="820"></p>
 
-Everyday Linux command-line tools written in [Blood](https://blood-lang.org). Each one is a single
-binary. Names start with `b`, so nothing hides the tools your system already has.
+<p align="center">
+  <a href="https://arxhr007.github.io/blood-bank/">Website</a> |
+  <a href="#install">Install</a> |
+  <a href="#tools">Tools</a> |
+  <a href="CONTRIBUTING.md">Add a tool</a>
+</p>
 
-Some come from [Anomaly](https://github.com/anomalyco/blood), the authors of Blood, and are included
-unchanged. The rest were written here to fill the gaps.
+Everyday command-line tools, rewritten in [Blood](https://blood-lang.org). `ls` is `bls`, `cat f | head` is
+`cat f | bhead`, and so on. Each tool is one binary. They run on Linux, and most run on Windows too.
+
+> [!WARNING]
+> Blood is early pre-alpha, and so are these. They are tested against the originals, but keep backups, and
+> do not replace the programs your system itself uses.
 
 ## Install
 
-Download the archive from the latest release, then:
+**Linux** (x86-64 with AVX2, glibc 2.34 or newer):
 
 ```sh
-sha256sum -c SHA256SUMS.txt
-tar -xzf blood-bank-*-linux-x86_64.tar.gz
-install -m 0755 blood-bank-*/bin/* ~/.local/bin/
+curl -fsSL https://arxhr007.github.io/blood-bank/install.sh | sh
 ```
 
-The binaries need an x86-64 CPU with AVX2 (most since 2013) and glibc 2.34 or newer (Ubuntu 22.04,
-Debian 12, Fedora 35).
+**Windows** (64-bit, in PowerShell):
 
-## Written here
+```powershell
+irm https://arxhr007.github.io/blood-bank/install.ps1 | iex
+```
 
-Files and folders:
+Both install for your user only and need no administrator rights. The scripts are
+[install.sh](install.sh) and [install.ps1](install.ps1), if you want to read them first. You can also take the
+archive from the [latest release](https://github.com/arxhr007/blood-bank/releases/latest) and copy what you
+want out of `bin/`.
 
-| Tool | What it does | Follows |
-|---|---|---|
-| `bls` | Lists folders | `ls` |
-| `bcp` | Copies files and folders | `cp` |
-| `bmv` | Moves and renames | `mv` |
-| `brm` | Removes files and folders | `rm` |
-| `bmkdir` | Makes folders | `mkdir` |
-| `btouch` | Makes empty files and sets times | `touch` |
-| `bln` | Makes links | `ln` |
-| `bstat` | Shows everything recorded about a file | `stat` |
-| `brealpath` | Prints full paths with links resolved | `realpath` |
-| `btree` | Draws a folder as a tree | `tree` |
-| `bdupes` | Finds duplicate files and moves the extras aside, with undo | `fdupes` |
+### Use them under the old names
 
-Text and data:
+```sh
+blood-bank on             # ls runs bls, head runs bhead, awk runs bawk...
+blood-bank on cp mv rm    # these change files, so they wait to be named
+blood-bank off            # back to the originals
+```
 
-| Tool | What it does | Follows |
-|---|---|---|
-| `bless` | Reads text a screen at a time | `less` |
-| `bhead` | First lines or bytes of a file | `head` |
-| `btail` | Last lines or bytes, and what is added later (`-f`) | `tail` |
-| `bcut` | Selected bytes or fields of each line | `cut` |
-| `buniq` | Drops or counts repeated neighbouring lines | `uniq` |
-| `btr` | Translates, squeezes or deletes bytes | `tr` |
-| `btee` | Copies input to files and to the screen | `tee` |
-| `bnl` | Numbers lines | `nl` |
-| `bseq` | Prints number sequences, with exact decimals | `seq` |
-| `btac` | Prints lines last to first | `tac` |
-| `brev` | Reverses each line | `rev` |
-| `bpaste` | Joins files side by side | `paste` |
-| `bcomm` | Compares two sorted files | `comm` |
-| `bstrings` | Finds readable text in binary files | `strings` |
-| `bbase64` | Encodes and decodes base64 | `base64` |
-| `bxargs` | Runs commands built from input, `-P` at once | `xargs` |
-| `bhex` | Shows a file as hex, or where two files differ | `xxd` |
-| `bwatch` | Runs a command again when files change | `watchexec`, `entr` |
+This affects only what you type. Scripts and `sudo` keep using the originals, and `\ls` runs the original once.
+On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `sed`.
 
-## Made by Anomaly
+`blood-bank update` installs the latest release and `blood-bank uninstall` removes everything.
 
-| Tool | What it does | Similar to |
-|---|---|---|
-| `bgrep` | Searches files recursively | `rg`, `grep` |
-| `bfd` | Finds files by name | `fd`, `find` |
-| `bdu` | Shows what uses disk space | `du` |
-| `bsort` | Sorts lines | `sort` |
-| `bawk` | Runs awk programs | `awk` |
-| `bsed` | Edits text with sed scripts | `sed` |
-| `bdiff` | Compares files and folders | `diff` |
-| `bjq` | Queries JSON | `jq` |
-| `btoml` | Queries and edits TOML | |
-| `bcsv` | Counts, selects and filters CSV | |
-| `bpm` | Shows running processes | `ps`, `top` |
-| `bbat` | Prints files with syntax colours | `bat`, `cat` |
-| `bwc` | Counts lines, words and bytes | `wc` |
-| `bhash` | Makes and checks BLAKE3 or SHA-256 sums | `sha256sum` |
-| `bmd` | Shows Markdown in the terminal | |
-| `bfzf` | Filters lines by fuzzy match (not interactive) | `fzf` |
-| `bbench` | Times commands | |
-| `blood-loc` | Counts lines of code | |
-| `blood-sd` | Finds and replaces text | `sd` |
+## Tools
+
+<!-- tools -->
+**Files and folders**
+
+| Tool | What it does | Like | Windows |
+|---|---|---|---|
+| `bcp` | Copies files and folders | `cp` |  |
+| `bdu` * | Shows what uses disk space | `du` | yes |
+| `bdupes` | Finds duplicate files and moves the extras aside, with undo | `fdupes` | yes |
+| `bfd` * | Finds files by name | `fd`, `find` | yes |
+| `bhash` * | Makes and checks BLAKE3 or SHA-256 sums | `sha256sum` | yes |
+| `bln` | Makes links | `ln` |  |
+| `bls` | Lists folders | `ls` |  |
+| `bmkdir` | Makes folders | `mkdir` |  |
+| `bmv` | Moves and renames | `mv` |  |
+| `brealpath` | Prints full paths with links resolved | `realpath` |  |
+| `brm` | Removes files and folders | `rm` |  |
+| `bstat` | Shows everything recorded about a file | `stat` |  |
+| `btouch` | Makes empty files and sets times | `touch` |  |
+| `btree` | Draws a folder as a tree | `tree` | yes |
+
+**Text**
+
+| Tool | What it does | Like | Windows |
+|---|---|---|---|
+| `bawk` * | Runs awk programs | `awk` | yes |
+| `bbat` * | Prints files with syntax colours | `bat`, `cat` | yes |
+| `bcomm` | Compares two sorted files | `comm` | yes |
+| `bcut` | Selected bytes or fields of each line | `cut` | yes |
+| `bdiff` * | Compares files and folders | `diff` | yes |
+| `bfzf` * | Filters lines by fuzzy match (not interactive) | `fzf` | yes |
+| `bgrep` * | Searches files recursively | `rg`, `grep` | yes |
+| `bhead` | First lines or bytes of a file | `head` | yes |
+| `bless` | Reads text a screen at a time | `less` |  |
+| `blood-sd` * | Finds and replaces text | `sd` | yes |
+| `bmd` * | Shows Markdown in the terminal |  | yes |
+| `bnl` | Numbers lines | `nl` | yes |
+| `bpaste` | Joins files side by side | `paste` | yes |
+| `brev` | Reverses each line | `rev` | yes |
+| `bsed` * | Edits text with sed scripts | `sed` | yes |
+| `bseq` | Prints number sequences, with exact decimals | `seq` | yes |
+| `bsort` * | Sorts lines | `sort` | yes |
+| `btac` | Prints lines last to first | `tac` | yes |
+| `btail` | Last lines or bytes, and what is added later | `tail` | yes |
+| `btee` | Copies input to files and to the screen | `tee` | yes |
+| `btr` | Translates, squeezes or deletes bytes | `tr` | yes |
+| `buniq` | Drops or counts repeated neighbouring lines | `uniq` | yes |
+| `bwc` * | Counts lines, words and bytes | `wc` | yes |
+
+**Data**
+
+| Tool | What it does | Like | Windows |
+|---|---|---|---|
+| `bbase64` | Encodes and decodes base64 | `base64` | yes |
+| `bcsv` * | Counts, selects and filters CSV |  | yes |
+| `bhex` | Shows a file as hex, or where two files differ | `xxd` | yes |
+| `bjq` * | Queries JSON | `jq` | yes |
+| `bstrings` | Finds readable text in binary files | `strings` | yes |
+| `btoml` * | Queries and edits TOML |  | yes |
+
+**System and programming**
+
+| Tool | What it does | Like | Windows |
+|---|---|---|---|
+| `bbench` * | Times commands |  | yes |
+| `blood-loc` * | Counts lines of code |  | yes |
+| `bpm` * | Shows running processes | `ps`, `top` |  |
+| `bwatch` | Runs a command again when files change | `watchexec`, `entr` | yes |
+| `bxargs` | Runs commands built from input, several at once | `xargs` | yes |
+
+48 tools: 29 written here, and 19 marked * made by
+[Anomaly](https://github.com/anomalyco/blood), the authors of Blood, and included unchanged.
+<!-- /tools -->
+
+Every tool has `--help`. They cover the common options, not all of them: see
+[how they differ from the originals](docs/differences.md).
 
 ## Examples
 
@@ -96,64 +136,27 @@ bdupes --undo ~/extras                  # put them all back
 bwatch -e c,h -- make test
 ```
 
-Every tool has `--help`.
+## How they are tested
 
-## How the tools here differ from the originals
+Every change runs these on GitHub:
 
-They cover the common options, not all of them.
+- Text tools run beside the originals on thousands of generated inputs, and the output must be the same.
+- File tools run beside `cp`, `mv`, `rm` and others on random folders, and what is left on disk must be the same.
+- Another set tries to make the file tools lose data: full disks, unreadable files, links in circles, `brm -rf /`.
+- `bless` is driven through a pretend terminal.
 
-**Files and folders**
-
-- `brm` refuses `.`, `..`, the root folder under any name, and `link/`. There is no switch to override
-  this. `-i` and `-v` work on each name you give, not on everything inside a folder.
-- `bmv` between file systems copies everything under a temporary name first. If any part fails, the
-  source stays as it was and the partial copy is removed. It never merges into a folder that has
-  something in it.
-- `bcp` and `bmv` refuse to put a folder into itself, or a link over the file it points to.
-- `bcp -a`, and `bmv` between file systems, do not keep hard links, ACLs or extended attributes.
-- `bcp -r` and `bmv` between file systems cannot copy names that are not valid UTF-8, devices or
-  sockets. They say so and exit with 1. `bls` counts such names but does not list them.
-- `bmkdir -m` takes octal modes only, and `btouch -d` takes ISO dates or `@SECONDS`.
-
-**Text and the rest**
-
-- Text is compared and cut as bytes, like GNU tools under `LC_ALL=C`. `brev` keeps UTF-8 characters whole.
-- `bxargs -P` keeps the output of each command together and in input order, so it appears in batches.
-  Commands get no keyboard input.
-- `btac`, `bpaste`, `bcomm`, `bbase64` and `bxargs` read their whole input into memory.
-- `bless` searches for plain text, not patterns, and keeps what it has read in memory. It shows control
-  characters instead of sending them to the terminal; only colours get through.
-- `btail -f` checks for changes five times a second.
-- `bdupes` never deletes. It compares the actual bytes before each move and writes a journal first, so
-  an interrupted run can still be undone.
-- `bwatch` stops the whole process group of the previous run. It ignores `.git`, `node_modules`, `target`
-  and similar folders unless you pass `--no-default-ignore`.
-
-Blood is early pre-alpha. Keep backups, and do not swap these in for system tools.
-
-## Build
-
-You need Blood 0.0.25, Clang 16 or newer, and `ld.lld`.
+## Add a tool
 
 ```sh
-./build.sh                 # check, lint, test and build the tools written here
-./official.sh              # fetch or build Anomaly's tools, checked against pinned SHA-256 sums
-python3 tests/compare.py   # run each tool beside the GNU one on random input
-python3 tests/filetools.py # the same for file tools, comparing the folders they leave behind
-python3 tests/danger.py    # try to make the file tools lose data, in a sandbox
-python3 tests/pager.py     # drive bless through a pretend terminal
-python3 tests/behave.py    # check the tools that keep running or run commands
-./package.sh 0.3.0         # pack everything into dist/
+./new.sh brot13 "Shifts letters by thirteen places"
 ```
 
-The tools written here also build on Windows with `build.ps1`, except `bless` and those that
-share `files/`, which need Linux.
-
-To add a tool, create `tools/<name>/` with a `package.blood` and a `main.blood`. The scripts pick it up
-by folder name. Shared code for reading input is in `kit/`, and for
-managing files in `files/`.
+That makes a tool that already builds. [CONTRIBUTING.md](CONTRIBUTING.md) takes you from there to a pull request,
+and [open issues](https://github.com/arxhr007/blood-bank/labels/new%20tool) list tools nobody has written yet.
+New tools appear on the website with the next release. If you work with a coding agent, it will find what it needs in
+[AGENTS.md](AGENTS.md).
 
 ## Licences
 
-Anomaly's tools are under the MIT licence. Their licence and third-party notices are in
-`licenses/blood/` inside each release archive.
+What is written here is under the [MIT licence](LICENSE). So are Anomaly's tools: their licence and
+third-party notices are in `licenses/blood/` in each archive. This project is not affiliated with Anomaly.

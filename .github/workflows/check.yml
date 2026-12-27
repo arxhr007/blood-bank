@@ -1,0 +1,72 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scripts:
+    name: Scripts and descriptions
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/catalog.py --check
+      - run: shellcheck -x *.sh scripts/*.sh scripts/share/blood-bank tests/install.sh
+      - run: python3 -m py_compile tests/*.py scripts/*.py
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/blood
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/blood-bank
+          key: official-linux-${{ hashFiles('official.txt', 'official.sh') }}
+      - run: ./build.sh
+      - run: ./official.sh
+      - name: Allow sandboxes for tests/danger.py
+        run: sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Compare with the originals and try to break things
+        run: scripts/test-all.sh
+      - run: ./package.sh
+      - run: sh tests/install.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: |
+            dist/*.tar.gz
+            dist/install.*
+            dist/tools.json
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/blood
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/blood-bank
+          key: official-windows-${{ hashFiles('official.txt', 'official.sh') }}
+      - run: ./build.sh
+      - run: ./official.sh
+      - run: ./package.sh
+      - run: ./tests/install.ps1
+        shell: powershell
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: dist/*.zip

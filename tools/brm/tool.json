@@ -1,0 +1,11 @@
+{
+  "about": "Removes files and folders",
+  "group": "files",
+  "like": [
+    "rm"
+  ],
+  "ask_first": "rm",
+  "systems": [
+    "linux"
+  ]
+}

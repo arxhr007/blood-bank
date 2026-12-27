@@ -1,0 +1,12 @@
+{
+  "about": "Encodes and decodes base64",
+  "group": "data",
+  "like": [
+    "base64"
+  ],
+  "alias": "base64",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

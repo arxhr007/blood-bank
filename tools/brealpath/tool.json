@@ -1,0 +1,11 @@
+{
+  "about": "Prints full paths with links resolved",
+  "group": "files",
+  "like": [
+    "realpath"
+  ],
+  "alias": "realpath",
+  "systems": [
+    "linux"
+  ]
+}

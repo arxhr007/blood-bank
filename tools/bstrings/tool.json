@@ -1,0 +1,12 @@
+{
+  "about": "Finds readable text in binary files",
+  "group": "data",
+  "like": [
+    "strings"
+  ],
+  "alias": "strings",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

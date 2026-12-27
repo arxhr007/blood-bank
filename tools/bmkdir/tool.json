@@ -1,0 +1,11 @@
+{
+  "about": "Makes folders",
+  "group": "files",
+  "like": [
+    "mkdir"
+  ],
+  "alias": "mkdir",
+  "systems": [
+    "linux"
+  ]
+}

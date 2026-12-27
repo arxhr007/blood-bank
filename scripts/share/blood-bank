@@ -1,0 +1,88 @@
+#!/bin/sh
+# Manages an installed blood-bank: old names, updates, removal.
+set -eu
+home=$(cd "$(dirname "$0")/.." && pwd)
+names=$home/names
+on=$home/aliases
+
+usage() {
+    cat << 'END'
+Usage: blood-bank COMMAND
+
+  list            show the tools and which old names are on
+  on [NAME...]    use tools under the old names, so that ls runs bls
+  off [NAME...]   go back to the originals
+  update          install the latest release
+  uninstall       remove everything
+
+Without a NAME, on turns on every tool tested to print what the original prints.
+The others, such as cp, mv and rm, are turned on by name: blood-bank on cp mv rm
+
+Old names work only in what you type. Scripts and sudo keep using the originals,
+and so does a command with a backslash in front: \ls
+END
+}
+die() { printf 'blood-bank: %s\n' "$*" >&2; exit 1; }
+is_on() { [ -f "$on" ] && grep -q "^alias $1=" "$on"; }
+find_name() { awk -v n="$1" '$1 == n || $2 == n { print $1, $2; exit }' "$names"; }
+
+turn_on() { # tool, old name
+    is_on "$2" || echo "alias $2='$1'" >> "$on"
+}
+turn_off() { # old name
+    [ -f "$on" ] || return 0
+    grep -v "^alias $1=" "$on" > "$on.new" || true
+    mv "$on.new" "$on"
+}
+
+cmd=${1-}
+[ $# -eq 0 ] || shift
+case $cmd in
+    list)
+        for t in "$home"/bin/*; do
+            t=${t##*/}
+            [ "$t" != blood-bank ] || continue
+            set -- $(find_name "$t")
+            old=${2-}
+            if [ -z "$old" ]; then echo "$t"; elif is_on "$old"; then printf '%-12s %s runs this\n' "$t" "$old"; else printf '%-12s can stand in for %s\n' "$t" "$old"; fi
+        done ;;
+    on)
+        if [ $# -eq 0 ]; then
+            while read -r tool old when; do [ "$when" != on ] || turn_on "$tool" "$old"; done < "$names"
+            echo "Turned on: $(sed "s/^alias \(.*\)=.*/\1/" "$on" | tr '\n' ' ')"
+            left=$(while read -r tool old when; do is_on "$old" || printf '%s ' "$old"; done < "$names")
+            [ -z "$left" ] || echo "Turn on by name if you want them: $left"
+        else
+            for n in "$@"; do [ -n "$(find_name "$n")" ] || die "no tool stands in for $n (see blood-bank list)"; done
+            for n in "$@"; do turn_on $(find_name "$n"); done
+            echo "Turned on: $*"
+        fi
+        echo "Open a new terminal to use them." ;;
+    off)
+        if [ $# -eq 0 ]; then rm -f "$on"; else
+            for n in "$@"; do [ -n "$(find_name "$n")" ] || die "no tool stands in for $n (see blood-bank list)"; done
+            for n in "$@"; do set -- $(find_name "$n"); turn_off "$2"; done
+        fi
+        echo "Done. Terminals already open keep the old names until you close them." ;;
+    update)
+        tmp=$(mktemp)
+        trap 'rm -f "$tmp"' EXIT
+        curl -fsSL "${BLOOD_BANK_FROM:-https://github.com/arxhr007/blood-bank/releases/latest/download}/install.sh" -o "$tmp" || die "could not download the installer"
+        sh "$tmp" ;;
+    uninstall)
+        for f in "$HOME/.bashrc" "${ZDOTDIR:-$HOME}/.zshrc"; do
+            # Written in place, so that links and permissions stay as they are.
+            if grep -q '# blood-bank$' "$f" 2> /dev/null; then
+                rest=$(grep -v '# blood-bank$' "$f"; echo .)
+                printf '%s' "${rest%.}" > "$f"
+                echo "Removed a line from $f"
+            fi
+        done
+        rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/blood-bank.fish"
+        [ -f "$home/VERSION" ] && [ -f "$names" ] || die "$home does not look like an installation; not removing it"
+        rm -rf "$home"
+        echo "Removed $home" ;;
+    -V|--version) cat "$home/VERSION" ;;
+    ''|help|-h|--help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

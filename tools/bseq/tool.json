@@ -1,0 +1,12 @@
+{
+  "about": "Prints number sequences, with exact decimals",
+  "group": "text",
+  "like": [
+    "seq"
+  ],
+  "alias": "seq",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,28 @@
+/// `@NAME@`: @ABOUT@.
+namespace @NAME@
+
+@derive(cli.Command)
+@cli.Command(name: "@NAME@", about: "@ABOUT@")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try {
+            let d: std.bytes.Bytes = kit.read_all(f)?
+            // Change this: print the text of each file as it is.
+            out.write_bytes(d.view_of())?
+        } catch { e => { out.flush()?; kit.report("@NAME@", e)?; code = 1 } }
+    }
+    out.finish()?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("@NAME@", "@NAME@ 0.1.0") { a => kit.exit("@NAME@", try run(a)) }
+    }
+}

@@ -1,0 +1,37 @@
+# How these tools differ from the originals
+
+They cover the common options, not all of them.
+
+**Files and folders**
+
+- `brm` refuses `.`, `..`, the root folder under any name, and `link/`. There is no switch to override
+  this. `-i` and `-v` work on each name you give, not on everything inside a folder.
+- `bmv` between file systems copies everything under a temporary name first. If any part fails, the
+  source stays as it was and the partial copy is removed. It never merges into a folder that has
+  something in it.
+- `bcp` and `bmv` refuse to put a folder into itself, or a link over the file it points to.
+- `bcp -a`, and `bmv` between file systems, do not keep hard links, ACLs or extended attributes.
+- `bcp -r` and `bmv` between file systems cannot copy names that are not valid UTF-8, devices or
+  sockets. They say so and exit with 1. `bls` counts such names but does not list them.
+- `bmkdir -m` takes octal modes only, and `btouch -d` takes ISO dates or `@SECONDS`.
+
+**Text and the rest**
+
+- Text is compared and cut as bytes, like GNU tools under `LC_ALL=C`. `brev` keeps UTF-8 characters whole.
+- `bxargs -P` keeps the output of each command together and in input order, so it appears in batches.
+  Commands get no keyboard input.
+- `btac`, `bpaste`, `bcomm`, `bbase64` and `bxargs` read their whole input into memory.
+- `bless` searches for plain text, not patterns, and keeps what it has read in memory. It shows control
+  characters instead of sending them to the terminal; only colours get through.
+- `btail -f` checks for changes five times a second.
+- `bdupes` never deletes. It compares the actual bytes before each move and writes a journal first, so
+  an interrupted run can still be undone.
+- `bwatch` stops the whole process group of the previous run. It ignores `.git`, `node_modules`, `target`
+  and similar folders unless you pass `--no-default-ignore`.
+
+**Old names**
+
+- `bdiff` can pick other lines than `diff` when two files differ a lot. Both answers are correct.
+- `bgrep` works like `rg`, not `grep`: for example, `-E` sets the text encoding. So it stands in for `rg` only.
+- `bdu` shows bars and totals of its own, so it does not stand in for `du`.
+- `ls`, `cp`, `mv`, `rm`, `sort`, `tee` and `diff` are not offered on Windows, where PowerShell has its own.

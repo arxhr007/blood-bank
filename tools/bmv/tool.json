@@ -1,0 +1,11 @@
+{
+  "about": "Moves and renames",
+  "group": "files",
+  "like": [
+    "mv"
+  ],
+  "ask_first": "mv",
+  "systems": [
+    "linux"
+  ]
+}

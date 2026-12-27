@@ -1,0 +1,12 @@
+{
+  "about": "Selected bytes or fields of each line",
+  "group": "text",
+  "like": [
+    "cut"
+  ],
+  "alias": "cut",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

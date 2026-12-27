@@ -1,0 +1,11 @@
+{
+  "about": "Finds duplicate files and moves the extras aside, with undo",
+  "group": "files",
+  "like": [
+    "fdupes"
+  ],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}
