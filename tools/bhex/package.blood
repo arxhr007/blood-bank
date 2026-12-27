@@ -1,0 +1,8 @@
+/// `bhex`: a hex viewer with `xxd`'s output, plus a byte-level comparison of two files.
+Package {
+    name: "bhex"
+    src: "."
+    entry: "bhex.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+}

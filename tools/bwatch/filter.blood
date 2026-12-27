@@ -1,0 +1,25 @@
+/// Deciding which file changes count.
+namespace bwatch
+
+/// Folders that change all the time and rarely matter: version control, dependencies, build output.
+pub fn default_ignores() -> Vec<str> {
+    [".git", "node_modules", ".blood", "__pycache__", ".venv", "target"]
+}
+
+/// Turns `rs,.toml` into `["rs", "toml"]`, lower case and without dots.
+pub fn parse_exts(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in text.split(",") {
+        let e: str = std.text.ascii_lower_str(part.trim())
+        let bare: str = if e.starts_with(".") { e[1..e.len()].clone() } else { e }
+        if !bare.is_empty() { out.push(move bare) }
+    }
+    out
+}
+
+/// Whether `path` ends in one of `exts`; every path does when `exts` is empty.
+pub fn wanted(path: str, exts: Vec<str>) -> bool {
+    if exts.len() == 0 { return true }
+    let low: str = std.text.ascii_lower_str(path)
+    exts.any { e => low.ends_with(".$e") }
+}

@@ -1,0 +1,140 @@
+/// Finding duplicates: group by size, then by the hash of the first block, then by the full hash.
+namespace bdupes
+
+/// The journal `--move-to` writes. A folder holding one is skipped, so a set-aside copy can never
+/// be chosen as the one to keep.
+pub const JOURNAL: str = "bdupes-undo.jsonl"
+
+priv const BLOCK: u64 = 65536
+
+pub struct Group { len: u64, paths: Vec<str> }
+
+pub struct Found { groups: Vec<Group>, warnings: Vec<str> }
+
+priv struct File { path: str, len: u64 }
+
+/// BLAKE3 of at most `limit` bytes of `path`, as hex.
+priv fn hash_file(path: str, limit: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd: std.os.Fd = std.sys.Fs.open(path, .Read)?
+    defer std.sys.Fs.close_quiet(move fd)
+    let h: std.hash.Blake3 = std.hash.Blake3.new()
+    let block: std.bytes.Bytes = std.bytes.Bytes.new()
+    let at: u64 = 0
+    while at < limit {
+        block.clear()
+        let got: u64 = std.sys.Fs.read_at(fd, at, std.num.min(BLOCK, limit - at), mut block)?
+        if got == 0 { break }
+        h.update(block.view_of())
+        at += got
+    }
+    std.enc.hex_32(h.finish())
+}
+
+/// Splits `files` into runs with equal hashes of their first `limit` bytes; drops lone files.
+priv fn split(files: Vec<File>, limit: u64, mut warnings: Vec<str>) -> Vec<Vec<File>> needs { std.sys.Fs } {
+    let slot: Map<str, u64> = Map.new()
+    let out: Vec<Vec<File>> = []
+    for f in files {
+        let key: str = try { hash_file(f.path, limit)? } catch { e => { warnings.push("$e"); continue } }
+        let i: u64 = match slot.lookup(key) {
+            .Some(i) => i,
+            .None => {
+                slot.insert(move key, out.len())
+                out.push([])
+                out.len() - 1
+            },
+        }
+        out[i].push(File { path: f.path.clone(), len: f.len })
+    }
+    out.retain { g => g.len() > 1 }
+    out
+}
+
+/// Whether both files hold exactly the same bytes.
+pub fn same_bytes(a: str, b: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fa: std.os.Fd = std.sys.Fs.open(a, .Read)?
+    defer std.sys.Fs.close_quiet(move fa)
+    let fb: std.os.Fd = std.sys.Fs.open(b, .Read)?
+    defer std.sys.Fs.close_quiet(move fb)
+    let len: u64 = std.sys.Fs.size(fa)?
+    if std.sys.Fs.size(fb)? != len { return false }
+    let ba: std.bytes.Bytes = std.bytes.Bytes.new()
+    let bb: std.bytes.Bytes = std.bytes.Bytes.new()
+    let at: u64 = 0
+    while at < len {
+        ba.clear()
+        bb.clear()
+        let want: u64 = std.num.min(BLOCK, len - at)
+        read_full(fa, at, want, mut ba)?
+        read_full(fb, at, want, mut bb)?
+        if ba.len() != want || !std.bytes.eq(ba.view_of(), bb.view_of()) { return false }
+        at += want
+    }
+    true
+}
+
+priv fn read_full(fd: std.os.Fd, at: u64, want: u64, mut into: std.bytes.Bytes) needs { std.sys.Fs } fails { std.sys.IoError } {
+    while into.len() < want {
+        if std.sys.Fs.read_at(fd, at + into.len(), want - into.len(), mut into)? == 0 { return }
+    }
+}
+
+/// Every regular file under `roots`, once per file on disk: hard links to one file, and roots that
+/// overlap, are not duplicates because removing one frees nothing.
+priv fn collect(roots: Vec<str>, min_size: u64, mut warnings: Vec<str>) -> Vec<File> needs { std.sys.Fs } {
+    let opts: walk.Options = walk.Options.new(roots)
+    opts.hidden = true
+    opts.no_ignore = true
+    opts.gitignore = .Never
+    let w: walk.Walk = walk.Walk.new(opts)
+    let files: Vec<File> = []
+    let held: Vec<str> = []
+    let seen: Set<str> = Set.new()
+    while w.next() is .Some(e) {
+        if !(e.kind is .File) { continue }
+        if e.name == JOURNAL {
+            held.push(parent_dir(e.path))
+            continue
+        }
+        let st: std.sys.Stat = try { std.sys.Fs.stat(e.path)? } catch { err => { warnings.push("$err"); continue } }
+        if st.len < min_size { continue }
+        // Without an identity (some network drives) every path counts as its own file.
+        if std.sys.Stat.file_id(st) is .Some(_) {
+            if !seen.insert("${st.dev}:${st.inode_hi}:${st.inode}") { continue }
+        }
+        files.push(File { path: e.path.clone(), len: st.len })
+    }
+    for e in w.all_errors() { warnings.push(e.clone()) }
+    files.retain { f => !held.any { d => std.path.is_under_in(std.path.host_flavor(), f.path, d) } }
+    files
+}
+
+/// Groups of identical files under `roots`, largest files first and paths sorted within a group.
+/// A file that cannot be read becomes a warning, never a guess.
+pub fn find(roots: Vec<str>, min_size: u64) -> Found needs { std.sys.Fs } fails { std.sys.IoError } {
+    for r in roots { let _ = std.sys.Fs.stat(r)? }
+    let warnings: Vec<str> = []
+    let by_size: Map<u64, Vec<File>> = Map.new()
+    for f in move collect(roots, min_size, mut warnings) {
+        let len: u64 = f.len
+        let same: Vec<File> = by_size.remove(len) ?? []
+        same.push(move f)
+        by_size.insert(len, move same)
+    }
+    let groups: Vec<Group> = []
+    for len in by_size.keys_view() {
+        let Option.Some(same) = by_size.get_view(len) else { continue }
+        if same.len() < 2 { continue }
+        for head in split(same, BLOCK, mut warnings) {
+            // The first block is the whole file when it is this small.
+            let full: Vec<Vec<File>> = if len <= BLOCK { [head.clone()] } else { split(head, std.u64.MAX, mut warnings) }
+            for g in full {
+                let paths: Vec<str> = g.map { f => f.path.clone() }
+                paths.sort()
+                groups.push(Group { len, paths: move paths })
+            }
+        }
+    }
+    groups.sort_by { (a: Group, b: Group) -> std.Ordering => if a.len == b.len { a.paths[0].cmp(b.paths[0]) } else { b.len.cmp(a.len) } }
+    Found { groups: move groups, warnings: move warnings }
+}

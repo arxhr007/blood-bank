@@ -1,0 +1,95 @@
+/// Row rendering for `bhex`. Pure: every function appends to a caller's buffer and touches no files.
+namespace bhex
+
+pub const MAX_COLS: u64 = 256
+
+/// Appends `at` as lowercase hex, at least eight digits wide, like `xxd`.
+pub fn push_offset(mut out: std.bytes.Bytes, at: u64) {
+    let digits: u64 = 8
+    while digits < 16 && (at >> (digits * 4)) != 0 { digits += 1 }
+    let i: u64 = digits
+    while i > 0 {
+        i -= 1
+        out.push_byte(std.enc.hex_digit_lower((at >> (i * 4)) & 15))
+    }
+}
+
+priv fn push_hex_byte(mut out: std.bytes.Bytes, b: u8) {
+    out.push_byte(std.enc.hex_digit_lower(b.to_u64() >> 4))
+    out.push_byte(std.enc.hex_digit_lower(b.to_u64() & 15))
+}
+
+/// Printable ASCII stays; every other byte shows as a dot.
+pub fn printable(b: u8) -> u8 {
+    if b >= 32u8 && b < 127u8 { b } else { '.' }
+}
+
+/// Appends one `xxd` row: offset, two-byte groups padded to `cols` bytes, then the text column.
+pub fn push_row(mut out: std.bytes.Bytes, at: u64, row: [u8], cols: u64) {
+    push_offset(mut out, at)
+    out.push_str(": ")
+    for i in 0..cols {
+        if i > 0 && i % 2 == 0 { out.push_byte(' ') }
+        if i < row.len {
+            push_hex_byte(mut out, row[i])
+        } else {
+            out.push_str("  ")
+        }
+    }
+    out.push_str("  ")
+    for b in row { out.push_byte(printable(b)) }
+    out.push_byte('\n')
+}
+
+/// Appends every row of `bytes`, whose first byte sits at file offset `base`.
+pub fn push_rows(mut out: std.bytes.Bytes, base: u64, bytes: [u8], cols: u64) {
+    let at: u64 = 0
+    while at < bytes.len {
+        let end: u64 = std.num.min(at + cols, bytes.len)
+        push_row(mut out, base + at, bytes[at..end], cols)
+        at = end
+    }
+}
+
+/// Appends `bytes` as bare hex, `cols` bytes a line (`xxd -p`).
+pub fn push_plain(mut out: std.bytes.Bytes, bytes: [u8], cols: u64) {
+    for i in 0..bytes.len {
+        push_hex_byte(mut out, bytes[i])
+        if (i + 1) % cols == 0 || i + 1 == bytes.len { out.push_byte('\n') }
+    }
+}
+
+/// How many positions differ between `a` and `b`. Bytes only one side has count as different.
+pub fn count_diff(a: [u8], b: [u8]) -> u64 {
+    let shared: u64 = std.num.min(a.len, b.len)
+    let n: u64 = std.num.max(a.len, b.len) - shared
+    for i in 0..shared {
+        if a[i] != b[i] { n += 1 }
+    }
+    n
+}
+
+/// Appends a `-` and a `+` row for each row where `a` and `b` differ; returns the differing bytes.
+pub fn push_diff(mut out: std.bytes.Bytes, base: u64, a: [u8], b: [u8], cols: u64) -> u64 {
+    let longest: u64 = std.num.max(a.len, b.len)
+    let total: u64 = 0
+    let at: u64 = 0
+    while at < longest {
+        let ra: [u8] = a[std.num.min(at, a.len)..std.num.min(at + cols, a.len)]
+        let rb: [u8] = b[std.num.min(at, b.len)..std.num.min(at + cols, b.len)]
+        let n: u64 = count_diff(ra, rb)
+        if n > 0 {
+            total += n
+            if ra.len > 0 {
+                out.push_str("- ")
+                push_row(mut out, base + at, ra, cols)
+            }
+            if rb.len > 0 {
+                out.push_str("+ ")
+                push_row(mut out, base + at, rb, cols)
+            }
+        }
+        at += cols
+    }
+    total
+}

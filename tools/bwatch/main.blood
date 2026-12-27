@@ -1,0 +1,116 @@
+/// `bwatch "cmd"` runs a shell command, then stops it and runs it again each time a watched file
+/// changes. The child runs in its own process group (a Job Object on Windows), so stopping it also
+/// stops everything it started.
+namespace bwatch
+
+pub const VERSION: str = "bwatch 0.1.0"
+
+@derive(cli.Command)
+@cli.Command(name: "bwatch", about: "Run a command again whenever files change", after_help: "One COMMAND argument runs in the shell: bwatch \"npm test\"\nSeveral run directly, without a shell:  bwatch -- cargo test --all")
+priv struct Args {
+    @cli.Command(short: "w", value_name: "DIR", help: "folder to watch, repeatable (default: .)") priv watch: Vec<str>,
+    @cli.Command(short: "e", value_name: "LIST", help: "only these extensions, such as rs,toml") priv ext: Option<str>,
+    @cli.Command(short: "i", value_name: "PATTERN", help: "ignore matching paths, gitignore style, repeatable") priv ignore: Vec<str>,
+    @cli.Command(help: "also watch .git, node_modules, target and similar folders") priv no_default_ignore: bool,
+    @cli.Command(value_name: "MS", help: "wait for changes to settle for MS milliseconds (default 100)") priv debounce: Option<u64>,
+    @cli.Command(short: "p", help: "wait for the first change before running") priv postpone: bool,
+    @cli.Command(short: "c", help: "clear the screen before each run") priv clear: bool,
+    @cli.Command(short: "q", help: "print only the command's own output") priv quiet: bool,
+    @cli.Command(positional: true, trailing_var_arg: true, value_name: "COMMAND", help: "command to run") priv command: Vec<str>,
+}
+
+/// How long one wait for file events lasts before the child is checked again.
+priv const POLL_MS: u64 = 100
+
+priv fn say(quiet: bool, text: str) needs { std.sys.Stdio } {
+    if !quiet { std.sys.Stdio.eprintln("[bwatch] $text") }
+}
+
+/// Waits up to `POLL_MS` for a change that counts, and returns its path.
+priv fn poll(mut w: watch.Watch, exts: Vec<str>) -> Option<str> needs { std.os.Libc, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    let batch: Vec<watch.Event> = []
+    let lost: Vec<watch.Overflow> = []
+    let _ = w.next_batch(mut batch, POLL_MS)?
+    if w.take_overflow(mut lost) > 0 { return .Some("many files") }
+    for e in batch {
+        if wanted(e.path, exts) { return .Some(e.path.clone()) }
+    }
+    .None
+}
+
+priv fn wait_change(mut w: watch.Watch, exts: Vec<str>) -> str needs { std.os.Libc, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    while true {
+        if poll(mut w, exts)? is .Some(path) { return path }
+    }
+    ""
+}
+
+priv fn build(words: Vec<str>) -> std.sys.Command needs { std.sys.Env } {
+    if words.len() == 1 { return std.sys.shell_command(words[0]) }
+    let cmd: std.sys.Command = std.sys.command(words[0])
+    for i in 1..words.len() { std.sys.arg(mut cmd, words[i]) }
+    cmd
+}
+
+/// Runs the command once and returns the path of the change that ended the run.
+priv fn run_until_change(mut w: watch.Watch, a: Args, exts: Vec<str>) -> str
+    needs { std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let how: std.sys.SpawnOptions = std.sys.SpawnOptions {
+        stdin: .Null, stdout: .Inherit, stderr: .Inherit, own_group: true, reset_sigpipe: true,
+    }
+    let child: std.sys.IoChild = std.sys.spawn_io(build(a.command), how)?
+    loop {
+        let changed: Option<str> = try { poll(mut w, exts)? } catch { e => { child.abort(); fail e } }
+        if changed is .Some(path) {
+            child.abort()
+            return path
+        }
+        let ended: Option<std.sys.Exit> = try { child.try_wait()? } catch { e => { child.abort(); fail e } }
+        if ended is .Some(exit) {
+            // Also ends anything the command left running, so runs never pile up.
+            child.abort()
+            say(a.quiet, match exit { .Code { code: 0 } => "done, waiting for changes", _ => "failed: $exit, waiting for changes" })
+            return wait_change(mut w, exts)?
+        }
+    }
+}
+
+priv fn run(a: Args) -> u8
+    needs { std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.command.len() == 0 {
+        std.sys.Stdio.eprintln("bwatch: no command given; try: bwatch \"npm test\"")
+        return 2
+    }
+    let exts: Vec<str> = parse_exts(a.ext ?? "")
+    let ignore: Vec<str> = if a.no_default_ignore { [] } else { default_ignores() }
+    for p in a.ignore { ignore.push(p.clone()) }
+    let w: watch.Watch = watch.Watch.open(watch.Config { ignore: move ignore, coalesce_ms: a.debounce ?? 100, gitignore: false })?
+    defer watch.Watch.close(move w)
+    let roots: Vec<str> = a.watch.clone()
+    if roots.len() == 0 { roots.push(".") }
+    for r in roots {
+        let full: str = std.sys.Fs.resolve(r)?
+        if w.attach(full).is_none() {
+            std.sys.Stdio.eprintln("bwatch: cannot watch $r")
+            return 2
+        }
+    }
+    if a.postpone {
+        say(a.quiet, "waiting for the first change")
+        let _ = wait_change(mut w, exts)?
+    }
+    while true {
+        if a.clear { std.sys.Stdio.write_out("\u{1b}[2J\u{1b}[H")? }
+        let path: str = run_until_change(mut w, a, exts)?
+        say(a.quiet, "changed: $path")
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc } {
+        cli.run_as<Args>("bwatch", VERSION) { a =>
+            try { run(a)? } catch { e => { std.sys.Stdio.eprintln("bwatch: $e"); 2 } }
+        }
+    }
+}

@@ -1,0 +1,74 @@
+/// `bdupes DIR...` lists files with identical contents. `--move-to` sets the extras aside in a new
+/// folder and `--undo` puts them back. Nothing is ever deleted.
+namespace bdupes
+
+pub const VERSION: str = "bdupes 0.1.0"
+
+@derive(cli.Command)
+@cli.Command(name: "bdupes", about: "Find duplicate files; optionally move the extras aside, with undo")
+priv struct Args {
+    @cli.Command(short: "m", value_name: "BYTES", help: "ignore files smaller than BYTES (default 1)") priv min_size: Option<u64>,
+    @cli.Command(value_name: "DIR", help: "move every extra copy into DIR, a new folder; keeps the first of each group") priv move_to: Option<str>,
+    @cli.Command(value_name: "DIR", help: "put back the files an earlier --move-to placed in DIR") priv undo: Option<str>,
+    @cli.Command(positional: true, value_name: "DIR", help: "folders to search (default: .)") priv roots: Vec<str>,
+}
+
+pub fn human_size(n: u64) -> str {
+    let units: Vec<str> = ["B", "KiB", "MiB", "GiB", "TiB"]
+    let unit: u64 = 0
+    let tenths: u64 = n.saturating_mul(10)
+    while tenths >= 10240 && unit + 1 < units.len() {
+        tenths = tenths / 1024
+        unit += 1
+    }
+    if unit == 0 { return "$n B" }
+    "${tenths / 10}.${tenths % 10} ${units[unit]}"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.undo is .Some(dir) {
+        if a.move_to.is_some() || a.roots.len() > 0 {
+            std.sys.Stdio.eprintln("bdupes: --undo takes no other folders")
+            return 2
+        }
+        let r: Moved = undo(dir)?
+        for w in r.warnings { std.sys.Stdio.eprintln("bdupes: $w") }
+        std.sys.Stdio.write_out("${r.files} files put back\n")?
+        return if r.warnings.len() > 0 { 1 } else { 0 }
+    }
+    let roots: Vec<str> = a.roots.clone()
+    if roots.len() == 0 { roots.push(".") }
+    let found: Found = find(roots, std.num.max(a.min_size ?? 1, 1))?
+    for w in found.warnings { std.sys.Stdio.eprintln("bdupes: $w") }
+    let extra: u64 = 0
+    let bytes: u64 = 0
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for g in found.groups {
+        let n: u64 = g.paths.len() - 1
+        extra += n
+        bytes += n * g.len
+        out.push_str("${human_size(g.len)} each:\n")
+        for p in g.paths { out.push_str("  $p\n") }
+        out.push_byte('\n')
+    }
+    out.push_str("$extra extra copies in ${found.groups.len()} groups, ${human_size(bytes)} reclaimable\n")
+    std.sys.Stdio.write_out(out.view_of())?
+    if a.move_to is .Some(dir) {
+        let r: Moved = move_extras(found.groups, dir)?
+        for w in r.warnings { std.sys.Stdio.eprintln("bdupes: $w") }
+        std.sys.Stdio.write_out("${r.files} files moved to $dir\nundo with: bdupes --undo \"$dir\"\n")?
+        return if r.warnings.len() > 0 { 1 } else { 0 }
+    }
+    if found.warnings.len() > 0 { 1 } else { 0 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdupes", VERSION) { a =>
+            try { run(a)? } catch {
+                std.sys.IoError { kind: .BrokenPipe, .. } => 0,
+                e => { std.sys.Stdio.eprintln("bdupes: $e"); 2 },
+            }
+        }
+    }
+}

@@ -1,0 +1,86 @@
+/// Moving extra copies aside, and putting them back. Each move is journalled before it happens, so
+/// a crash at any point leaves every file either in place or listed in the journal.
+namespace bdupes
+
+@derive(std.Json)
+pub struct Entry { from: str, to: str }
+
+// `std.path.join` and `std.path.parent` split only on `/`, so a Windows path has no parent there.
+priv fn at_host(dir: str, leaf: str) -> str { std.path.join_in(std.path.host_flavor(), dir, leaf) }
+
+pub fn parent_dir(path: str) -> str { std.path.parent_in(std.path.host_flavor(), path) ?? "." }
+
+pub struct Moved { files: u64, warnings: Vec<str> }
+
+/// Moves all but the first path of each group into `dir`, which must not exist yet.
+pub fn move_extras(groups: Vec<Group>, dir: str) -> Moved needs { std.sys.Fs } fails { std.sys.IoError } {
+    if std.sys.Fs.exists(dir)? { fail std.sys.io(.Exists, dir) }
+    std.sys.Fs.make_dir_all(dir)?
+    let home: str = std.sys.Fs.resolve(dir)?
+    let journal: std.os.Fd = std.sys.Fs.open(at_host(home, JOURNAL), .CreateNew)?
+    defer std.sys.Fs.close_quiet(move journal)
+    let done: Moved = Moved { files: 0, warnings: [] }
+    let n: u64 = 0
+    for g in groups {
+        for i in 1..g.paths.len() {
+            n += 1
+            try {
+                move_one(g.paths[0], g.paths[i], home, n, journal, mut done)?
+            } catch {
+                e => done.warnings.push("$e, left in place"),
+            }
+        }
+    }
+    done
+}
+
+priv fn move_one(kept: str, extra: str, home: str, n: u64, journal: std.os.Fd, mut done: Moved) needs { std.sys.Fs } fails { std.sys.IoError } {
+    // Compare real bytes: the files may have changed since hashing, and the hash is unaudited.
+    if !same_bytes(kept, extra)? {
+        done.warnings.push("$extra: no longer matches $kept, left in place")
+        return
+    }
+    let from: str = std.sys.Fs.resolve(extra)?
+    let to: str = at_host(home, "$n-${std.path.file_name_in(std.path.host_flavor(), from) ?? "file"}")
+    std.sys.Fs.write_all(journal, "${std.json.encode(Entry { from: from.clone(), to: to.clone() })}\n")?
+    std.sys.Fs.sync(journal, .Stable)?
+    std.sys.Fs.rename(from, to)?
+    done.files += 1
+}
+
+/// Puts back every file the journal in `dir` lists. Never overwrites: a file whose old place is
+/// taken stays where it is, with a warning. Removes the journal, and `dir` if
+/// that leaves it empty, once nothing is left to undo.
+pub fn undo(dir: str) -> Moved needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path: str = at_host(dir, JOURNAL)
+    let text: str = try { std.sys.Fs.read_text(path)? } catch {
+        std.Malformed { .. } => fail std.sys.io(.Invalid, path),
+        std.sys.IoError { kind, path: p } => fail std.sys.io(kind, p),
+    }
+    let done: Moved = Moved { files: 0, warnings: [] }
+    for line in text.lines() {
+        if line.is_empty() { continue }
+        let e: Entry = try { std.json.decode<Entry>(line)? } catch {
+            std.json.Bad { .. } => { done.warnings.push("skipped a damaged journal line: $line"); continue },
+        }
+        try {
+            // Journalled but never moved, or already put back.
+            if !std.sys.Fs.exists(e.to)? { continue }
+            if std.sys.Fs.exists(e.from)? {
+                done.warnings.push("${e.from} exists again; its copy stays at ${e.to}")
+                continue
+            }
+            std.sys.Fs.make_dir_all(parent_dir(e.from))?
+            std.sys.Fs.rename(e.to, e.from)?
+            done.files += 1
+        } catch {
+            err => done.warnings.push("$err"),
+        }
+    }
+    if done.warnings.len() == 0 {
+        std.sys.Fs.remove(path)?
+        // Leave the folder alone if anything else was put in it.
+        if std.sys.Fs.list(dir)?.len() == 0 { std.sys.Fs.remove(dir)? }
+    }
+    done
+}

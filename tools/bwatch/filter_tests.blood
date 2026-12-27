@@ -1,0 +1,12 @@
+namespace bwatch
+
+test "extension lists forgive dots, spaces and case" {
+    assert parse_exts(" .RS, toml,,") == ["rs", "toml"]
+    assert parse_exts("").len() == 0
+}
+
+test "extensions match whole suffixes only" {
+    assert wanted("C:\\src\\Main.RS", ["rs"])
+    assert !wanted("/src/cars", ["rs"])
+    assert wanted("/src/anything", [])
+}

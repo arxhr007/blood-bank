@@ -1,0 +1,10 @@
+/// `bwatch`: runs a command, and runs it again whenever watched files change.
+Package {
+    name: "bwatch"
+    src: "."
+    entry: "bwatch.main"
+    version: "0.1.0"
+    // The watcher calls the operating system through `std.os.Libc`; no C code or symbols of our own.
+    ffi: Ffi {}
+    deps: [Dep { name: "watch", source: .Blood, caps: [.Clock, .Env, .Fs], allow_ffi: true }]
+}

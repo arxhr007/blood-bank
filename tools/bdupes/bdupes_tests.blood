@@ -1,0 +1,148 @@
+namespace bdupes
+
+priv fn seed_files() needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("/d/sub")?
+    std.sys.write_text("/d/a.txt", "same words")?
+    std.sys.write_text("/d/b.txt", "same words")?
+    std.sys.write_text("/d/sub/c.txt", "same words")?
+    std.sys.write_text("/d/same-size.txt", "SAME WORDS")?
+    std.sys.write_text("/d/unique.txt", "nothing like it here")?
+    std.sys.write_text("/d/empty1", "")?
+    std.sys.write_text("/d/empty2", "")?
+}
+
+test "finds equal contents, not equal sizes, and skips empty files" {
+    provide { std.sys.MemFs } {
+        seed_files()?
+        let f: Found = find(["/d"], 1)?
+        assert f.warnings.len() == 0
+        assert f.groups.len() == 1
+        assert f.groups[0].paths == ["/d/a.txt", "/d/b.txt", "/d/sub/c.txt"]
+    }
+}
+
+test "files alike in the first block but not after are not duplicates" {
+    provide { std.sys.MemFs } {
+        let x: Vec<u8> = Vec.filled(70000, 7u8)
+        let y: Vec<u8> = x.clone()
+        y[69999] = 8u8
+        std.sys.Fs.make_dir_all("/d")?
+        std.sys.Fs.write("/d/x", x)?
+        std.sys.Fs.write("/d/y", y)?
+        assert find(["/d"], 1)?.groups.len() == 0
+        std.sys.Fs.write("/d/z", x)?
+        assert find(["/d"], 1)?.groups[0].paths == ["/d/x", "/d/z"]
+    }
+}
+
+test "overlapping roots do not make a file its own duplicate" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/d/sub")?
+        std.sys.write_text("/d/sub/only", "one copy")?
+        assert find(["/d", "/d/sub"], 1)?.groups.len() == 0
+    }
+}
+
+test "a missing root fails instead of reporting no duplicates" {
+    provide { std.sys.MemFs } {
+        assert try { let _ = find(["/nope"], 1)?; false } catch { std.sys.IoError { kind, .. } => kind is .NotFound }
+    }
+}
+
+test "moving aside keeps the first copy and undo restores the rest" {
+    provide { std.sys.MemFs } {
+        seed_files()?
+        let m: Moved = move_extras(find(["/d"], 1)?.groups, "/aside")?
+        assert m.files == 2
+        assert m.warnings.len() == 0
+        assert std.sys.Fs.exists("/d/a.txt")?
+        assert !std.sys.Fs.exists("/d/b.txt")?
+        assert !std.sys.Fs.exists("/d/sub/c.txt")?
+        let u: Moved = undo("/aside")?
+        assert u.files == 2
+        assert std.sys.Fs.read_text("/d/b.txt")? == "same words"
+        assert std.sys.Fs.read_text("/d/sub/c.txt")? == "same words"
+        assert !std.sys.Fs.exists("/aside")?
+    }
+}
+
+test "undo never overwrites a file that took the old place" {
+    provide { std.sys.MemFs } {
+        seed_files()?
+        let _ = move_extras(find(["/d"], 1)?.groups, "/aside")?
+        std.sys.write_text("/d/b.txt", "new work")?
+        let u: Moved = undo("/aside")?
+        assert u.files == 1
+        assert u.warnings.len() == 1
+        assert std.sys.Fs.read_text("/d/b.txt")? == "new work"
+        assert std.sys.Fs.exists(std.path.join("/aside", JOURNAL))?
+    }
+}
+
+test "a file changed since the scan stays in place" {
+    provide { std.sys.MemFs } {
+        seed_files()?
+        let f: Found = find(["/d"], 1)?
+        std.sys.write_text("/d/b.txt", "SAME words")?
+        let m: Moved = move_extras(f.groups, "/aside")?
+        assert m.files == 1
+        assert m.warnings.len() == 1
+        assert std.sys.Fs.read_text("/d/b.txt")? == "SAME words"
+    }
+}
+
+test "an existing target folder is refused before anything moves" {
+    provide { std.sys.MemFs } {
+        seed_files()?
+        std.sys.Fs.make_dir_all("/aside")?
+        let g: Vec<Group> = find(["/d"], 1)?.groups
+        assert try { let _ = move_extras(g, "/aside")?; false } catch { std.sys.IoError { kind, .. } => kind is .Exists }
+        assert std.sys.Fs.exists("/d/b.txt")?
+    }
+}
+
+test "files set aside inside the searched folder are not counted again" {
+    provide { std.sys.MemFs } {
+        seed_files()?
+        let _ = move_extras(find(["/d"], 1)?.groups, "/d/aside")?
+        assert find(["/d"], 1)?.groups.len() == 0
+    }
+}
+
+test "undo after a crash between journal and move loses nothing" {
+    provide { std.sys.MemFs } {
+        seed_files()?
+        std.sys.Fs.make_dir_all("/aside")?
+        std.sys.write_text(std.path.join("/aside", JOURNAL), "{\"from\":\"/d/b.txt\",\"to\":\"/aside/1-b.txt\"}\n{\"from\":\"/d/su")?
+        let u: Moved = undo("/aside")?
+        assert u.files == 0
+        assert u.warnings.len() == 1
+        assert std.sys.Fs.read_text("/d/b.txt")? == "same words"
+    }
+}
+
+test "sizes read well" {
+    assert human_size(0) == "0 B"
+    assert human_size(1023) == "1023 B"
+    assert human_size(1536) == "1.5 KiB"
+    assert human_size(5368709120) == "5.0 GiB"
+}
+
+// The in-memory file system uses `/` only; this one runs on the real disk with the host's own paths.
+test "moving aside and undo work on the real disk, even when the old folder is gone" {
+    provide { std.sys.Host } {
+        let t: std.r#test.TempDir = std.r#test.TempDir.with_prefix("bdupes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        std.sys.Fs.make_dir_all(t.join("d/sub")?)?
+        std.sys.write_text(t.join("d/a")?, "twin")?
+        std.sys.write_text(t.join("d/sub/b")?, "twin")?
+        let m: Moved = move_extras(find([t.join("d")?], 1)?.groups, t.join("aside")?)?
+        assert m.files == 1
+        assert !std.sys.Fs.exists(t.join("d/sub/b")?)?
+        std.sys.Fs.remove_tree(t.join("d/sub")?)?
+        let u: Moved = undo(t.join("aside")?)?
+        assert u.warnings.len() == 0
+        assert u.files == 1
+        assert std.sys.Fs.read_text(t.join("d/sub/b")?)? == "twin"
+    }
+}

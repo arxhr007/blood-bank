@@ -1,0 +1,51 @@
+namespace bhex
+
+priv fn row_text(at: u64, row: [u8], cols: u64) -> str fails { std.Malformed } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    push_row(mut out, at, row, cols)
+    out.to_str()?
+}
+
+test "a short row pads to the text column" {
+    assert row_text(0, b"hello\n", 16)? == "00000000: 6865 6c6c 6f0a                           hello.\n"
+}
+
+test "a full row matches xxd" {
+    assert row_text(16, b"0123456789abcdef", 16)? == "00000010: 3031 3233 3435 3637 3839 6162 6364 6566  0123456789abcdef\n"
+}
+
+test "odd column counts end in a half group" {
+    assert row_text(0, b"abcde", 5)? == "00000000: 6162 6364 65  abcde\n"
+}
+
+test "offsets past 4 GiB grow instead of wrapping" {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    push_offset(mut out, 0x1_2345_6789)
+    assert out.to_str()? == "123456789"
+}
+
+test "plain output breaks lines and ends in one newline" {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    push_plain(mut out, b"abcd", 2)
+    assert out.to_str()? == "6162\n6364\n"
+}
+
+test "equal bytes give no diff rows" {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    assert push_diff(mut out, 0, b"same", b"same", 16) == 0
+    assert out.len() == 0
+}
+
+test "a longer file counts its extra bytes" {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    assert push_diff(mut out, 0, b"abc", b"aXcde", 4) == 3
+    assert out.to_str()? == "- 00000000: 6162 63    abc\n+ 00000000: 6158 6364  aXcd\n+ 00000004: 65         e\n"
+}
+
+test "diff count is symmetric" (seed: u64, mut t: std.Tape) {
+    let a: Vec<u8> = []
+    let b: Vec<u8> = []
+    for _ in 0..t.pick(40) { a.push(t.pick(4).to_u8()) }
+    for _ in 0..t.pick(40) { b.push(t.pick(4).to_u8()) }
+    assert count_diff(a, b) == count_diff(b, a)
+}
