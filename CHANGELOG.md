@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 New tools: `bpwd`, `becho`, `bclear`, `btty`, `bwhoami`, `bid` and `bhostname`.
 
