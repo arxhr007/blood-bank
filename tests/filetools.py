@@ -72,7 +72,7 @@ def command(r):
     if kind == "touch":
         return ["touch"] + some("-c", "-a", "-m") + r.choice([[], ["-d", "2020-02-29 12:34:56"], ["-d", "@1600000000.5"], ["-d", "2020-01-01T00:00:00Z"], ["-r", path(r)]]) + [path(r) for _ in range(n)]
     if kind == "ls":
-        return ["ls"] + some("-a", "-A", "-l", "-h", "-1", "-d", "-F", "-R", "-r", "-S", "-t") + [path(r) for _ in range(n - 1)]
+        return ["ls"] + some("-a", "-A", "-l", "-h", "-1", "-d", "-F", "-R", "-r", "-S", "-t", "-X", "-p", "-n", "-g", "-o", "-G", "--group-directories-first") + [path(r) for _ in range(n - 1)]
     if kind == "stat":
         return ["stat"] + r.choice([[], ["-L"], ["-c", "%n|%s|%F|%a|%A|%f|%h|%b|%o|%Y|%U|%G|%-8s|%08s|%12a|%%"], ["--printf", "%s\\t%a\\n"]]) + [path(r) for _ in range(n)]
     return ["realpath"] + r.choice([[], ["-e"], ["-m"], ["--relative-to", "a"], ["-m", "--relative-to", "b/c"]]) + [path(r) for _ in range(n)]
@@ -80,7 +80,7 @@ def command(r):
 def skip(cmd):
     """Places where the tools here differ on purpose; the README lists them."""
     paths = [a for a in cmd[1:] if not a.startswith("-")]
-    if cmd[0] == "ls" and ({"-a", "-A"} <= set(cmd) or {"-S", "-t"} <= set(cmd)) or {"-n", "-f"} <= set(cmd):
+    if cmd[0] == "ls" and ({"-a", "-A"} <= set(cmd) or len({"-S", "-t", "-X"} & set(cmd)) > 1 or {"-F", "-p"} <= set(cmd)) or {"-n", "-f"} <= set(cmd):
         return True
     return cmd[0] in ("mv", "rm") and any(p.endswith("/") for p in paths)
 
@@ -121,6 +121,8 @@ def main():
             if skip(cmd):
                 continue
             total[cmd[0]] = total.get(cmd[0], 0) + 1
+            if cmd[0] == "ln" and b"File exists" in ours[3] and gnu[0] is True and any(v[1] == n.rsplit("/", 1)[-1] for n, v in gnu[2].items() if v[0].startswith("0o12")):
+                continue  # GNU puts a link to itself where the file was, and the file is gone.
             if b"into itself" in ours[3] and gnu[0] is False:
                 continue  # GNU copies part of it before failing; these tools refuse first.
             if gnu[:3] != ours[:3]:

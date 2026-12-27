@@ -88,6 +88,11 @@ with tempfile.TemporaryDirectory() as d:
     t.end()
     t = Term(["-S", "-N", "w"], cwd=d); t.pump(0.3); s = t.screen()
     check("-S cuts, -N numbers", s[:2] == ["      1 " + "a" * 32, "      2 short"], s); t.end()
+    t = Term(["-RiX", "f"], cwd=d); t.pump(0.3); t.keys("j"); code = t.end()
+    check("-X stays on the normal screen", code[0] == 0 and b"1049" not in t.raw and b"line 2" in t.raw and t.raw.endswith(b"\x1b[10;1H\x1b[K\x1b[?25h"), (code, t.raw[-200:]))
+    open(f"{d}/short", "w").write("one\ntwo\n")
+    t = Term(["-FRX", "short"], cwd=d)
+    check("-FRX, as git runs less", t.end("") == (0, True) and b"one\r\ntwo\r\n" in t.raw, t.raw)
     t = Term(["f", "w"], cwd=d); t.pump(0.3); s = t.keys("]f"); check("]f shows the next file", s[3] == "short" and "2 of 2" in s[9], s)
     s = t.keys("]f"); check("there is no third file", "no more files" in s[9], s); s = t.keys("[f"); check("[f goes back", s[0] == "line 1", s); t.end()
 

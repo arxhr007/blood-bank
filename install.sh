@@ -24,7 +24,7 @@ main() {
         *) die "there are no files for $(uname -s) $(uname -m) yet. You can build from source: https://github.com/arxhr007/blood-bank" ;;
     esac
     [ -n "${HOME-}" ] || die "HOME is not set"
-    for c in curl tar gzip sha256sum; do
+    for c in awk curl tar gzip sha256sum; do
         command -v $c > /dev/null || die "$c is needed but not installed"
     done
 

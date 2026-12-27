@@ -16,11 +16,21 @@ priv struct Args {
     @cli.Command(short: "r", help: "reverse the order") priv reverse: bool,
     @cli.Command(short: "S", help: "largest first") priv size: bool,
     @cli.Command(short: "t", help: "newest first") priv time: bool,
+    @cli.Command(short: "X", help: "sort by what follows the last dot") priv extension: bool,
+    @cli.Command(value_name: "WORD", help: "sort by size, time, extension or name") priv sort: Option<str>,
+    @cli.Command(help: "put folders, and links to them, before the rest") priv group_directories_first: bool,
+    @cli.Command(short: "C", help: "names in columns, even when not on a terminal") priv columns: bool,
+    @cli.Command(short: "p", help: "mark folders /") priv slash: bool,
+    @cli.Command(short: "n", help: "as -l, with numbers for owner and group") priv numeric_uid_gid: bool,
+    @cli.Command(short: "g", help: "as -l, without the owner") priv no_owner: bool,
+    @cli.Command(short: "o", help: "as -l, without the group") priv long_no_group: bool,
+    @cli.Command(short: "G", help: "with -l, leave out the group") priv no_group: bool,
     @cli.Command(value_name: "WHEN", help: "auto (default), always or never") priv color: Option<str>,
     @cli.Command(positional: true, value_name: "PATH", help: "what to list (default: the current folder)") priv paths: Vec<str>,
 }
 
-priv struct Item { name: str, path: str, m: std.os.StatxBuf }
+/// `first` marks what `--group-directories-first` puts before the rest.
+priv struct Item { name: str, path: str, m: std.os.StatxBuf, first: bool }
 
 /// Everything about how to print, worked out once.
 priv struct View { a: Args, tty: bool, color: bool, width: u64, now: i64, users: Vec<files.Name>, groups: Vec<files.Name>, code: u8 }
@@ -40,17 +50,39 @@ pub fn human(n: u64) -> str {
     if tenths < 100 { "${tenths / 10}.${tenths % 10}${units[u..u + 1]}" } else { "${(tenths + 9) / 10}${units[u..u + 1]}" }
 }
 
+/// The last dot of `name` and what follows, or nothing.
+priv fn ending(name: str) -> str {
+    match std.bytes.rfind_byte(std.bytes.of_str(name), '.') { .Some(i) => name[i..name.len()].clone(), .None => "" }
+}
+
+/// Whether `name` belongs with the folders under `--group-directories-first`.
+priv fn leads(path: str, m: std.os.StatxBuf, a: Args) -> bool needs { files.Sys } {
+    if !a.group_directories_first { return false }
+    match files.kind(m) {
+        .Dir => true,
+        .Link => (try files.is_dir(path)).ok() ?? false,
+        _ => false,
+    }
+}
+
 priv fn order(mut items: Vec<Item>, a: Args) {
     items.sort_by { (x: Item, y: Item) -> std.Ordering =>
         let first: std.Ordering = if a.size { y.m.size.cmp(x.m.size) } else if a.time {
             files.stamp(y.m.mtime_sec, y.m.mtime_nsec).ns.cmp(files.stamp(x.m.mtime_sec, x.m.mtime_nsec).ns)
-        } else { .Equal }
+        } else if a.extension { ending(x.name).cmp(ending(y.name)) } else { .Equal }
         if first is .Equal { x.name.cmp(y.name) } else { first }
     }
     if a.reverse { items.reverse() }
+    if a.group_directories_first {
+        let rest: Vec<Item> = items.clone()
+        rest.retain { i => !i.first }
+        items.retain { i => i.first }
+        for i in rest { items.push(i.clone()) }
+    }
 }
 
-priv fn mark(m: std.os.StatxBuf) -> str {
+priv fn mark(m: std.os.StatxBuf, a: Args) -> str {
+    if !a.classify { return if a.slash && (files.kind(m) is .Dir) { "/" } else { "" } }
     match files.kind(m) {
         .Dir => "/",
         .Link => "@",
@@ -96,20 +128,28 @@ priv fn long(items: Vec<Item>, v: View, mut out: std.io.StdoutWriter) needs { fi
     for i in items {
         let size: str = if files.kind(i.m) is .Char | .Block { "${i.m.rdev_major}, ${i.m.rdev_minor}" } else if v.a.human_readable { human(i.m.size) } else { "${i.m.size}" }
         rows.push([
-            "${i.m.ino}", "${i.m.nlink}", files.name_of(v.users, i.m.uid) ?? "${i.m.uid}", files.name_of(v.groups, i.m.gid) ?? "${i.m.gid}", size,
+            "${i.m.ino}", "${i.m.nlink}", files.name_of(v.users, i.m.uid) ?? "", files.name_of(v.groups, i.m.gid) ?? "", size, "${i.m.uid}", "${i.m.gid}",
         ])
+    }
+    for r in mut rows {
+        // Numbers stand in for missing names.
+        if r[2].is_empty() { r[2] = r[5].clone() } else { r[5] = "" }
+        if r[3].is_empty() { r[3] = r[6].clone() } else { r[6] = "" }
     }
     let w: Vec<u64> = std.text.column_widths(rows)
     for k in 0..items.len() {
         let i: Item = items[k]
         let r: Vec<str> = rows[k]
         if v.a.inode { out.write_str("${files.pad(r[0], w[0], ' ')} ")? }
-        out.write_str("${files.mode_text(i.m)} ${files.pad(r[1], w[1], ' ')} ${files.pad_end(r[2], w[2])} ${files.pad_end(r[3], w[3])} ${files.pad(r[4], w[4], ' ')} ${date(i.m, v)?} ${painted(i.name, i.m, v)}")?
+        // Names to the left, numbers to the right, as `ls` does.
+        let owner: str = if v.a.no_owner { "" } else if r[5].is_empty() { "${files.pad_end(r[2], w[2])} " } else { "${files.pad(r[2], w[2], ' ')} " }
+        let group: str = if v.a.no_group { "" } else if r[6].is_empty() { "${files.pad_end(r[3], w[3])} " } else { "${files.pad(r[3], w[3], ' ')} " }
+        out.write_str("${files.mode_text(i.m)} ${files.pad(r[1], w[1], ' ')} $owner$group${files.pad(r[4], w[4], ' ')} ${date(i.m, v)?} ${painted(i.name, i.m, v)}")?
         if files.kind(i.m) is .Link {
             let target: str = try { std.sys.Fs.read_link(i.path)? } catch { std.sys.IoError { .. } => "?" }
             out.write_str(" -> ${shown(target, v)}")?
-            if v.a.classify { if (try files.meta(i.path, true)) is .Ok(m) { out.write_str(mark(m))? } }
-        } else if v.a.classify { out.write_str(mark(i.m))? }
+            if v.a.classify { if (try files.meta(i.path, true)) is .Ok(m) { out.write_str(mark(m, v.a))? } }
+        } else { out.write_str(mark(i.m, v.a))? }
         out.write_byte('\n')?
     }
 }
@@ -120,7 +160,7 @@ priv fn columns(items: Vec<Item>, v: View, mut out: std.io.StdoutWriter) needs {
     let wide: Vec<u64> = []
     for i in items {
         let before: str = if v.a.inode { "${i.m.ino} " } else { "" }
-        let after: str = if v.a.classify { mark(i.m) } else { "" }
+        let after: str = mark(i.m, v.a)
         text.push("$before${painted(i.name, i.m, v)}$after")
         wide.push(before.len() + std.text.str_width(shown(i.name, v)) + after.len())
     }
@@ -135,7 +175,7 @@ priv fn columns(items: Vec<Item>, v: View, mut out: std.io.StdoutWriter) needs {
             total += most + 2
             c += rows
         }
-        if total <= v.width + 2 { break }
+        if total < v.width + 2 { break }
         rows += 1
     }
     for r in 0..rows {
@@ -157,11 +197,11 @@ priv fn columns(items: Vec<Item>, v: View, mut out: std.io.StdoutWriter) needs {
 priv fn show(move items: Vec<Item>, v: View, mut out: std.io.StdoutWriter) needs { files.Sys, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     order(mut items, v.a)
     if v.a.long { long(items, v, mut out)?; return }
-    if v.tty && !v.a.one && items.len() > 0 { columns(items, v, mut out)?; return }
+    if (v.tty || v.a.columns) && !v.a.one && items.len() > 0 { columns(items, v, mut out)?; return }
     for i in items {
         if v.a.inode { out.write_str("${i.m.ino} ")? }
         out.write_str(painted(i.name, i.m, v))?
-        if v.a.classify { out.write_str(mark(i.m))? }
+        out.write_str(mark(i.m, v.a))?
         out.write_byte('\n')?
     }
 }
@@ -186,7 +226,10 @@ priv fn folder(dir: str, title: bool, first: bool, top: bool, mut v: View, mut o
     let buf: std.bytes.Bytes = std.bytes.Bytes.new()
     for n in names {
         let path: str = std.path.join(dir, n)
-        try { items.push(Item { name: n.clone(), path: path.clone(), m: files.meta_in(fd, n, mut buf)? }) } catch {
+        try { 
+            let m: std.os.StatxBuf = files.meta_in(fd, n, mut buf)?
+            items.push(Item { name: n.clone(), path: path.clone(), m, first: leads(path, m, v.a) })
+        } catch {
             std.os.Errno { code } => trouble(std.sys.io_of(code, path), 1, mut v, mut out)?,
         }
     }
@@ -208,7 +251,33 @@ priv fn folder(dir: str, title: bool, first: bool, top: bool, mut v: View, mut o
     for i in below { folder(i.path, true, false, false, mut v, mut out)? }
 }
 
-priv fn run(a: Args) -> u8 needs { files.Sys, std.os.Libc, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+/// The options that stand for others, spelled out.
+priv fn settle(given: Args) -> Option<Args> {
+    let a: Args = given.clone()
+    a.long = a.long || a.numeric_uid_gid || a.no_owner || a.long_no_group
+    a.no_group = a.no_group || a.long_no_group
+    if a.sort is .Some(word) {
+        a.size = word == "size"
+        a.time = word == "time"
+        a.extension = word == "extension"
+        if !(a.size || a.time || a.extension || word == "name") { return .None }
+    }
+    .Some(a)
+}
+
+/// `--color` alone means always. The parser has no options with a value that may be left out.
+priv fn spelled(args: Vec<str>) -> Vec<str> {
+    let open: bool = true
+    let out: Vec<str> = []
+    for a in args {
+        if a == "--" { open = false }
+        out.push(if open && a == "--color" { "--color=always" } else { a.clone() })
+    }
+    out
+}
+
+priv fn run(given: Args) -> u8 needs { files.Sys, std.os.Libc, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let .Some(a) = settle(given) else { return kit.usage("bls", "--sort takes size, time, extension or name") }
     let tty: bool = std.sys.Stdio.is_tty(1)
     let when: str = a.color.clone() ?? "auto"
     if !(when == "auto" || when == "always" || when == "never") { return kit.usage("bls", "--color takes auto, always or never") }
@@ -217,7 +286,7 @@ priv fn run(a: Args) -> u8 needs { files.Sys, std.os.Libc, std.sys.Clock, std.sy
         a: a.clone(), tty, color: when == "always" || (when == "auto" && tty), width: if width == 0 { 80 } else { width },
         now: std.sys.Clock.wall().ns / 1000000000, users: [], groups: [], code: 0,
     }
-    if a.long {
+    if a.long && !a.numeric_uid_gid {
         v.users = files.names("/etc/passwd")
         v.groups = files.names("/etc/group")
     }
@@ -231,7 +300,7 @@ priv fn run(a: Args) -> u8 needs { files.Sys, std.os.Libc, std.sys.Clock, std.sy
             let m: std.os.StatxBuf = files.meta(p, false)?
             // `ls link` lists the folder behind the link; `ls -l link` shows the link.
             let target: bool = !a.directory && !a.long && !a.classify && (files.kind(m) is .Link) && files.is_dir(p)?
-            let i: Item = Item { name: p.clone(), path: p.clone(), m: if target { files.meta(p, true)? } else { m } }
+            let i: Item = Item { name: p.clone(), path: p.clone(), m: if target { files.meta(p, true)? } else { m }, first: leads(p, m, a) }
             if !a.directory && (files.kind(i.m) is .Dir) { dirs.push(move i) } else { plain.push(move i) }
         } catch { e => trouble(e, 2, mut v, mut out)? }
     }
@@ -249,6 +318,7 @@ priv fn run(a: Args) -> u8 needs { files.Sys, std.os.Libc, std.sys.Clock, std.sy
 
 pub fn main() -> u8 {
     provide { std.sys.Host, files.Sys, std.os.Libc } {
-        cli.run_as<Args>("bls", "bls 0.1.0") { a => kit.exit("bls", try run(a)) }
+        let a: Args = try { cli.parse_versioned<Args>("bls", "bls 0.2.0", spelled(std.os.args()))? } catch { u => return cli.report(u) }
+        kit.exit("bls", try run(a))
     }
 }

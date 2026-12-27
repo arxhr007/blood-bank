@@ -13,6 +13,8 @@ They cover the common options, not all of them.
 - `bcp -a`, and `bmv` between file systems, do not keep hard links, ACLs or extended attributes.
 - `bcp -r` and `bmv` between file systems cannot copy names that are not valid UTF-8, devices or
   sockets. They say so and exit with 1. `bls` counts such names but does not list them.
+- `bls -C` separates columns with spaces, not tabs. `bls` has no `-c`, `-u`, `-v`, `-s`, `-w` or `--time-style` yet.
+- `bln -sf` refuses to replace a file with a link that would point to itself. GNU `ln` does it, and the file is gone.
 - `bmkdir -m` takes octal modes only, and `btouch -d` takes ISO dates or `@SECONDS`.
 
 **Text and the rest**
@@ -32,6 +34,7 @@ They cover the common options, not all of them.
 **Old names**
 
 - `bdiff` can pick other lines than `diff` when two files differ a lot. Both answers are correct.
+- `bawk` is a POSIX awk. It has no `strftime`, `systime` or `gensub`, which some other versions add.
 - `bgrep` works like `rg`, not `grep`: for example, `-E` sets the text encoding. So it stands in for `rg` only.
 - `bdu` shows bars and totals of its own, so it does not stand in for `du`.
 - `ls`, `cp`, `mv`, `rm`, `sort`, `tee` and `diff` are not offered on Windows, where PowerShell has its own.

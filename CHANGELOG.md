@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+
+- `bls`: `-C`, `-p`, `-n`, `-g`, `-o`, `-G`, `-X`, `--sort`, `--group-directories-first`, and `--color` without a value.
+  Ubuntu's own `l` alias (`ls -CF`) works with the old names on.
+- `bless`: `-R`, `-X` and `-i`, so `less -FRX` works.
+- `bxargs`: `-L`, and a clear message for options it does not know.
+- `bcp -u` says so when both names are the same file.
+- `blood-bank uninstall` finishes when a start-up file holds nothing else.
+
 ## 0.4.0
 
 - One command installs everything, on Linux and on Windows.

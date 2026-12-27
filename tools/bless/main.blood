@@ -7,6 +7,9 @@ priv struct Args {
     @cli.Command(short: "S", help: "cut long lines instead of folding them") priv chop_long_lines: bool,
     @cli.Command(short: "N", help: "show line numbers") priv line_numbers: bool,
     @cli.Command(short: "F", help: "just print the text when it fits on one screen") priv quit_if_one_screen: bool,
+    @cli.Command(short: "X", help: "leave the text on the screen afterwards") priv no_init: bool,
+    @cli.Command(short: "R", help: "show colours in the text (always on; accepted because less needs it)") priv raw_colours: bool,
+    @cli.Command(short: "i", help: "ignore case in searches unless they have a capital (always on)") priv ignore_case: bool,
     @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
 }
 
@@ -55,6 +58,8 @@ priv struct Pager {
     poll: std.sys.Poller,
     /// Whether standard input can be waited for. A plain file cannot, and never keeps us waiting.
     slow: bool,
+    /// Stay on the normal screen instead of the one that disappears afterwards.
+    stay: bool,
     stop: Option<u8>,
 }
 
@@ -362,16 +367,21 @@ priv fn Pager.open(mut p: Pager, f: str, title: str, short: bool, tty: std.os.Fd
             return .None
         }
     }
-    std.sys.Stdio.write_out(std.bytes.of_str("\u{1b}[?1049h\u{1b}[?25l"))?
+    if p.stay {
+        // Make room below what is already there, rather than writing over it.
+        for _ in 0..p.height + 1 { std.sys.Stdio.write_out(std.bytes.of_str("\r\n"))? }
+        std.sys.Stdio.write_out(std.bytes.of_str("\u{1b}[?25l"))?
+    } else { std.sys.Stdio.write_out(std.bytes.of_str("\u{1b}[?1049h\u{1b}[?25l"))? }
     let next: Result<Option<bool>, std.sys.IoError> = try p.view(mut d, mut i, tty, sig)
-    std.sys.Stdio.write_out(std.bytes.of_str("\u{1b}[?25h\u{1b}[?1049l"))?
+    let leave: str = if p.stay { "\u{1b}[${p.height + 1};1H\u{1b}[K\u{1b}[?25h" } else { "\u{1b}[?25h\u{1b}[?1049l" }
+    std.sys.Stdio.write_out(std.bytes.of_str(leave))?
     next?
 }
 
 priv fn page(files: Vec<str>, a: Args, tty: std.os.Fd, sig: std.sys.SignalWatcher) -> u8 needs { World } fails { std.sys.IoError } {
     let p: Pager = Pager {
         look: Look { width: 80, chop: a.chop_long_lines, left: 0, numbers: a.line_numbers }, height: 23, top: 0, skip: 0, want: "",
-        backwards: false, note: "", title: "", keys: std.bytes.Bytes.new(), poll: std.sys.Poll.open()?, slow: false, stop: .None,
+        backwards: false, note: "", title: "", keys: std.bytes.Bytes.new(), poll: std.sys.Poll.open()?, slow: false, stay: a.no_init, stop: .None,
     }
     defer { let _ = (try std.sys.Poll.close(mut p.poll)).ok() }
     std.sys.Poll.register_fd(mut p.poll, tty.borrow(), TTY, std.sys.Interest.of(.Readable))?
@@ -408,6 +418,6 @@ priv fn run(a: Args) -> u8 needs { World } fails { std.sys.IoError } {
 
 pub fn main() -> u8 {
     provide { std.sys.Host } {
-        cli.run_as<Args>("bless", "bless 0.1.0") { a => kit.exit("bless", try run(a)) }
+        cli.run_as<Args>("bless", "bless 0.2.0") { a => kit.exit("bless", try run(a)) }
     }
 }

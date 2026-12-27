@@ -35,7 +35,8 @@ def xargs():
     for args, stdin in ([], words), (["-n", "2"], words), (["-n", "2", "printf", "[%s]"], words), (["-I", "{}", "echo", "<{}>", "{}{}"], b"one\n  two x\n\nthree\n"), \
             (["-0"], b"a b\0c\nd\0\0e"), (["-d", ",", "-n", "1"], b"x,y z,,w"), (["-r", "echo", "hi"], b""), (["echo", "hi"], b""), \
             (["sh", "-c", "exit 3"], b"a"), (["-n1", "sh", "-c", "exit 255"], b"a b"), (["-n1", "false"], b"a b"), (["no-such-command"], b"a"), \
-            (["sh", "-c", "echo $#"], many), ([], b"it's"), (["-n1", "sh", "-c", "kill -9 $$"], b"a"):
+            (["sh", "-c", "echo $#"], many), ([], b"it's"), (["-n1", "sh", "-c", "kill -9 $$"], b"a"), \
+            (["-L1"], b"a b\n\n c d\ne \nf\ng"), (["-L", "2", "echo", "x"], b"a\n\nb c\n  \nd"), (["-L1"], b""), (["-0", "-L", "2"], b"a\0b\0c"), (["-r", "-L1"], b"\n\n"):
         ours, theirs = b("bxargs", *args, stdin=stdin), sh(["xargs", *args], stdin)
         # An unmatched quote is a usage error here (2); GNU prints what came before it and exits 1.
         same = ours[:2] == theirs[:2] or (stdin == b"it's" and ours[1] != 0 and theirs[1] != 0)
@@ -58,6 +59,19 @@ def tee(d):
     os.set_blocking(p.stdout.fileno(), False)
     check("tee does not hold input back", until(lambda: p.stdout.read() == b"now\n"))
     p.kill()
+
+def columns(d):
+    """`ls -C` pads with tabs and `bls` with spaces, so both go through expand."""
+    c = f"{d}/c"; os.mkdir(c)
+    for i in range(37):
+        name = f"{c}/{'n' * (i * 7 % 23)}{i}"
+        os.mkdir(name) if i % 5 == 0 else open(name, "w").close()
+    for o in "-C", "-CF", "-Cp", "-Ca", "-CFr", "-C --group-directories-first":
+        ours, theirs = b("bls", *o.split(), c)[0], sh(["expand"], sh(["ls", *o.split(), c])[0])[0]
+        check(f"ls {o}", ours == theirs, (ours, theirs))
+    check("ls --color", b"\x1b[" in b("bls", "--color", c)[0])
+    check("ls --sort", b("bls", "--sort=size", c)[0] == b("bls", "-S", c)[0] and b("bls", "--sort=nonsense", c)[1] == 2)
+    check("xargs names an unknown option", b"unknown option -z" in b("bxargs", "-z", "echo")[2])
 
 def tree(d):
     os.makedirs(f"{d}/t/sub/deep"); os.makedirs(f"{d}/t/.hid")
@@ -112,7 +126,7 @@ def watch(d):
     n = len(read(f"{d}/beat")); time.sleep(0.4)
     check("watch leaves nothing behind when stopped", len(read(f"{d}/beat")) == n)
 
-for t in xargs, tee, tree, follow, dupes, watch:
+for t in xargs, columns, tee, tree, follow, dupes, watch:
     if t is xargs:
         t()
     else:

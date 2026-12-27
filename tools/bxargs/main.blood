@@ -7,6 +7,7 @@ priv struct Args {
     @cli.Command(short: "0", long: "null", help: "items end in NUL (for bfd -0)") priv null: bool,
     @cli.Command(short: "d", value_name: "BYTE", help: "items end in BYTE") priv delimiter: Option<str>,
     @cli.Command(short: "n", value_name: "N", help: "at most N items for each command") priv max_args: Option<u64>,
+    @cli.Command(short: "L", value_name: "N", help: "at most N lines for each command") priv max_lines: Option<u64>,
     @cli.Command(short: "I", long: "replace", value_name: "TEXT", help: "one command per line, with TEXT replaced by the line") priv replace: Option<str>,
     @cli.Command(short: "P", value_name: "N", help: "run up to N commands at once") priv max_procs: Option<u64>,
     @cli.Command(short: "r", help: "run nothing when there are no items") priv no_run_if_empty: bool,
@@ -48,6 +49,29 @@ pub fn words(d: [u8]) -> Result<Vec<std.bytes.Bytes>, str> {
     if quote != 0u8 { return .Err("unmatched quote; use -0 or -d to read lines as they are") }
     if open { out.push(move cur) }
     .Ok(out)
+}
+
+/// Cuts `d` after every `n` lines that hold something. A line ending in a blank goes on in the next.
+pub fn by_lines(d: [u8], n: u64) -> Vec<std.bytes.Bytes> {
+    let out: Vec<std.bytes.Bytes> = []
+    let from: u64 = 0
+    let at: u64 = 0
+    let held: u64 = 0
+    while at < d.len {
+        let end: u64 = std.bytes.find_byte(d, at, d.len, '\n')
+        let line: [u8] = d[at..end]
+        at = std.num.min(end + 1, d.len)
+        if std.bytes.trim_ascii(line).len == 0 { continue }
+        if line[line.len - 1] == ' ' || line[line.len - 1] == '\t' { continue }
+        held += 1
+        if held == n {
+            out.push(owned(d[from..at]))
+            from = at
+            held = 0
+        }
+    }
+    if std.bytes.trim_ascii(d[from..d.len]).len > 0 { out.push(owned(d[from..d.len])) }
+    out
 }
 
 priv fn split(d: [u8], sep: u8) -> Vec<std.bytes.Bytes> {
@@ -123,6 +147,9 @@ priv fn merge(code: u8, e: std.sys.Exit) -> u8 {
 
 priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
     if a.max_args is .Some(0) { return kit.usage("bxargs", "-n must be at least 1") }
+    if a.max_lines is .Some(0) { return kit.usage("bxargs", "-L must be at least 1") }
+    if a.max_lines.is_some() && (a.max_args.is_some() || a.replace.is_some()) { return kit.usage("bxargs", "use only one of -L, -n and -I") }
+    if a.command.len() > 0 && a.command[0].starts_with("-") { return kit.usage("bxargs", "unknown option ${a.command[0]}") }
     if a.replace is .Some(m) { if m.is_empty() { return kit.usage("bxargs", "-I needs some text") } }
     let d: std.bytes.Bytes = kit.read_all("-")?
     let items: Vec<std.bytes.Bytes> = if a.null {
@@ -141,7 +168,23 @@ priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } 
             .Err(why) => return kit.usage("bxargs", why),
         }
     }
-    let todo: Vec<Vec<std.bytes.Bytes>> = plan(a, items)
+    let todo: Vec<Vec<std.bytes.Bytes>> = []
+    if a.max_lines is .Some(n) {
+        if a.null || a.delimiter.is_some() {
+            // Without lines, each item counts as one.
+            let same: Args = a.clone()
+            same.max_args = .Some(n)
+            todo = plan(same, items)
+        } else {
+            for part in by_lines(d.view_of(), n) {
+                match words(part.view_of()) {
+                    .Ok(w) => for c in plan(a, w) { todo.push(c.clone()) },
+                    .Err(why) => return kit.usage("bxargs", why),
+                }
+            }
+            if todo.len() == 0 { todo = plan(a, []) }
+        }
+    } else { todo = plan(a, items) }
     if a.replace.is_some() && items.len() == 0 { return 0 }
     let width: u64 = std.num.min(std.num.max(a.max_procs ?? 1, 1), std.sys.MAX_WIDTH)
     // One group runs, then prints. Bigger groups keep slots busy; smaller ones print sooner.
@@ -172,6 +215,6 @@ priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } 
 
 pub fn main() -> u8 {
     provide { std.sys.Host } {
-        cli.run_as<Args>("bxargs", "bxargs 0.1.0") { a => kit.exit("bxargs", try run(a)) }
+        cli.run_as<Args>("bxargs", "bxargs 0.2.0") { a => kit.exit("bxargs", try run(a)) }
     }
 }
