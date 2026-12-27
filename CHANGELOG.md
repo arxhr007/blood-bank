@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 Twenty new tools: `bbase32`, `bsha384sum`, `bcksum`, `bsum`, `bcolrm`, `bhd`, `bod`, `bgroups`, `blink`, `bmkfifo`,
 `barch`, `blook`, `bpidof`, `bpathchk`, `bcolumn`, `bnumfmt`, `bchmod`, `bchgrp`, `bexpr` and `bprintf`.
