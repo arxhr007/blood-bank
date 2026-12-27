@@ -36,6 +36,10 @@ def remove(d):
     check("rm refuses link/", code == 1 and os.path.islink(f"{d}/l") and os.path.exists(f"{d}/out/keep"), err)
     b("brm", "-r", "l", cwd=d)
     check("rm -r on a link removes the link only", not os.path.lexists(f"{d}/l") and os.path.exists(f"{d}/out/keep"))
+    put(f"{d}/same")
+    for tool in "bcp", "bmv":
+        code, _, err = b(tool, "-u", "same", "same", cwd=d)
+        check(f"{tool} -u onto itself says so", code == 1 and b"same file" in err and os.path.exists(f"{d}/same"), err)
     for p in ".", "..", "x/..", "./", "../", "x/.", "x/../":
         os.makedirs(f"{d}/t/a/x2/x", exist_ok=True)
         code, _, err = b("brm", "-rf", p, cwd=f"{d}/t/a/x2")

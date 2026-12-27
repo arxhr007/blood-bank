@@ -8,7 +8,6 @@ ver=0.0.25
 src_sha=26bbe6ab2fc277aca02817b9020e592d89e1af0b32552dfbc6a0aa7e460205ca
 from_source="bbat:bbat bbench:bbench bfzf:bfzf bhash:bhash bmd:bmd bsed:bsed bwc:bwc blood-loc:blood_loc blood-sd:blood_sd"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/blood-bank"
-root=$PWD
 mkdir -p bin licenses/blood "$cache"
 
 get() { # address, SHA-256, file
@@ -37,6 +36,14 @@ if [ ! -d "$src" ]; then
     mv "$src.part" "$src"
 fi
 cp "$src/LICENSE" "$src/UNICODE-LICENSE.txt" "$src/THIRD-PARTY-NOTICES.md" licenses/blood/
+# Built once for each version, then kept.
+built="$cache/built-$ver-$system"
+mkdir -p "$built"
 for t in $from_source; do
-    (cd "$src" && blood build "${t#*:}.main" -o "$root/bin/${t%:*}$exe")
+    tool=${t%:*}$exe
+    if [ ! -f "$built/$tool" ]; then
+        (cd "$src" && blood build "${t#*:}.main" -o "$built/new$exe")
+        mv "$built/new$exe" "$built/$tool"
+    fi
+    cp "$built/$tool" "bin/$tool"
 done

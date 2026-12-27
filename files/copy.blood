@@ -149,7 +149,7 @@ priv fn Copier.keep_details(c: Copier, m: std.os.StatxBuf, to: str) needs { file
 /// replaced, `None` when it may not.
 priv fn Copier.place(mut c: Copier, from: str, m: std.os.StatxBuf, to: str) -> Option<str> needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     let .Some(old) = meta_if(to, false)? else { return .Some(to.clone()) }
-    if c.update && !older(old, m) { return .None }
+    if c.update && !same(old, m) && !older(old, m) { return .None }
     if kind(old) is .Dir {
         c.complain("cannot replace folder '$to' with '$from'")
         return .None
@@ -189,7 +189,7 @@ priv fn Copier.file(mut c: Copier, from: str, m: std.os.StatxBuf, to: str) needs
             }
             old = target
         }
-        if c.update && !older(old, m) { return }
+        if c.update && !same(old, m) && !older(old, m) { return }
         if kind(old) is .Dir {
             c.complain("cannot replace folder '$to' with '$from'")
             return
