@@ -10,6 +10,7 @@ blood pkg fetch
 blood check
 blood lint
 blood test
+# shellcheck disable=SC2046 # one word for each tool
 [ $# -gt 0 ] || set -- $(ls tools)
 # One at a time: Blood refuses parallel builds in one workspace.
 for t in "$@"; do

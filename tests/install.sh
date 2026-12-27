@@ -1,7 +1,8 @@
 #!/bin/sh
 # Installs dist/ into a throwaway home folder and checks every step. Run package.sh first.
+# shellcheck disable=SC2034 # b is used inside the quoted checks
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit
 BLOOD_BANK_FROM="file://$PWD/dist"; export BLOOD_BANK_FROM
 root=$PWD
 HOME=$(mktemp -d); export HOME

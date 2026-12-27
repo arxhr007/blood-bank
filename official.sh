@@ -23,7 +23,7 @@ while read -r name version for sha url; do
     file="$cache/$name-$version-$system.${url##*.}"
     get "$url" "$sha" "$file"
     case $url in
-        *.zip) unzip -qo "$file" "$name.exe" -d bin ;;
+        *.zip) $py -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract(sys.argv[2], 'bin')" "$file" "$name.exe" ;;
         *) tar -xzf "$file" -C bin "./$name" 2> /dev/null || tar -xzf "$file" -C bin "$name" ;;
     esac
     echo "fetched $name $version"

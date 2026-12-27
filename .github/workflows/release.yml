@@ -17,7 +17,7 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/blood
       - run: ./build.sh
       - run: ./official.sh
@@ -25,7 +25,7 @@ jobs:
       - run: scripts/test-all.sh
       - run: ./package.sh
       - run: sh tests/install.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-arm64
           path: dist/*.tar.gz
@@ -39,18 +39,18 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           [ "v$(cat VERSION)" = "$GITHUB_REF_NAME" ] || { echo "VERSION does not match the tag"; exit 1; }
           awk -v v="## $(cat VERSION)" '$0 == v {on=1; next} /^## /{on=0} on' CHANGELOG.md > notes.md
           grep -q . notes.md || { echo "CHANGELOG.md has no section for this version"; exit 1; }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: files
           merge-multiple: true
       - run: sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
         working-directory: files
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         if: ${{ !github.event.repository.private }}
         with:
           subject-path: files/*

@@ -13,7 +13,7 @@ runs:
           windows-x86_64) sum=5a1b0c39c73243f5371d05e60f9f9880255f1d8e3b5069a86c4c77f4bf81b914 ext=zip ;;
         esac
         { echo "file=blood-0.0.25-$system.$ext"; echo "sum=$sum"; } >> "$GITHUB_OUTPUT"
-    - uses: actions/cache@v4
+    - uses: actions/cache@v6
       with:
         path: ${{ steps.which.outputs.file }}
         key: ${{ steps.which.outputs.file }}
@@ -26,7 +26,7 @@ runs:
         echo "$sum  $file" | sha256sum -c
         mkdir -p "$RUNNER_TEMP/blood"
         case $file in
-          *.zip) unzip -q "$file" -d "$RUNNER_TEMP/blood" ;;
+          *.zip) python -m zipfile -e "$file" "$RUNNER_TEMP/blood" ;;
           *) tar -xzf "$file" -C "$RUNNER_TEMP/blood" ;;
         esac
         bin=$(find "$RUNNER_TEMP/blood" -maxdepth 4 -type f \( -name blood -o -name blood.exe \) | head -n 1)

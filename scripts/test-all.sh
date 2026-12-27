@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs every test program at the same time and prints what failed. Usage: scripts/test-all.sh [SEED]
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit
 seed=${1:-1}
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT

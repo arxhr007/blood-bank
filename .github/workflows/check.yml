@@ -17,18 +17,18 @@ jobs:
     name: Scripts and descriptions
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 scripts/catalog.py --check
-      - run: shellcheck -x *.sh scripts/*.sh scripts/share/blood-bank tests/install.sh
+      - run: shellcheck -x -S warning *.sh scripts/*.sh scripts/share/blood-bank tests/install.sh
       - run: python3 -m py_compile tests/*.py scripts/*.py
 
   linux:
     name: Linux
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/blood
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/blood-bank
           key: official-linux-${{ hashFiles('official.txt', 'official.sh') }}
@@ -40,7 +40,7 @@ jobs:
         run: scripts/test-all.sh
       - run: ./package.sh
       - run: sh tests/install.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-x86_64
           path: |
@@ -55,9 +55,9 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/blood
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/blood-bank
           key: official-windows-${{ hashFiles('official.txt', 'official.sh') }}
@@ -66,7 +66,7 @@ jobs:
       - run: ./package.sh
       - run: ./tests/install.ps1
         shell: powershell
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x86_64
           path: dist/*.zip

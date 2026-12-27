@@ -1,3 +1,4 @@
+# shellcheck shell=sh disable=SC2034
 # Read by the other scripts: which system this is, and what differs on it.
 case "$(uname -s) $(uname -m)" in
     "Linux x86_64") system=linux-x86_64 ;;

@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck disable=SC2046 # find_name prints two words on purpose
 # Manages an installed blood-bank: old names, updates, removal.
 set -eu
 home=$(cd "$(dirname "$0")/.." && pwd)

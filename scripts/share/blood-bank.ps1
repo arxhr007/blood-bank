@@ -50,7 +50,11 @@ switch ($command) {
         $key.SetValue('Path', (($path -split ';' | Where-Object { $_ -and $_ -ne "$root\bin" -and $_ -ne $old }) -join ';'), 'ExpandString')
         $key.Close()
         Set-Location $env:TEMP
-        Remove-Item -Recurse -Force $root
+        # Windows complains when the .cmd file that started this goes away, so that one goes a moment later.
+        $last = "$root\bin\blood-bank.cmd"
+        Get-ChildItem $root -Recurse -File | Where-Object FullName -ne $last | Remove-Item -Force
+        Get-ChildItem $root -Directory | Where-Object Name -ne 'bin' | Remove-Item -Recurse -Force
+        Start-Process cmd -WindowStyle Hidden -ArgumentList "/c ping -n 3 127.0.0.1 > nul & del `"$last`" & rmdir `"$root\bin`" & rmdir `"$root`""
         "Removed $root"
     }
     { $_ -in '-V', '--version' } { Get-Content "$root\VERSION" }
