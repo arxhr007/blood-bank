@@ -1,0 +1,12 @@
+{
+  "about": "Works out an expression",
+  "group": "data",
+  "like": [
+    "expr"
+  ],
+  "ask_first": "expr",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

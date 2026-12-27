@@ -1,0 +1,11 @@
+{
+  "about": "Makes named pipes",
+  "group": "files",
+  "like": [
+    "mkfifo"
+  ],
+  "alias": "mkfifo",
+  "systems": [
+    "linux"
+  ]
+}

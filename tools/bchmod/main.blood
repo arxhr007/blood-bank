@@ -1,0 +1,127 @@
+/// `bchmod`: changes who may read, write and run files.
+namespace bchmod
+
+/// The new permission bits for `old`. `mask` is the umask, which counts when no `ugoa` is named.
+pub fn apply(mode: str, old: u32, dir: bool, mask: u32) -> Option<u32> {
+    if mode.is_empty() { return .None }
+    if mode.byte(0) >= '0' && mode.byte(0) <= '7' {
+        let v: u32 = 0
+        for i in 0..mode.len() {
+            let b: u8 = mode.byte(i)
+            if b < '0' || b > '7' || v > 511u32 { return .None }
+            v = v * 8u32 + (b - '0').to_u32()
+        }
+        // A folder keeps its set-uid and set-gid bits under a short number.
+        return .Some(if dir && mode.len() < 5 { v | (old & 3072u32) } else { v })
+    }
+    let now: u32 = old
+    for clause in mode.split(",") {
+        let i: u64 = 0
+        let who: u32 = 0
+        while i < clause.len() {
+            let c: u8 = clause.byte(i)
+            if c == 'u' { who = who | 2496u32 }
+            else if c == 'g' { who = who | 1080u32 }
+            else if c == 'o' { who = who | 519u32 }
+            else if c == 'a' { who = who | 4095u32 }
+            else { break }
+            i += 1
+        }
+        let named: bool = who != 0u32
+        if !named { who = 4095u32 }
+        if i == clause.len() { return .None }
+        while i < clause.len() {
+            let op: u8 = clause.byte(i)
+            if op != '+' && op != '-' && op != '=' { return .None }
+            i += 1
+            let bits: u32 = 0
+            while i < clause.len() {
+                let c: u8 = clause.byte(i)
+                if c == 'r' { bits = bits | 292u32 }
+                else if c == 'w' { bits = bits | 146u32 }
+                else if c == 'x' { bits = bits | 73u32 }
+                else if c == 'X' { if dir || (now & 73u32) != 0u32 { bits = bits | 73u32 } }
+                else if c == 's' { bits = bits | 3072u32 }
+                else if c == 't' { bits = bits | 512u32 }
+                else if c == 'u' { bits = bits | (((now >> 6u32) & 7u32) * 73u32) }
+                else if c == 'g' { bits = bits | (((now >> 3u32) & 7u32) * 73u32) }
+                else if c == 'o' { bits = bits | ((now & 7u32) * 73u32) }
+                else { break }
+                i += 1
+            }
+            let set: u32 = bits & who
+            if !named { set = set & (4095u32 ^ mask) }
+            if op == '+' {
+                now = now | set
+            } else if op == '-' {
+                now = now & (4095u32 ^ set)
+            } else {
+                let keep: u32 = if dir { 3072u32 } else { 0u32 }
+                now = (now & ((4095u32 ^ who) | keep)) | set
+            }
+        }
+    }
+    .Some(now)
+}
+
+priv fn umask() -> u32 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let text: str = try { std.sys.Fs.read_text("/proc/self/status")? } catch { std.Malformed { .. } => return 18u32, _ => ? }
+    for line in text.lines() {
+        if line.starts_with("Umask:") {
+            let v: u32 = 0
+            for i in 6..line.len() {
+                let b: u8 = line.byte(i)
+                if b >= '0' && b <= '7' { v = v * 8u32 + (b - '0').to_u32() }
+            }
+            return v
+        }
+    }
+    18u32
+}
+
+/// Changes one path, and what is in it with `deep`. Links met inside a folder are left alone.
+priv fn change(path: str, mode: str, mask: u32, deep: bool) -> bool needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let m: std.os.StatxBuf = files.meta(path, true)?
+    let dir: bool = files.kind(m) is .Dir
+    let .Some(new) = apply(mode, files.perm(m), dir, mask) else { fail std.sys.io(.Invalid, mode) }
+    files.set_perm(path, new)?
+    // As `chmod` does, say when the umask kept a `-w` without `ugoa` from doing all it asked.
+    let ok: bool = !mode.starts_with("-") || apply(mode, files.perm(m), dir, 0u32) == .Some(new)
+    if !ok { std.sys.Stdio.eprintln("bchmod: $path: the umask kept some permissions") }
+    if deep && dir {
+        for e in std.sys.Fs.list(path)? {
+            let child: str = "$path/${e.name}"
+            if !(files.kind(files.meta(child, false)?) is .Link) && !change(child, mode, mask, true)? { ok = false }
+        }
+    }
+    ok
+}
+
+priv fn run() -> u8 needs { files.Sys, std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let deep: bool = false
+    let mode: Option<str> = .None
+    let paths: Vec<str> = []
+    let options: bool = true
+    for a in std.os.args() {
+        if options && a == "--" { options = false }
+        else if options && (a == "-R" || a == "--recursive") { deep = true }
+        else if options && a == "--help" {
+            std.sys.Stdio.write_out(std.bytes.of_str("Usage: bchmod [-R] MODE FILE...\nMODE is a number such as 755, or changes such as u+x,go-w.\n"))?
+            return 0
+        } else if mode.is_none() { mode = .Some(a.clone()) }
+        else { paths.push(a.clone()) }
+    }
+    let .Some(text) = mode else { return kit.usage("bchmod", "expected a mode and a file") }
+    if apply(text, 0u32, false, 0u32).is_none() { return kit.usage("bchmod", "invalid mode '$text'") }
+    if paths.len() == 0 { return kit.usage("bchmod", "expected a file") }
+    let mask: u32 = umask()?
+    let code: u8 = 0
+    for p in paths {
+        try { if !change(p, text, mask, deep)? { code = 1 } } catch { e => { kit.report("bchmod", e)?; code = 1 } }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } { kit.exit("bchmod", try run()) }
+}

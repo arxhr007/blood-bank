@@ -1,0 +1,37 @@
+/// `bgroups`: prints the groups you are in.
+namespace bgroups
+
+@derive(cli.Command)
+@cli.Command(name: "bgroups", about: "Prints the groups you are in")
+priv struct Args {
+
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    let (ids, table) = try {
+        (who.ids()?, std.sys.Fs.read_text("/etc/group")?)
+    } catch { std.Malformed { .. } => fail std.sys.io(.Invalid, "/etc/group"), _ => ? }
+    let all: Vec<str> = [ids.group.clone()]
+    for g in ids.groups { if !all.contains(g.clone()) { all.push(g.clone()) } }
+    let words: Vec<str> = []
+    let code: u8 = 0
+    for id in all {
+        match who.name_in(table, id) {
+            .Some(n) => words.push(n),
+            .None => {
+                std.sys.Stdio.eprintln("bgroups: cannot find name for group ID $id")
+                words.push(id.clone())
+                code = 1
+            },
+        }
+    }
+    std.sys.Stdio.write_out(std.bytes.of_str("${std.text.join(words, " ")}\n"))?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bgroups", "bgroups 0.1.0") { a => kit.exit("bgroups", try run(a)) }
+    }
+}

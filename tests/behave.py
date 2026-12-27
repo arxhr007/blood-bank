@@ -171,8 +171,59 @@ def resize(d):
             got.append((code == 0, state(root)))
         check(f"{tool} {args}", got[0] == got[1], got)
 
-for t in xargs, sleep, rmdir, resize, columns, tee, tree, follow, dupes, watch:
-    if t in (xargs, sleep):
+def names(d):
+    """chmod, chgrp, link and mkfifo, each beside the original on the same folder."""
+    def fresh(root):
+        open(f"{root}/f", "w").close(); os.chmod(f"{root}/f", 0o644)
+        open(f"{root}/x", "w").close(); os.chmod(f"{root}/x", 0o755)
+        os.makedirs(f"{root}/d/in"); open(f"{root}/d/in/g", "w").close(); os.chmod(f"{root}/d/in/g", 0o600)
+        os.chmod(f"{root}/d", 0o2775); os.symlink("f", f"{root}/l"); os.symlink("../f", f"{root}/d/out")
+    def state(root):
+        out = []
+        for p, ds, fs in os.walk(root):
+            for n in ds + fs:
+                name = os.path.relpath(os.path.join(p, n), root)
+                try:
+                    s = os.lstat(os.path.join(p, n))
+                    out.append((name, oct(s.st_mode), s.st_gid, s.st_nlink if n in fs else 0))
+                except PermissionError:  # a mode under test shut the folder
+                    out.append((name, "shut", 0, 0))
+        return sorted(out)
+    modes = ["755", "600", "0", "4755", "00755", "u+x", "-x", "+x", "-r", "=r", "go-rwx", "a=rw", "u+s,g+s", "+t", "g=u", "o=g", "u=rwx,g=rx,o=", "a+X", "ug+w,o-r", "-w", "9", "u+q"]
+    cases = [("chmod", [m, t]) for m in modes for t in ("f", "x", "d")]
+    cases += [("chmod", a) for a in (["-R", "go-rwx", "d"], ["-R", "a+X", "d"], ["700", "l"], ["600", "missing", "f"], ["644"], [])]
+    other = [g for g in os.getgroups() if g != os.getgid()][:1] or [os.getgid()]
+    g = str(other[0])
+    cases += [("chgrp", a) for a in ([g, "f"], [g, "l"], ["-h", g, "l"], ["-R", g, "d"], [g, "missing", "x"], ["no-such-group", "f"], [g])]
+    cases += [("link", a) for a in (["f", "new"], ["f", "x"], ["missing", "new"], ["d", "new"], ["f"], ["f", "a", "b"])]
+    cases += [("mkfifo", a) for a in (["p"], ["p", "q"], ["f"], ["-m", "600", "p"], ["-m", "666", "p"], ["no/p"], [])]
+    wrong = {}
+    for i, (tool, args) in enumerate(cases):
+        got = []
+        for who, cmd in ("ours", [f"{BIN}/b{tool}"]), ("theirs", [tool]):
+            root = f"{d}/{i}-{who}"
+            os.mkdir(root); fresh(root)
+            code = sh(cmd + args, cwd=root)[1]
+            got.append((code == 0, state(root)))
+            subprocess.run(["chmod", "-R", "u+rwX", root])
+        wrong.setdefault(tool, [])
+        if got[0] != got[1]:
+            wrong[tool].append((args, got))
+    for tool, bad in wrong.items():
+        check(f"{tool} like the original", not bad, [(a, sorted(set(g[0][1]) ^ set(g[1][1]))[:4], g[0][0], g[1][0]) for a, g in bad[:3]])
+
+def pidof():
+    p = subprocess.Popen(["sleep", "5"])
+    try:
+        time.sleep(0.1)
+        ours, theirs = b("bpidof", "sleep"), sh(["pidof", "sleep"])
+        check("pidof finds a program", ours[1] == 0 and str(p.pid).encode() in ours[0].split() and ours[0] == theirs[0], (ours, theirs))
+        check("pidof finds nothing", b("bpidof", "no-such-program")[1] == 1)
+    finally:
+        p.kill()
+
+for t in xargs, sleep, names, pidof, rmdir, resize, columns, tee, tree, follow, dupes, watch:
+    if t in (xargs, sleep, pidof):
         t()
     else:
         with tempfile.TemporaryDirectory() as d:

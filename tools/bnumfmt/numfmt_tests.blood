@@ -1,0 +1,9 @@
+namespace bnumfmt
+
+test "scaling rounds up" {
+    assert scale(999, "si") == "999"
+    assert scale(1001, "si") == "1.1K"
+    assert scale(1536, "iec") == "1.5K"
+    assert scale(10000, "si") == "10K"
+    assert (read("1.5K", "iec") ?? 0i64) == 1536
+}

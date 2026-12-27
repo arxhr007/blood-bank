@@ -1,0 +1,10 @@
+namespace bbase32
+
+test "there and back" {
+    let e: std.bytes.Bytes = encode(std.bytes.of_str("hi"))
+    assert e.len() == 8
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    assert decode(e.view_of(), false, mut out)
+    assert out.len() == 2
+    assert !decode(std.bytes.of_str("abc"), false, mut out)
+}

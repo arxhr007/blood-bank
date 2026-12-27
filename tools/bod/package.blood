@@ -1,0 +1,9 @@
+/// `bod`: dumps files in octal, hex or as characters, like `od`.
+Package {
+    name: "bod"
+    src: "."
+    entry: "bod.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

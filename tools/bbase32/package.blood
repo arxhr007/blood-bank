@@ -1,0 +1,9 @@
+/// `bbase32`: encodes or decodes base32, like `base32`.
+Package {
+    name: "bbase32"
+    src: "."
+    entry: "bbase32.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

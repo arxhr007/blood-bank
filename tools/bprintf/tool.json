@@ -1,0 +1,11 @@
+{
+  "about": "Prints arguments laid out by a format",
+  "group": "text",
+  "like": [
+    "printf"
+  ],
+  "ask_first": "printf",
+  "systems": [
+    "linux"
+  ]
+}

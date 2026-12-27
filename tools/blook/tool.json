@@ -1,0 +1,12 @@
+{
+  "about": "Shows the lines that start with a word",
+  "group": "text",
+  "like": [
+    "look"
+  ],
+  "alias": "look",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

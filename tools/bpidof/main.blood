@@ -1,0 +1,45 @@
+/// `bpidof`: prints the process numbers of a program.
+namespace bpidof
+
+@derive(cli.Command)
+@cli.Command(name: "bpidof", about: "Prints the process numbers of a program")
+priv struct Args {
+    @cli.Command(short: "s", help: "print one number only") priv single: bool,
+    @cli.Command(positional: true, value_name: "NAME", help: "program names") priv names: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let found: Vec<u64> = []
+    for e in std.sys.Fs.list("/proc")? {
+        let pid: u64 = std.num.parse_u64(e.name) ?? 0
+        if pid == 0 { continue }
+        // The process may be gone by the time it is read.
+        let line: str = try { std.sys.Fs.read_text("/proc/$pid/cmdline")? } catch { std.sys.IoError { .. } | std.Malformed { .. } => continue }
+        let first: str = line.split("\0")[0].clone()
+        let parts: Vec<str> = first.split("/")
+        let program: str = parts[parts.len() - 1].clone()
+        for name in a.names {
+            if !name.is_empty() && (program == name || first == name) {
+                found.push(pid)
+                break
+            }
+        }
+    }
+    if found.len() == 0 { return 1 }
+    found.sort()
+    let words: Vec<str> = []
+    let i: u64 = found.len()
+    while i > 0 {
+        i -= 1
+        words.push("${found[i]}")
+        if a.single { break }
+    }
+    std.sys.Stdio.write_out(std.bytes.of_str("${std.text.join(words, " ")}\n"))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpidof", "bpidof 0.1.0") { a => kit.exit("bpidof", try run(a)) }
+    }
+}

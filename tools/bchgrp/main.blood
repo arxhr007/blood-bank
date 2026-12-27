@@ -1,0 +1,49 @@
+/// `bchgrp`: changes the group of files.
+namespace bchgrp
+
+@derive(cli.Command)
+@cli.Command(name: "bchgrp", about: "Changes the group of files")
+priv struct Args {
+    @cli.Command(short: "R", help: "folders and everything in them") priv recursive: bool,
+    @cli.Command(short: "h", help: "change a link, not what it points to") priv no_dereference: bool,
+    @cli.Command(positional: true, value_name: "GROUP FILE", help: "the group, then the files") priv words: Vec<str>,
+}
+
+/// Links met inside a folder are changed themselves, never followed.
+priv fn change(path: str, group: u32, deep: bool, link: bool) -> bool needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let target: str = if link || deep { path.clone() } else { std.sys.Fs.resolve(path)? }
+    let m: std.os.StatxBuf = files.meta(target, false)?
+    let dir: bool = files.kind(m) is .Dir
+    m.gid = group
+    let ok: bool = files.set_owner(target, m)
+    if !ok { std.sys.Stdio.eprintln("bchgrp: cannot change the group of '$path'") }
+    if deep && dir {
+        for e in std.sys.Fs.list(target)? {
+            if !change("$target/${e.name}", group, true, true)? { ok = false }
+        }
+    }
+    ok
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.words.len() < 2 { return kit.usage("bchgrp", "expected a group and a file") }
+    let name: str = a.words[0].clone()
+    let gid: Option<u32> = .None
+    for g in files.names("/etc/group") { if g.name == name { gid = .Some(g.id) } }
+    if gid.is_none() {
+        let n: u64 = std.num.parse_u64(name) ?? std.u64.MAX
+        if n < 4294967295 { gid = .Some(n.to_u32()) }
+    }
+    let .Some(group) = gid else { return kit.usage("bchgrp", "invalid group '$name'") }
+    let code: u8 = 0
+    for p in a.words[1..a.words.len()] {
+        try { if !change(p.clone(), group, a.recursive, a.no_dereference)? { code = 1 } } catch { e => { kit.report("bchgrp", e)?; code = 1 } }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bchgrp", "bchgrp 0.1.0") { a => kit.exit("bchgrp", try run(a)) }
+    }
+}

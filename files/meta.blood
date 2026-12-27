@@ -9,6 +9,7 @@ pub shareable extern service Sys {
     fn mkfifo(path: std.ffi.CStr, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
     fn rmdir(path: std.ffi.CStr) -> i32 fails { std.os.Errno } = "rmdir";
     fn unlink(path: std.ffi.CStr) -> i32 fails { std.os.Errno } = "unlink";
+    fn link(from: std.ffi.CStr, to: std.ffi.CStr) -> i32 fails { std.os.Errno } = "link";
     fn statx(dir: i32, path: std.ffi.CStr, flags: i32, mask: u32, mut out: std.os.StatxBuf) -> i32 fails { std.os.Errno } = "statx";
 }
 
@@ -243,4 +244,14 @@ pub fn executable(path: str) -> bool needs { files.Sys } {
             Sys.access(std.ffi.CStr.from_str(path)?, X_OK) == 0
         }
     } catch { std.Malformed { .. } => false }
+}
+
+/// Gives the file `from` the second name `to`. Never replaces anything.
+pub fn hard_link(from: str, to: str) needs { files.Sys } fails { std.sys.IoError } {
+    try {
+        provide { std.mem.Arena } { let _ = Sys.link(std.ffi.CStr.from_str(from)?, std.ffi.CStr.from_str(to)?)? }
+    } catch {
+        std.os.Errno { code } => fail std.sys.io_of(code, to),
+        std.Malformed { .. } => fail std.sys.io(.Invalid, to),
+    }
 }

@@ -54,16 +54,21 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | Tool | What it does | Like | Windows |
 |---|---|---|---|
 | `bbasename` | Strips folders, and a suffix, from a path | `basename` |  |
+| `bchgrp` | Changes the group of files | `chgrp` |  |
+| `bchmod` | Changes who may read, write and run files | `chmod` |  |
 | `bcp` | Copies files and folders | `cp` |  |
 | `bdirname` | Prints the folder part of a path | `dirname` |  |
 | `bdu` * | Shows what uses disk space | `du` | yes |
 | `bdupes` | Finds duplicate files and moves the extras aside, with undo | `fdupes` | yes |
 | `bfd` * | Finds files by name | `fd`, `find` | yes |
 | `bhash` * | Makes and checks BLAKE3 or SHA-256 sums | `sha256sum` | yes |
+| `blink` | Makes a second name for a file | `link` |  |
 | `bln` | Makes links | `ln` |  |
 | `bls` | Lists folders | `ls` |  |
 | `bmkdir` | Makes folders | `mkdir` |  |
+| `bmkfifo` | Makes named pipes | `mkfifo` |  |
 | `bmv` | Moves and renames | `mv` |  |
+| `bpathchk` | Checks that names are usable as file names | `pathchk` |  |
 | `bpwd` | Prints the folder you are in | `pwd` |  |
 | `breadlink` | Shows where a link points | `readlink` |  |
 | `brealpath` | Prints full paths with links resolved | `realpath` |  |
@@ -81,6 +86,8 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 |---|---|---|---|
 | `bawk` * | Runs awk programs | `awk` | yes |
 | `bbat` * | Prints files with syntax colours | `bat`, `cat` | yes |
+| `bcolrm` | Removes columns of characters from lines | `colrm` |  |
+| `bcolumn` | Lines up fields into a table | `column` | yes |
 | `bcomm` | Compares two sorted files | `comm` | yes |
 | `bcut` | Selected bytes or fields of each line | `cut` | yes |
 | `bdiff` * | Compares files and folders | `diff` | yes |
@@ -90,9 +97,11 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bhead` | First lines or bytes of a file | `head` | yes |
 | `bless` | Reads text a screen at a time | `less` |  |
 | `blood-sd` * | Finds and replaces text | `sd` | yes |
+| `blook` | Shows the lines that start with a word | `look` | yes |
 | `bmd` * | Shows Markdown in the terminal |  | yes |
 | `bnl` | Numbers lines | `nl` | yes |
 | `bpaste` | Joins files side by side | `paste` | yes |
+| `bprintf` | Prints arguments laid out by a format | `printf` |  |
 | `brev` | Reverses each line | `rev` | yes |
 | `bsed` * | Edits text with sed scripts | `sed` | yes |
 | `bseq` | Prints number sequences, with exact decimals | `seq` | yes |
@@ -109,26 +118,37 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 
 | Tool | What it does | Like | Windows |
 |---|---|---|---|
+| `bbase32` | Encodes or decodes base32 | `base32` | yes |
 | `bbase64` | Encodes and decodes base64 | `base64` | yes |
+| `bcksum` | Prints the CRC and size of files | `cksum` | yes |
 | `bcsv` * | Counts, selects and filters CSV |  | yes |
+| `bexpr` | Works out an expression | `expr` | yes |
+| `bhd` | Shows bytes in hex and as text | `hd` | yes |
 | `bhex` | Shows a file as hex, or where two files differ | `xxd` | yes |
 | `bjq` * | Queries JSON | `jq` | yes |
+| `bnumfmt` | Writes numbers with K, M and G, and reads them back | `numfmt` | yes |
+| `bod` | Dumps files in octal, hex or as characters | `od` | yes |
 | `bsha1sum` | Prints and checks SHA-1 checksums | `sha1sum` | yes |
 | `bsha256sum` | Prints and checks SHA-256 checksums | `sha256sum` | yes |
+| `bsha384sum` | Prints and checks SHA-384 checksums | `sha384sum` | yes |
 | `bsha512sum` | Prints and checks SHA-512 checksums | `sha512sum` | yes |
 | `bstrings` | Finds readable text in binary files | `strings` | yes |
+| `bsum` | Prints a small checksum and block count | `sum` | yes |
 | `btoml` * | Queries and edits TOML |  | yes |
 
 **System and programming**
 
 | Tool | What it does | Like | Windows |
 |---|---|---|---|
+| `barch` | Prints the kind of processor | `arch` |  |
 | `bbench` * | Times commands |  | yes |
 | `bclear` | Clears the screen | `clear` |  |
+| `bgroups` | Prints the groups you are in | `groups` |  |
 | `bhostname` | Prints the name of this computer | `hostname` |  |
 | `bid` | Prints your user and group numbers | `id` |  |
 | `blood-loc` * | Counts lines of code |  | yes |
 | `bnproc` | Counts the processors you can use | `nproc` |  |
+| `bpidof` | Prints the process numbers of a program | `pidof` |  |
 | `bpm` * | Shows running processes | `ps`, `top` |  |
 | `bprintenv` | Prints environment variables | `printenv` | yes |
 | `bsleep` | Waits for a length of time | `sleep` | yes |
@@ -138,7 +158,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bwhoami` | Prints your user name | `whoami` |  |
 | `bxargs` | Runs commands built from input, several at once | `xargs` | yes |
 
-69 tools: 50 written here, and 19 marked * made by
+89 tools: 70 written here, and 19 marked * made by
 [Anomaly](https://github.com/anomalyco/blood), the authors of Blood, and included unchanged.
 <!-- /tools -->
 

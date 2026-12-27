@@ -1,0 +1,11 @@
+{
+  "about": "Prints the process numbers of a program",
+  "group": "system",
+  "like": [
+    "pidof"
+  ],
+  "alias": "pidof",
+  "systems": [
+    "linux"
+  ]
+}

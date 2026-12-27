@@ -1,0 +1,12 @@
+{
+  "about": "Dumps files in octal, hex or as characters",
+  "group": "data",
+  "like": [
+    "od"
+  ],
+  "alias": "od",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

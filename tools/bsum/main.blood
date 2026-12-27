@@ -1,0 +1,51 @@
+/// `bsum`: prints a small checksum and block count.
+namespace bsum
+
+@derive(cli.Command)
+@cli.Command(name: "bsum", about: "Prints a small checksum and block count")
+priv struct Args {
+    @cli.Command(short: "r", help: "the BSD sum, 1K blocks (default)") priv bsd: bool,
+    @cli.Command(short: "s", help: "the System V sum, 512-byte blocks") priv sysv: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+pub fn pad(n: u64, width: u64, fill: str) -> str {
+    let text: str = "$n"
+    while text.len() < width { text = "$fill$text" }
+    text
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try {
+            let i: kit.Input = kit.Input.open(f)?
+            defer kit.Input.close(move i)
+            let rotated: u64 = 0
+            let total: u64 = 0
+            let size: u64 = 0
+            while i.block()? is .Some(s) {
+                for b in i.at(s) {
+                    rotated = ((rotated >> 1) + ((rotated & 1u64) << 15) + b.to_u64()) & 65535u64
+                    total = (total + b.to_u64()) & 4294967295u64
+                }
+                size += i.at(s).len
+            }
+            let named: str = if a.files.len() == 0 { "" } else { " $f" }
+            let line: str = if a.sysv && !a.bsd {
+                let once: u64 = (total & 65535u64) + (total >> 16)
+                "${(once & 65535u64) + (once >> 16)} ${(size + 511) / 512}$named"
+            } else {
+                "${pad(rotated, 5, "0")} ${pad((size + 1023) / 1024, 5, " ")}$named"
+            }
+            std.sys.Stdio.write_out(std.bytes.of_str("$line\n"))?
+        } catch { e => { kit.report("bsum", e)?; code = 1 } }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bsum", "bsum 0.1.0") { a => kit.exit("bsum", try run(a)) }
+    }
+}

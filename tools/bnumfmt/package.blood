@@ -1,0 +1,9 @@
+/// `bnumfmt`: writes numbers with K, M and G, and reads them back, like `numfmt`.
+Package {
+    name: "bnumfmt"
+    src: "."
+    entry: "bnumfmt.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

@@ -1,0 +1,9 @@
+/// `bpathchk`: checks that names are usable as file names, like `pathchk`.
+Package {
+    name: "bpathchk"
+    src: "."
+    entry: "bpathchk.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

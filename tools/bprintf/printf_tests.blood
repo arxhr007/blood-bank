@@ -1,0 +1,8 @@
+namespace bprintf
+
+test "escapes" {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    assert escape(mut out, "n", 0) == 1
+    assert escape(mut out, "101", 0) == 3
+    assert out.len() == 2
+}

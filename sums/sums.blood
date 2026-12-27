@@ -2,7 +2,7 @@
 namespace sums
 
 @derive(Copy, Eq)
-pub enum Algo { Sha1, Sha256, Sha512 }
+pub enum Algo { Sha1, Sha256, Sha384, Sha512 }
 
 /// What a tool was asked to do.
 pub struct Opts { pub tool: str, pub algo: Algo, pub check: bool, pub binary: bool, pub quiet: bool, pub status: bool, pub ignore_missing: bool }
@@ -37,6 +37,12 @@ pub fn digest(algo: Algo, path: str) -> str needs { std.sys.Fs, std.sys.Stdio } 
             let d: [u8; 32] = h.finish()
             hex(d)
         },
+        .Sha384 => {
+            let h: std.crypto.Sha384 = std.crypto.Sha384.new()
+            while i.block()? is .Some(s) { h.update(i.at(s)) }
+            let d: [u8; 48] = h.finish()
+            hex(d)
+        },
         .Sha512 => {
             let h: std.crypto.Sha512 = std.crypto.Sha512.new()
             while i.block()? is .Some(s) { h.update(i.at(s)) }
@@ -48,7 +54,7 @@ pub fn digest(algo: Algo, path: str) -> str needs { std.sys.Fs, std.sys.Stdio } 
 
 /// How many hex letters a checksum has.
 pub fn width(algo: Algo) -> u64 {
-    match algo { .Sha1 => 40, .Sha256 => 64, .Sha512 => 128 }
+    match algo { .Sha1 => 40, .Sha256 => 64, .Sha384 => 96, .Sha512 => 128 }
 }
 
 /// A name with a newline, return or backslash is written escaped, on a line starting with `\`.

@@ -1,0 +1,12 @@
+{
+  "about": "Writes numbers with K, M and G, and reads them back",
+  "group": "data",
+  "like": [
+    "numfmt"
+  ],
+  "alias": "numfmt",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

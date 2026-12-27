@@ -59,6 +59,11 @@ def make(dir):
     for name, d in ("odd", "a b c\n"), ("loop", "a b b a\n"):
         with open(os.path.join(dir, name), "w") as f:
             f.write(d)
+    for name, d in (("b32", subprocess.run(["base32"], input=r.randbytes(300), capture_output=True, check=True).stdout), ("b32-bad", b"MZXW6===x\n"),
+                    ("b32-junk", b"MZ XW\n6===\n"), ("ascii", b"abcdefg\n\nab\nhello world, this is long\nx"), ("sorted", b"B\na\nab\nabc\nb\nba\nbab\nzz\n"),
+                    ("table", b"name  size   kind\n a 1\tfile\n\nlonger-name 200 folder extra\nz\n  \n"), ("csv", b"a:b:c\n::x\n1,2,,4\nlong:er\n:\n")):
+        with open(os.path.join(dir, name), "wb") as f:
+            f.write(d)
     return list(data)
 
 def cases(files):
@@ -149,6 +154,49 @@ def cases(files):
     yield "bwhoami", "whoami", [], None, C
     for a in ([], ["-u"], ["-g"], ["-G"], ["-un"], ["-gn"], ["-Gn"], ["-ur"], ["-gr"], ["-n"], ["-ug"]):
         yield "bid", "id", a, None, C
+    for tool, gnu, opts in (("bbase32", "base32", [[], ["-w", "0"], ["-w", "5"]]), ("bcksum", "cksum", [[]]), ("bsum", "sum", [[], ["-r"], ["-s"]]),
+                            ("bsha384sum", "sha384sum", [[], ["-b"]]), ("bhd", "hd", [[], ["-v"], ["-n", "40"]]),
+                            ("bod", "od", [[], ["-c"], ["-b"], ["-x"], ["-d"], ["-t", "x1"], ["-t", "x4"], ["-t", "o4"], ["-t", "u1"], ["-t", "d1"], ["-t", "d2"], ["-t", "d4"], ["-t", "u4"],
+                                           ["-A", "x", "-t", "x1"], ["-A", "d"], ["-A", "n", "-t", "x1"], ["-v"], ["-N", "33"], ["-j", "7", "-N", "20", "-c"]])):
+        yield from each(tool, gnu, opts)
+    for f in ("t6", "long", "raw"):
+        for o in (["-s", "5"], ["-s", "3", "-n", "20"]):
+            yield "bhd", "hd", o + [f], None, C
+    for f in ("b32", "b32-bad", "b32-junk"):
+        for o in (["-d"], ["-d", "-i"]):
+            yield "bbase32", "base32", o + [f], None, C
+    yield "bcksum", "cksum", ["t3", "missing", "t4"], None, C
+    yield "bsum", "sum", ["t3", "missing", "t4"], None, C
+    for o in ([], ["3"], ["1"], ["2", "4"], ["100"]):
+        yield "bcolrm", "colrm", o, "ascii", C
+    for word in ("a", "b", "ba", "zz", "", "B"):
+        yield "blook", "look", [word, "sorted"], None, C
+    for a in (["755"], ["a", "a/b", "a-b_c.d"], ["x" * 256], ["x" * 255], ["-p", "a b"], ["-p", "x" * 15], ["-P", "-x"], ["-P", ""], [""], ["-p", "ok/fine.txt"]):
+        yield "bpathchk", "pathchk", a, None, C
+    for o in (["-t"], ["-t", "-s", ":"], ["-t", "-s", ",", "-o", " | "], ["-t", "-o", ""]):
+        for f in ("table", "csv", "empty", "newline"):
+            yield "bcolumn", "column", o + [f], None, C
+    numbers = ["0", "1", "999", "1000", "1001", "1023", "1024", "1025", "1536", "9999", "10000", "10001", "99999", "999999", "1000000", "1048575", "1048576",
+               "123456789", "1000000000", "1099511627776", "-1500", "-1"]
+    for unit in ("si", "iec", "iec-i"):
+        for n in numbers:
+            yield "bnumfmt", "numfmt", ["--to=" + unit, "--", n], None, C
+    for unit, words in ("si", ["1K", "1.5M", "2G", "7"]), ("iec", ["1K", "1.5M", "2G"]), ("iec-i", ["1Ki", "3Mi"]):
+        for n in words:
+            yield "bnumfmt", "numfmt", ["--from=" + unit, n], None, C
+    for e in (["1", "+", "2"], ["7", "-", "9"], ["6", "*", "7"], ["7", "/", "2"], ["-7", "/", "2"], ["-7", "%", "2"], ["1", "+", "2", "*", "3"],
+              ["(", "1", "+", "2", ")", "*", "3"], ["2", "<", "10"], ["b", "<", "a"], ["a", "=", "a"], ["10", ">=", "9"], ["1", "!=", "1"],
+              ["0", "|", "x"], ["", "|", "0"], ["5", "&", "0"], ["5", "&", "3"], ["0"], [""], ["abc"], ["length", "hello"], ["substr", "hello", "2", "3"],
+              ["substr", "hello", "9", "1"], ["index", "hello", "l"], ["index", "hello", "z"], ["1", "/", "0"], ["a", "+", "1"], ["1", "+"], ["1", "2"], ["(", "1"], []):
+        yield "bexpr", "expr", e, None, C
+    for f in (["hello\\n"], ["%s\\n", "a", "b c"], ["%s-%s\\n", "a", "b", "c"], ["%5s|%-5s|\\n", "a", "b"], ["%.2s\\n", "hello"], ["%d\\n", "42", "-7", "+3"],
+              ["%05d\\n", "42"], ["%+d %+d\\n", "5", "-5"], ["% d\\n", "5"], ["%x %X %o\\n", "255", "255", "8"], ["%#x %#o %#X\\n", "31", "8", "255"],
+              ["%d\\n", "0x1f", "010", "'A"], ["%d\\n", "abc"], ["%d\\n"], ["%s\\n"], ["%c%c\\n", "xy", "z"], ["%b\\n", "a\\tb"], ["%b|", "x\\cy", "z"],
+              ["%%\\n"], ["a\\tb\\\\c\\101\\x42\\q\\n"], ["%5.3d|\\n", "7"], ["%-6d|\\n", "12"], ["%u\\n", "5"], ["%x\\n", "-1"], ["no format\\n", "extra"], ["%10.4s|\\n", "abcdefg"]):
+        yield "bprintf", "bash -c 'printf \"$@\"' x", f, None, C
+    for a in ([], ["-s"], ["x"]):
+        yield "barch", "arch", a, None, C
+    yield "bgroups", "groups", [], None, C
     yield from each("btac", "tac", [[]])
     yield from each("brev", "rev", [[]], [f for f in texts if f not in ("raw", "nul")], UTF8)
     for o in ([], ["-s"], ["-d", ","], ["-d", ",;"], ["-d", "\\n"], ["-d", "\\0"], ["-s", "-d", "ab"]):

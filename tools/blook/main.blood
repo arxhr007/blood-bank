@@ -1,0 +1,39 @@
+/// `blook`: shows the lines that start with a word.
+namespace blook
+
+@derive(cli.Command)
+@cli.Command(name: "blook", about: "Shows the lines that start with a word")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "WORD", help: "what lines start with, then the sorted file") priv words: Vec<str>,
+}
+
+pub fn starts(line: [u8], prefix: str) -> bool {
+    if line.len < prefix.len() { return false }
+    for i in 0..prefix.len() { if line[i] != prefix.byte(i) { return false } }
+    true
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.words.len() != 2 { return kit.usage("blook", "expected a word and a file") }
+    let prefix: str = a.words[0].clone()
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let found: bool = false
+    let i: kit.Input = kit.Input.open(a.words[1])?
+    defer kit.Input.close(move i)
+    while i.next('\n')? is .Some(s) {
+        let line: [u8] = kit.chomp(i.at(s), '\n')
+        if starts(line, prefix) {
+            found = true
+            out.write_bytes(line)?
+            out.write_byte('\n')?
+        }
+    }
+    out.finish()?
+    if found { 0 } else { 1 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("blook", "blook 0.1.0") { a => kit.exit("blook", try run(a)) }
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "about": "Prints the groups you are in",
+  "group": "system",
+  "like": [
+    "groups"
+  ],
+  "alias": "groups",
+  "systems": [
+    "linux"
+  ]
+}

@@ -1,0 +1,102 @@
+/// `bbase32`: encodes or decodes base32.
+namespace bbase32
+
+@derive(cli.Command)
+@cli.Command(name: "bbase32", about: "Encodes or decodes base32")
+priv struct Args {
+    @cli.Command(short: "d", help: "decode instead of encoding") priv decode: bool,
+    @cli.Command(short: "i", help: "with -d, skip bytes that are not base32") priv ignore_garbage: bool,
+    @cli.Command(short: "w", value_name: "N", help: "break lines after N characters (default 76, 0 for never)") priv wrap: Option<u64>,
+    @cli.Command(positional: true, value_name: "FILE", help: "file to read, or - for standard input") priv files: Vec<str>,
+}
+
+priv const LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+
+pub fn encode(d: [u8]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let held: u64 = 0
+    let bits: u32 = 0
+    for b in d {
+        held = ((held << 8) | b.to_u64()) & 65535u64
+        bits += 8u32
+        while bits >= 5u32 {
+            bits -= 5u32
+            out.push_byte(LETTERS.byte((held >> bits) & 31u64))
+        }
+    }
+    if bits > 0u32 { out.push_byte(LETTERS.byte((held << (5u32 - bits)) & 31u64)) }
+    while out.len() % 8 != 0 { out.push_byte('=') }
+    out
+}
+
+priv fn value(b: u8) -> Option<u64> {
+    if b >= 'A' && b <= 'Z' { .Some((b - 'A').to_u64()) }
+    else if b >= '2' && b <= '7' { .Some((b - '2').to_u64() + 26) }
+    else { .None }
+}
+
+/// Puts the bytes that `text` stands for in `out`; newlines are skipped, and other strangers only with `ignore`.
+pub fn decode(text: [u8], ignore: bool, mut out: std.bytes.Bytes) -> bool {
+    let held: u64 = 0
+    let bits: u32 = 0
+    let letters: u64 = 0
+    let padded: u64 = 0
+    for b in text {
+        if b == '\n' { continue }
+        if b == '=' {
+            padded += 1
+            continue
+        }
+        let .Some(v) = value(b) else {
+            if ignore { continue }
+            return false
+        }
+        if padded > 0 { return false }
+        letters += 1
+        held = ((held << 5) | v) & 65535u64
+        bits += 5u32
+        if bits >= 8u32 {
+            bits -= 8u32
+            out.push_byte(((held >> bits) & 255u64).to_u8())
+        }
+    }
+    (letters + padded) % 8 == 0
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.files.len() > 1 { return kit.usage("bbase32", "expected one file") }
+    let d: std.bytes.Bytes = kit.read_all(kit.inputs(a.files)[0])?
+    if a.decode {
+        let plain: std.bytes.Bytes = std.bytes.Bytes.new()
+        let ok: bool = decode(d.view_of(), a.ignore_garbage, mut plain)
+        // What was read before the fault is still written, as `base32` does.
+        std.sys.Stdio.write_out(plain.view_of())?
+        if !ok {
+            std.sys.Stdio.eprintln("bbase32: invalid input")
+            return 1
+        }
+        return 0
+    }
+    let text: std.bytes.Bytes = encode(d.view_of())
+    let wrap: u64 = a.wrap ?? 76
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    if wrap == 0 {
+        out.write_bytes(text.view_of())?
+    } else {
+        let at: u64 = 0
+        while at < text.len() {
+            let end: u64 = std.num.min(at.saturating_add(wrap), text.len())
+            out.write_bytes(text.view_range(at, end))?
+            out.write_byte('\n')?
+            at = end
+        }
+    }
+    out.finish()?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bbase32", "bbase32 0.1.0") { a => kit.exit("bbase32", try run(a)) }
+    }
+}

@@ -1,0 +1,9 @@
+/// `barch`: prints the kind of processor, like `arch`.
+Package {
+    name: "barch"
+    src: "."
+    entry: "barch.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

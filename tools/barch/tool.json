@@ -1,0 +1,11 @@
+{
+  "about": "Prints the kind of processor",
+  "group": "system",
+  "like": [
+    "arch"
+  ],
+  "alias": "arch",
+  "systems": [
+    "linux"
+  ]
+}

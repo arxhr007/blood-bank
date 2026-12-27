@@ -1,0 +1,12 @@
+{
+  "about": "Prints and checks SHA-384 checksums",
+  "group": "data",
+  "like": [
+    "sha384sum"
+  ],
+  "alias": "sha384sum",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

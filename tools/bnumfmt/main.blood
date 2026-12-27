@@ -1,0 +1,98 @@
+/// `bnumfmt`: writes numbers with K, M and G, and reads them back.
+namespace bnumfmt
+
+@derive(cli.Command)
+@cli.Command(name: "bnumfmt", about: "Writes numbers with K, M and G, and reads them back")
+priv struct Args {
+    @cli.Command(value_name: "UNIT", help: "scale the output: si, iec or iec-i") priv to: Option<str>,
+    @cli.Command(value_name: "UNIT", help: "read suffixes: si, iec or iec-i") priv from: Option<str>,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "NUMBER", help: "numbers; standard input when there are none") priv numbers: Vec<str>,
+}
+
+priv const UNITS: str = "KMGTPE"
+
+/// A whole number, or with `unit` a number with a suffix such as `1.5K`, rounded away from zero.
+pub fn read(text: str, unit: str) -> Option<i64> {
+    let neg: bool = text.starts_with("-")
+    let body: str = if neg { text[1..text.len()].clone() } else { text.clone() }
+    let factor: u64 = 1
+    if !unit.is_empty() {
+        if unit == "iec-i" && body.ends_with("i") { body = body[0..body.len() - 1].clone() }
+        if body.len() > 0 {
+            let last: u8 = body.byte(body.len() - 1)
+            let step: u64 = if unit == "si" { 1000u64 } else { 1024u64 }
+            let at: u64 = 1
+            for k in 0..UNITS.len() {
+                at = at.saturating_mul(step)
+                if last == UNITS.byte(k) || (k == 0 && last == 'k') {
+                    factor = at
+                    body = body[0..body.len() - 1].clone()
+                    break
+                }
+            }
+        }
+    }
+    let parts: Vec<str> = body.split(".")
+    if parts.len() > 2 || parts[0].is_empty() || !kit.digits(parts[0].clone()) || parts[0].len() > 15 { return .None }
+    let whole: u64 = try { std.num.parse_u64(parts[0])? } catch { std.Malformed { .. } | std.Overflow { .. } => return .None }
+    let value: u64 = whole.saturating_mul(factor)
+    if parts.len() == 2 {
+        let frac: str = parts[1].clone()
+        if factor == 1 || !kit.digits(frac.clone()) || frac.len() > 3 { return .None }
+        let part: u64 = try { std.num.parse_u64(frac)? } catch { std.Malformed { .. } | std.Overflow { .. } => return .None }
+        let under: u64 = 1
+        for _ in 0..frac.len() { under *= 10 }
+        value = value.saturating_add((part * factor + under - 1) / under)
+    }
+    if value > 9000000000000000000 { return .None }
+    .Some(if neg { -value.to_i64() } else { value.to_i64() })
+}
+
+/// `n` with a suffix: one decimal below ten, rounded up.
+pub fn scale(n: u64, unit: str) -> str {
+    let step: u64 = if unit == "si" { 1000u64 } else { 1024u64 }
+    if n < step { return "$n" }
+    let under: u64 = step
+    let k: u64 = 0
+    while n / under >= step && k + 1 < UNITS.len() {
+        under *= step
+        k += 1
+    }
+    let end: str = if unit == "iec-i" { "i" } else { "" }
+    let rest: u64 = n % under
+    let tenths: u64 = n / under * 10 + (rest * 10 + under - 1) / under
+    if tenths < 100 { return "${tenths / 10}.${tenths % 10}${UNITS[k..k + 1]}$end" }
+    let whole: u64 = n / under + (if rest > 0 { 1u64 } else { 0u64 })
+    if whole >= step && k + 1 < UNITS.len() { return "1.0${UNITS[k + 1..k + 2]}$end" }
+    "$whole${UNITS[k..k + 1]}$end"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    for u in [a.to.clone() ?? "si", a.from.clone() ?? "si"] {
+        if !(u == "si" || u == "iec" || u == "iec-i") { return kit.usage("bnumfmt", "unknown unit '$u'") }
+    }
+    let words: Vec<str> = a.numbers.clone()
+    if words.len() == 0 {
+        let text: str = try { kit.read_all("-")?.to_str()? } catch { std.Malformed { .. } => fail std.sys.io(.Invalid, "-"), _ => ? }
+        for line in text.lines() { words.push(line.trim().clone()) }
+    }
+    let from: str = a.from.clone() ?? ""
+    let to: Option<str> = a.to.clone()
+    for word in words {
+        let .Some(n) = read(word, from) else {
+            std.sys.Stdio.eprintln("bnumfmt: invalid number: '$word'")
+            return 2
+        }
+        let size: u64 = if n < 0 { (-n).to_u64() } else { n.to_u64() }
+        let sign: str = if n < 0 { "-" } else { "" }
+        let shown: str = match to { .Some(unit) => scale(size, unit), .None => "$size" }
+        std.sys.Stdio.write_out(std.bytes.of_str("$sign$shown\n"))?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bnumfmt", "bnumfmt 0.1.0") { a => kit.exit("bnumfmt", try run(a)) }
+    }
+}

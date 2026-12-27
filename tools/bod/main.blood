@@ -1,0 +1,157 @@
+/// `bod`: dumps files in octal, hex or as characters.
+namespace bod
+
+@derive(cli.Command)
+@cli.Command(name: "bod", about: "Dumps files in octal, hex or as characters")
+priv struct Args {
+    @cli.Command(short: "A", value_name: "RADIX", help: "addresses in o (default), x, d or n for none") priv address_radix: Option<str>,
+    @cli.Command(short: "t", value_name: "TYPE", help: "o1 o2 o4 x1 x2 x4 u1 u2 u4 d1 d2 d4 or c (default o2)") priv format: Option<str>,
+    @cli.Command(short: "b", help: "the same as -t o1") priv bytes_octal: bool,
+    @cli.Command(short: "c", help: "the same as -t c") priv chars: bool,
+    @cli.Command(short: "x", help: "the same as -t x2") priv hex: bool,
+    @cli.Command(short: "d", help: "the same as -t u2") priv decimal: bool,
+    @cli.Command(short: "v", help: "show repeated lines too") priv all: bool,
+    @cli.Command(short: "N", value_name: "N", help: "read only N bytes") priv read_bytes: Option<u64>,
+    @cli.Command(short: "j", value_name: "N", help: "start after N bytes") priv skip_bytes: Option<u64>,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+/// The base, the bytes in each word, and whether they are shown as characters.
+pub fn shape(kind: str) -> Option<(u64, u64, bool)> {
+    match kind {
+        "c" => .Some((8, 1, true)),
+        "o1" => .Some((8, 1, false)),
+        "o2" => .Some((8, 2, false)),
+        "o4" => .Some((8, 4, false)),
+        "x1" => .Some((16, 1, false)),
+        "x2" => .Some((16, 2, false)),
+        "x4" => .Some((16, 4, false)),
+        "u1" | "d1" => .Some((10, 1, false)),
+        "u2" | "d2" => .Some((10, 2, false)),
+        "u4" | "d4" => .Some((10, 4, false)),
+        _ => .None,
+    }
+}
+
+priv fn width(base: u64, size: u64, kind: str) -> u64 {
+    if kind == "c" { return 3 }
+    let n: u64 = if size == 1 { if base == 16 { 2u64 } else { 3u64 } } else if size == 2 { if base == 8 { 6u64 } else if base == 16 { 4u64 } else { 5u64 } } else if base == 8 { 11u64 } else if base == 16 { 8u64 } else { 10u64 }
+    if kind.starts_with("d") { n + 1 } else { n }
+}
+
+priv fn digits(v: u64, base: u64, least: u64) -> str {
+    let all: str = "0123456789abcdef"
+    let out: str = ""
+    let left: u64 = v
+    while left > 0 || out.len() < std.num.max(least, 1) {
+        out = "${all[left % base..left % base + 1]}$out"
+        left = left / base
+    }
+    out
+}
+
+priv fn number(v: u64, base: u64, size: u64, kind: str) -> str {
+    if base == 10 {
+        let half: u64 = 1u64 << (8 * size - 1).to_u32()
+        if kind.starts_with("d") && v >= half { return "-${2 * half - v}" }
+        return "$v"
+    }
+    let least: u64 = if base == 16 { 2 * size } else if size == 1 { 3u64 } else if size == 2 { 6u64 } else { 11u64 }
+    digits(v, base, least)
+}
+
+priv fn character(b: u8) -> str {
+    if b == 0u8 { "\\0" }
+    else if b == 7u8 { "\\a" }
+    else if b == 8u8 { "\\b" }
+    else if b == '\t' { "\\t" }
+    else if b == '\n' { "\\n" }
+    else if b == 11u8 { "\\v" }
+    else if b == 12u8 { "\\f" }
+    else if b == '\r' { "\\r" }
+    else if b >= 32u8 && b < 127u8 {
+        let one: std.bytes.Bytes = std.bytes.Bytes.new()
+        one.push_byte(b)
+        try { one.to_str()? } catch { std.Malformed { .. } => "?" }
+    } else { digits(b.to_u64(), 8, 3) }
+}
+
+priv fn push_address(mut row: std.bytes.Bytes, at: u64, radix: str) {
+    if radix == "o" { row.push_str(digits(at, 8, 7)) }
+    else if radix == "x" { row.push_str(digits(at, 16, 6)) }
+    else if radix == "d" { row.push_str(digits(at, 10, 7)) }
+}
+
+priv fn same(a: [u8], b: [u8]) -> bool {
+    for i in 0..a.len { if a[i] != b[i] { return false } }
+    true
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let kind: str = a.format.clone() ?? (if a.chars { "c" } else if a.bytes_octal { "o1" } else if a.hex { "x2" } else if a.decimal { "u2" } else { "o2" })
+    let radix: str = a.address_radix.clone() ?? "o"
+    if !(radix == "o" || radix == "x" || radix == "d" || radix == "n") { return kit.usage("bod", "unknown address radix '$radix'") }
+    let .Some((base, size, chars)) = shape(kind) else { return kit.usage("bod", "unknown type '$kind'") }
+    let data: std.bytes.Bytes = std.bytes.Bytes.new()
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try { data.push_bytes(kit.read_all(f)?.view_of()) } catch { e => { kit.report("bod", e)?; code = 1 } }
+    }
+    let skip: u64 = a.skip_bytes ?? 0
+    if skip > data.len() {
+        std.sys.Stdio.eprintln("bod: cannot skip past end of combined input")
+        return 1
+    }
+    let end: u64 = std.num.min(skip.saturating_add(a.read_bytes ?? std.u64.MAX), data.len())
+    let field: u64 = width(base, size, kind)
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let row: std.bytes.Bytes = std.bytes.Bytes.new()
+    let before: std.bytes.Bytes = std.bytes.Bytes.new()
+    let starred: bool = false
+    let at: u64 = skip
+    while at < end {
+        let stop: u64 = std.num.min(at + 16, end)
+        let line: [u8] = data.view_range(at, stop)
+        if !a.all && line.len == 16 && before.len() == 16 && same(line, before.view_of()) {
+            if !starred { out.write_str("*\n")? }
+            starred = true
+            at = stop
+            continue
+        }
+        starred = false
+        before.clear()
+        before.push_bytes(line)
+        row.clear()
+        push_address(mut row, at, radix)
+        let i: u64 = 0
+        while i < line.len {
+            // Low byte first; a short last word is filled with zeros.
+            let v: u64 = 0
+            for k in 0..size {
+                if i + k < line.len { v = v | (line[i + k].to_u64() << (8 * k).to_u32()) }
+            }
+            let text: str = if chars { character(line[i]) } else { number(v, base, size, kind) }
+            row.push_byte(' ')
+            for _ in text.len()..field { row.push_byte(' ') }
+            row.push_str(text)
+            i += size
+        }
+        row.push_byte('\n')
+        out.write_bytes(row.view_of())?
+        at = stop
+    }
+    if radix != "n" {
+        row.clear()
+        push_address(mut row, end, radix)
+        row.push_byte('\n')
+        out.write_bytes(row.view_of())?
+    }
+    out.finish()?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bod", "bod 0.1.0") { a => kit.exit("bod", try run(a)) }
+    }
+}

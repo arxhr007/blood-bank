@@ -1,0 +1,12 @@
+{
+  "about": "Prints a small checksum and block count",
+  "group": "data",
+  "like": [
+    "sum"
+  ],
+  "alias": "sum",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

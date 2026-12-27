@@ -1,0 +1,11 @@
+{
+  "about": "Makes a second name for a file",
+  "group": "files",
+  "like": [
+    "link"
+  ],
+  "alias": "link",
+  "systems": [
+    "linux"
+  ]
+}

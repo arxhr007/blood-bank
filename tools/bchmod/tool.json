@@ -1,0 +1,11 @@
+{
+  "about": "Changes who may read, write and run files",
+  "group": "files",
+  "like": [
+    "chmod"
+  ],
+  "ask_first": "chmod",
+  "systems": [
+    "linux"
+  ]
+}

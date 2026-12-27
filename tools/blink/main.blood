@@ -1,0 +1,20 @@
+/// `blink`: makes a second name for a file.
+namespace blink
+
+@derive(cli.Command)
+@cli.Command(name: "blink", about: "Makes a second name for a file")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "NAME", help: "the file, then its new name") priv files: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.files.len() != 2 { return kit.usage("blink", "expected a file and a new name") }
+    try { files.hard_link(a.files[0], a.files[1])? } catch { e => { kit.report("blink", e)?; return 1 } }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("blink", "blink 0.1.0") { a => kit.exit("blink", try run(a)) }
+    }
+}

@@ -1,0 +1,9 @@
+namespace bchmod
+
+test "numbers and letters" {
+    assert (apply("755", 0u32, false, 0u32) ?? 0u32) == 493u32
+    assert (apply("u+x", 420u32, false, 18u32) ?? 0u32) == 484u32
+    assert (apply("go-r", 420u32, false, 18u32) ?? 0u32) == 384u32
+    assert apply("z", 0u32, false, 0u32).is_none()
+    assert apply("", 0u32, false, 0u32).is_none()
+}

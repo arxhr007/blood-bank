@@ -1,0 +1,85 @@
+/// `bcolumn`: lines up fields into a table.
+namespace bcolumn
+
+@derive(cli.Command)
+@cli.Command(name: "bcolumn", about: "Lines up fields into a table")
+priv struct Args {
+    @cli.Command(short: "t", help: "make a table (the only mode)") priv table: bool,
+    @cli.Command(short: "s", value_name: "CHARS", help: "characters that separate fields (default blanks)") priv separator: Option<str>,
+    @cli.Command(short: "o", value_name: "TEXT", help: "text between columns (default two spaces)") priv output_separator: Option<str>,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+/// Characters, not bytes. Wide characters count as one.
+pub fn width(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() { if s.byte(i) < 128u8 || s.byte(i) >= 192u8 { n += 1 } }
+    n
+}
+
+pub fn split(line: str, chars: str, greedy: bool) -> Vec<str> {
+    let out: Vec<str> = []
+    let from: u64 = 0
+    for i in 0..line.len() {
+        if is_one(line.byte(i), chars) {
+            if !greedy || i > from { out.push(line[from..i].clone()) }
+            from = i + 1
+        }
+    }
+    if !greedy || from < line.len() { out.push(line[from..line.len()].clone()) }
+    move out
+}
+
+priv fn is_one(b: u8, chars: str) -> bool {
+    for i in 0..chars.len() { if chars.byte(i) == b { return true } }
+    false
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if !a.table { return kit.usage("bcolumn", "only -t is supported") }
+    let chars: str = a.separator.clone() ?? " \t"
+    let greedy: bool = a.separator.is_none()
+    let gap: str = a.output_separator.clone() ?? "  "
+    let rows: Vec<str> = []
+    let widths: Vec<u64> = []
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try {
+            let text: str = try { kit.read_all(f)?.to_str()? } catch { std.Malformed { .. } => fail std.sys.io(.Invalid, f), _ => ? }
+            for line in text.lines() {
+                if line.trim().is_empty() { continue }
+                let cells: Vec<str> = split(line.clone(), chars, greedy)
+                for i in 0..cells.len() {
+                    let wide: u64 = width(cells[i])
+                    if i == widths.len() {
+                        widths.push(wide)
+                    } else if wide > widths[i] {
+                        widths[i] = wide
+                    }
+                }
+                rows.push(std.text.join(cells, "\0"))
+            }
+        } catch { e => { kit.report("bcolumn", e)?; code = 1 } }
+    }
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    for row in rows {
+        let cells: Vec<str> = []
+        for c in row.split("\0") { cells.push(c.clone()) }
+        for i in 0..widths.len() {
+            let cell: str = if i < cells.len() { cells[i].clone() } else { "" }
+            out.write_str(cell)?
+            if i + 1 == widths.len() { break }
+            for _ in width(cell)..widths[i] { out.write_byte(' ')? }
+            out.write_str(gap)?
+        }
+        out.write_byte('\n')?
+    }
+    out.finish()?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcolumn", "bcolumn 0.1.0") { a => kit.exit("bcolumn", try run(a)) }
+    }
+}

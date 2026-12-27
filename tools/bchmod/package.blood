@@ -1,0 +1,9 @@
+/// `bchmod`: changes who may read, write and run files, like `chmod`.
+Package {
+    name: "bchmod"
+    src: "."
+    entry: "bchmod.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "files", caps: [.Fs, .Stdio], allow_ffi: true }, Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

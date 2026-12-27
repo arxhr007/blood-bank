@@ -1,0 +1,12 @@
+{
+  "about": "Encodes or decodes base32",
+  "group": "data",
+  "like": [
+    "base32"
+  ],
+  "alias": "base32",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "about": "Changes the group of files",
+  "group": "files",
+  "like": [
+    "chgrp"
+  ],
+  "ask_first": "chgrp",
+  "systems": [
+    "linux"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "about": "Checks that names are usable as file names",
+  "group": "files",
+  "like": [
+    "pathchk"
+  ],
+  "alias": "pathchk",
+  "systems": [
+    "linux"
+  ]
+}

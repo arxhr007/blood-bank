@@ -1,0 +1,9 @@
+namespace bexpr
+
+test "order of work" {
+    assert work(["1", "+", "2", "*", "3"]).is_ok()
+    assert work(["1", "+"]).is_err()
+    assert work(["a", "+", "1"]).is_err()
+    assert nothing("0")
+    assert !nothing("a")
+}

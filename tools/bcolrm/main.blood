@@ -1,0 +1,43 @@
+/// `bcolrm`: removes columns of characters from lines.
+namespace bcolrm
+
+@derive(cli.Command)
+@cli.Command(name: "bcolrm", about: "Removes columns of characters from lines")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "COLUMN", help: "first column to remove, and the last one (both count from 1)") priv columns: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.columns.len() > 2 { return kit.usage("bcolrm", "expected at most two columns") }
+    let ends: Vec<u64> = []
+    for c in a.columns {
+        let .Some(n) = kit.count(c.clone()) else { return kit.usage("bcolrm", "invalid column '$c'") }
+        if n == 0 { return kit.usage("bcolrm", "columns count from 1") }
+        ends.push(n)
+    }
+    if ends.len() == 2 && ends[1] < ends[0] { return kit.usage("bcolrm", "the last column comes before the first") }
+    let from: u64 = if ends.len() > 0 { ends[0] } else { std.u64.MAX }
+    let to: u64 = if ends.len() > 1 { ends[1] } else { std.u64.MAX }
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let row: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: kit.Input = kit.Input.open("-")?
+    defer kit.Input.close(move i)
+    while i.next('\n')? is .Some(s) {
+        row.clear()
+        let column: u64 = 0
+        for b in i.at(s) {
+            // A byte that continues a character stays with its first byte.
+            if b != '\n' && !(b >= 128u8 && b < 192u8) { column += 1 }
+            if b == '\n' || column < from || column > to { row.push_byte(b) }
+        }
+        out.write_bytes(row.view_of())?
+    }
+    out.finish()?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcolrm", "bcolrm 0.1.0") { a => kit.exit("bcolrm", try run(a)) }
+    }
+}

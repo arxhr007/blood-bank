@@ -1,0 +1,11 @@
+{
+  "about": "Removes columns of characters from lines",
+  "group": "text",
+  "like": [
+    "colrm"
+  ],
+  "ask_first": "colrm",
+  "systems": [
+    "linux"
+  ]
+}

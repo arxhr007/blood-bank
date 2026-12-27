@@ -1,0 +1,12 @@
+{
+  "about": "Lines up fields into a table",
+  "group": "text",
+  "like": [
+    "column"
+  ],
+  "ask_first": "column",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

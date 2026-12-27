@@ -1,0 +1,12 @@
+{
+  "about": "Shows bytes in hex and as text",
+  "group": "data",
+  "like": [
+    "hd"
+  ],
+  "alias": "hd",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

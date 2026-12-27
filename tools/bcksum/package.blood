@@ -1,0 +1,9 @@
+/// `bcksum`: prints the CRC and size of files, like `cksum`.
+Package {
+    name: "bcksum"
+    src: "."
+    entry: "bcksum.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

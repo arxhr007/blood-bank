@@ -1,0 +1,46 @@
+/// `bpathchk`: checks that names are usable as file names.
+namespace bpathchk
+
+@derive(cli.Command)
+@cli.Command(name: "bpathchk", about: "Checks that names are usable as file names")
+priv struct Args {
+    @cli.Command(short: "p", help: "the limits every POSIX system accepts") priv portable: bool,
+    @cli.Command(short: "P", help: "refuse empty names and parts starting with -") priv extra: bool,
+    @cli.Command(positional: true, value_name: "NAME", help: "names to check") priv names: Vec<str>,
+}
+
+pub fn problem(name: str, portable: bool, extra: bool) -> Option<str> {
+    if name.is_empty() && (portable || extra) { return .Some("empty file name") }
+    if name.is_empty() { return .Some("no such file or directory") }
+    if name.len() > (if portable { 255u64 } else { 4095u64 }) { return .Some("the name is too long") }
+    for part in name.split("/") {
+        if part.len() > (if portable { 14u64 } else { 255u64 }) { return .Some("a part of the name is too long") }
+        if extra && part.starts_with("-") { return .Some("a part starts with '-'") }
+        if portable {
+            for i in 0..part.len() {
+                let b: u8 = part.byte(i)
+                let ok: bool = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '.' || b == '_' || b == '-'
+                if !ok { return .Some("a character that is not portable") }
+            }
+        }
+    }
+    .None
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if a.names.len() == 0 { return kit.usage("bpathchk", "expected a name") }
+    let code: u8 = 0
+    for name in a.names {
+        if problem(name, a.portable, a.extra) is .Some(why) {
+            std.sys.Stdio.eprintln("bpathchk: '$name': $why")
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpathchk", "bpathchk 0.1.0") { a => kit.exit("bpathchk", try run(a)) }
+    }
+}

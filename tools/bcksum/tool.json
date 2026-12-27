@@ -1,0 +1,12 @@
+{
+  "about": "Prints the CRC and size of files",
+  "group": "data",
+  "like": [
+    "cksum"
+  ],
+  "alias": "cksum",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

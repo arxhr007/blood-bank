@@ -1,0 +1,9 @@
+/// `bhd`: shows bytes in hex and as text, like `hd`.
+Package {
+    name: "bhd"
+    src: "."
+    entry: "bhd.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

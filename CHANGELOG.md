@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Twenty new tools: `bbase32`, `bsha384sum`, `bcksum`, `bsum`, `bcolrm`, `bhd`, `bod`, `bgroups`, `blink`, `bmkfifo`,
+`barch`, `blook`, `bpidof`, `bpathchk`, `bcolumn`, `bnumfmt`, `bchmod`, `bchgrp`, `bexpr` and `bprintf`.
+`chmod`, `chgrp`, `colrm`, `column`, `expr` and `printf` are turned on only by name.
+
 ## 0.7.0
 
 New tools: `bpwd`, `becho`, `bclear`, `btty`, `bwhoami`, `bid` and `bhostname`.
