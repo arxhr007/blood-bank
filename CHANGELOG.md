@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 New tools: `bsha1sum`, `bsha512sum`, `breadlink`, `bwhich`, `btsort`, `btruncate` and `bunlink`.
 `truncate` and `unlink` are turned on only by name.
