@@ -1,0 +1,12 @@
+{
+  "about": "Waits for a length of time",
+  "group": "system",
+  "like": [
+    "sleep"
+  ],
+  "alias": "sleep",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

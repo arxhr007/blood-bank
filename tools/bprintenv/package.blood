@@ -1,0 +1,9 @@
+/// `bprintenv`: prints environment variables, like `printenv`.
+Package {
+    name: "bprintenv"
+    src: "."
+    entry: "bprintenv.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

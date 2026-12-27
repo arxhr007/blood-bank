@@ -1,0 +1,9 @@
+namespace bnproc
+
+test "settings and processor lists" {
+    assert (setting("4") ?? 0u64) == 4
+    assert (setting("4,2") ?? 0u64) == 4
+    assert setting("0").is_none()
+    assert setting("x").is_none()
+    assert listed("0-3,6\n") == 5
+}

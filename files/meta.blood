@@ -7,6 +7,7 @@ pub shareable extern service Sys {
     fn chmod(path: std.ffi.CStr, mode: u32) -> i32 fails { std.os.Errno } = "chmod";
     fn lchown(path: std.ffi.CStr, uid: u32, gid: u32) -> i32 fails { std.os.Errno } = "lchown";
     fn mkfifo(path: std.ffi.CStr, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    fn rmdir(path: std.ffi.CStr) -> i32 fails { std.os.Errno } = "rmdir";
     fn statx(dir: i32, path: std.ffi.CStr, flags: i32, mask: u32, mut out: std.os.StatxBuf) -> i32 fails { std.os.Errno } = "statx";
 }
 
@@ -207,4 +208,16 @@ pub fn loose(path: str) -> str needs { files.Sys, std.sys.Fs } fails { std.sys.I
         }
     }
     at
+}
+
+/// Removes the folder at `path` if it is empty. Never removes a file or a link.
+pub fn remove_dir(path: str) needs { files.Sys } fails { std.sys.IoError } {
+    try {
+        provide { std.mem.Arena } {
+            let _ = Sys.rmdir(std.ffi.CStr.from_str(path)?)?
+        }
+    } catch {
+        std.os.Errno { code } => fail std.sys.io_of(code, path),
+        std.Malformed { .. } => fail std.sys.io(.Invalid, path),
+    }
 }

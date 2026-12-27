@@ -1,0 +1,43 @@
+/// `bbasename`: the last part of a path.
+namespace bbasename
+
+@derive(cli.Command)
+@cli.Command(name: "bbasename", about: "Print NAME without its folders, and without SUFFIX when given", after_help: "Usage forms: bbasename NAME [SUFFIX] | bbasename -a NAME...")
+priv struct Args {
+    @cli.Command(short: "a", help: "every argument is a NAME") priv multiple: bool,
+    @cli.Command(short: "s", value_name: "SUFFIX", help: "remove SUFFIX from every NAME") priv suffix: Option<str>,
+    @cli.Command(short: "z", help: "end each result with NUL, not a newline") priv zero: bool,
+    @cli.Command(positional: true, value_name: "NAME", help: "paths") priv names: Vec<str>,
+}
+
+/// The last part of `path`, less `suffix` unless that is all there is.
+pub fn base(path: str, suffix: str) -> str {
+    let end: u64 = path.len()
+    while end > 0 && path.byte(end - 1) == '/' { end -= 1 }
+    if end == 0 { return if path.is_empty() { "" } else { "/" } }
+    let from: u64 = end
+    while from > 0 && path.byte(from - 1) != '/' { from -= 1 }
+    let name: str = path[from..end].clone()
+    if name.len() > suffix.len() && name.ends_with(suffix) { name[0..name.len() - suffix.len()].clone() } else { name }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let many: bool = a.multiple || a.suffix.is_some()
+    let n: u64 = a.names.len()
+    if n == 0 { return kit.usage("bbasename", "expected a name") }
+    if !many && n > 2 { return kit.usage("bbasename", "extra operand '${a.names[2]}'") }
+    let suffix: str = a.suffix.clone() ?? (if !many && n == 2 { a.names[1].clone() } else { "" })
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    for i in 0..(if many { n } else { 1u64 }) {
+        out.write_str(base(a.names[i], suffix))?
+        out.write_byte(if a.zero { 0u8 } else { '\n' })?
+    }
+    out.finish()?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bbasename", "bbasename 0.1.0") { a => kit.exit("bbasename", try run(a)) }
+    }
+}

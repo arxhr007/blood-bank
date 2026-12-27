@@ -1,0 +1,9 @@
+/// `bsleep`: waits for a length of time, like `sleep`.
+Package {
+    name: "bsleep"
+    src: "."
+    entry: "bsleep.main"
+    version: "0.1.0"
+    caps: [.Clock, .Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

@@ -1,0 +1,38 @@
+/// `bprintenv`: the environment, or chosen variables of it.
+namespace bprintenv
+
+@derive(cli.Command)
+@cli.Command(name: "bprintenv", about: "Print the named environment variables, or all of them")
+priv struct Args {
+    @cli.Command(short: "0", help: "end each value with NUL, not a newline") priv null: bool,
+    @cli.Command(positional: true, value_name: "NAME", help: "variables to print") priv names: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let end: u8 = if a.null { 0u8 } else { '\n' }
+    let code: u8 = 0
+    if a.names.len() == 0 {
+        for (name, value) in std.sys.Env.vars() {
+            out.write_str("$name=$value")?
+            out.write_byte(end)?
+        }
+    }
+    for name in a.names {
+        match std.sys.Env.var(name) {
+            .Some(value) => {
+                out.write_str(value)?
+                out.write_byte(end)?
+            },
+            .None => code = 1,
+        }
+    }
+    out.finish()?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bprintenv", "bprintenv 0.1.0") { a => kit.exit("bprintenv", try run(a)) }
+    }
+}

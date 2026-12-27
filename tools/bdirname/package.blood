@@ -1,0 +1,9 @@
+/// `bdirname`: prints the folder part of a path, like `dirname`.
+Package {
+    name: "bdirname"
+    src: "."
+    entry: "bdirname.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

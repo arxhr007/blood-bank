@@ -1,0 +1,13 @@
+namespace bsleep
+
+test "times in nanoseconds" {
+    assert (nanos("1") ?? 0u64) == 1000000000
+    assert (nanos(".5") ?? 0u64) == 500000000
+    assert (nanos("2m") ?? 0u64) == 120000000000
+    assert (nanos("1.5h") ?? 0u64) == 5400000000000
+    assert nanos("").is_none()
+    assert nanos(".").is_none()
+    assert nanos("s").is_none()
+    assert nanos("-1").is_none()
+    assert nanos("1x").is_none()
+}

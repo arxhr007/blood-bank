@@ -1,0 +1,36 @@
+/// `bdirname`: a path without its last part.
+namespace bdirname
+
+@derive(cli.Command)
+@cli.Command(name: "bdirname", about: "Print each NAME without its last part")
+priv struct Args {
+    @cli.Command(short: "z", help: "end each result with NUL, not a newline") priv zero: bool,
+    @cli.Command(positional: true, value_name: "NAME", help: "paths") priv names: Vec<str>,
+}
+
+/// The folder holding `path`, `.` when it names none.
+pub fn dir(path: str) -> str {
+    let end: u64 = path.len()
+    while end > 1 && path.byte(end - 1) == '/' { end -= 1 }
+    while end > 0 && path.byte(end - 1) != '/' { end -= 1 }
+    if end == 0 { return "." }
+    while end > 1 && path.byte(end - 1) == '/' { end -= 1 }
+    path[0..end].clone()
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if a.names.len() == 0 { return kit.usage("bdirname", "expected a name") }
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    for p in a.names {
+        out.write_str(dir(p))?
+        out.write_byte(if a.zero { 0u8 } else { '\n' })?
+    }
+    out.finish()?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdirname", "bdirname 0.1.0") { a => kit.exit("bdirname", try run(a)) }
+    }
+}

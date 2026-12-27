@@ -1,0 +1,10 @@
+/// `bnproc`: counts the processors you can use, like `nproc`.
+Package {
+    name: "bnproc"
+    src: "."
+    entry: "bnproc.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    ffi: Ffi {}
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

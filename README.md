@@ -53,7 +53,9 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 
 | Tool | What it does | Like | Windows |
 |---|---|---|---|
+| `bbasename` | Strips folders, and a suffix, from a path | `basename` |  |
 | `bcp` | Copies files and folders | `cp` |  |
+| `bdirname` | Prints the folder part of a path | `dirname` |  |
 | `bdu` * | Shows what uses disk space | `du` | yes |
 | `bdupes` | Finds duplicate files and moves the extras aside, with undo | `fdupes` | yes |
 | `bfd` * | Finds files by name | `fd`, `find` | yes |
@@ -64,6 +66,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bmv` | Moves and renames | `mv` |  |
 | `brealpath` | Prints full paths with links resolved | `realpath` |  |
 | `brm` | Removes files and folders | `rm` |  |
+| `brmdir` | Removes empty folders | `rmdir` |  |
 | `bstat` | Shows everything recorded about a file | `stat` |  |
 | `btouch` | Makes empty files and sets times | `touch` |  |
 | `btree` | Draws a folder as a tree | `tree` | yes |
@@ -104,6 +107,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bcsv` * | Counts, selects and filters CSV |  | yes |
 | `bhex` | Shows a file as hex, or where two files differ | `xxd` | yes |
 | `bjq` * | Queries JSON | `jq` | yes |
+| `bsha256sum` | Prints and checks SHA-256 checksums | `sha256sum` | yes |
 | `bstrings` | Finds readable text in binary files | `strings` | yes |
 | `btoml` * | Queries and edits TOML |  | yes |
 
@@ -113,11 +117,14 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 |---|---|---|---|
 | `bbench` * | Times commands |  | yes |
 | `blood-loc` * | Counts lines of code |  | yes |
+| `bnproc` | Counts the processors you can use | `nproc` |  |
 | `bpm` * | Shows running processes | `ps`, `top` |  |
+| `bprintenv` | Prints environment variables | `printenv` | yes |
+| `bsleep` | Waits for a length of time | `sleep` | yes |
 | `bwatch` | Runs a command again when files change | `watchexec`, `entr` | yes |
 | `bxargs` | Runs commands built from input, several at once | `xargs` | yes |
 
-48 tools: 29 written here, and 19 marked * made by
+55 tools: 36 written here, and 19 marked * made by
 [Anomaly](https://github.com/anomalyco/blood), the authors of Blood, and included unchanged.
 <!-- /tools -->
 

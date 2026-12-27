@@ -1,0 +1,11 @@
+{
+  "about": "Removes empty folders",
+  "group": "files",
+  "like": [
+    "rmdir"
+  ],
+  "ask_first": "rmdir",
+  "systems": [
+    "linux"
+  ]
+}

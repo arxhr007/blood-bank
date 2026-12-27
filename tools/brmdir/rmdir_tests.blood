@@ -1,0 +1,8 @@
+namespace brmdir
+
+test "parents as written" {
+    assert parent("a/b/c") == "a/b"
+    assert parent("a//b/") == "a"
+    assert parent("a") == ""
+    assert parent("/a") == ""
+}

@@ -1,0 +1,52 @@
+/// `brmdir`: removes folders that hold nothing.
+namespace brmdir
+
+@derive(cli.Command)
+@cli.Command(name: "brmdir", about: "Remove each FOLDER that is empty")
+priv struct Args {
+    @cli.Command(short: "p", help: "also remove the parents named in FOLDER") priv parents: bool,
+    @cli.Command(short: "v", help: "print each folder removed") priv verbose: bool,
+    @cli.Command(help: "say nothing about folders that are not empty") priv ignore_fail_on_non_empty: bool,
+    @cli.Command(positional: true, value_name: "FOLDER", help: "folders to remove") priv folders: Vec<str>,
+}
+
+/// The parent as written in `path`, or nothing when it names none.
+pub fn parent(path: str) -> str {
+    let end: u64 = path.len()
+    while end > 0 && path.byte(end - 1) == '/' { end -= 1 }
+    while end > 0 && path.byte(end - 1) != '/' { end -= 1 }
+    while end > 0 && path.byte(end - 1) == '/' { end -= 1 }
+    path[0..end].clone()
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.folders.len() == 0 { return kit.usage("brmdir", "expected a folder") }
+    let code: u8 = 0
+    for first in a.folders {
+        let path: str = first.clone()
+        while true {
+            try {
+                if a.verbose { std.sys.Stdio.write_out(std.bytes.of_str("brmdir: removing directory, '$path'\n"))? }
+                files.remove_dir(path)?
+            } catch {
+                e => {
+                    if !(a.ignore_fail_on_non_empty && e.kind is .NotEmpty) {
+                        kit.report("brmdir", e)?
+                        code = 1
+                    }
+                    break
+                },
+            }
+            if !a.parents { break }
+            path = parent(path)
+            if path.is_empty() { break }
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("brmdir", "brmdir 0.1.0") { a => kit.exit("brmdir", try run(a)) }
+    }
+}

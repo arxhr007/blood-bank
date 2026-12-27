@@ -1,0 +1,11 @@
+{
+  "about": "Counts the processors you can use",
+  "group": "system",
+  "like": [
+    "nproc"
+  ],
+  "alias": "nproc",
+  "systems": [
+    "linux"
+  ]
+}

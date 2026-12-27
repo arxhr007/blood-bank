@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+New tools: `bbasename`, `bdirname`, `bprintenv`, `bsleep`, `brmdir`, `bnproc` and `bsha256sum`.
+`blood-bank on rmdir` turns on `brmdir` for `rmdir`; the others are turned on by plain `blood-bank on`.
+
 ## 0.4.1
 
 - `bls`: `-C`, `-p`, `-n`, `-g`, `-o`, `-G`, `-X`, `--sort`, `--group-directories-first`, and `--color` without a value.

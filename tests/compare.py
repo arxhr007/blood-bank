@@ -27,6 +27,18 @@ def make(dir):
     for name, d in data.items():
         with open(os.path.join(dir, name), "wb") as f:
             f.write(d)
+    # Lists for `sha256sum -c`, among them names that have to be escaped.
+    odd = ["back\\slash", "new\nline", "sp ace", "*star"]
+    for name in odd:
+        with open(os.path.join(dir, name), "wb") as f:
+            f.write(name.encode())
+    good = subprocess.run(["sha256sum", "t3", "t6", "empty"] + odd, cwd=dir, capture_output=True, check=True).stdout
+    zero = b"0" * 64
+    lists = {"sums": good, "sums-bad": good + zero + b"  t4\n", "sums-gone": zero + b"  missing\n",
+             "sums-junk": b"not a checksum\n", "sums-mixed": b"# note\njunk\n" + good.upper().split(b"  ")[0] + b"  t3\n" + zero + b" *missing\n"}
+    for name, d in lists.items():
+        with open(os.path.join(dir, name), "wb") as f:
+            f.write(d)
     return list(data)
 
 def cases(files):
@@ -63,6 +75,29 @@ def cases(files):
               ["1.5", "4"], ["-s", ",", "4"], ["5", "1"], ["-w", "1", "0.25", "3"], ["1", "0.5", "2.25"], ["-w", "1", "3", "101"], ["100000"],
               ["-1.5", "0.5", "1"], ["0"], ["-0.2", "0.1", "0.2"]):
         yield "bseq", "seq", a, None, C
+    paths = ["", ".", "..", "/", "//", "///", "a", "a/", "a//b", "a/b/", "/usr", "/usr/", "/usr/lib", "//a", "a.txt", ".txt", "x y/z w", "日本/é", "a/.", "a/..", "./a", "dir//"]
+    for p in paths:
+        yield "bbasename", "basename", ["--", p], None, C
+        yield "bbasename", "basename", ["--", p, ".txt"], None, C
+    for a in (["-a"] + paths, ["-s", ".txt", "a.txt", "b/c.txt"], ["-z", "-a", "a/b", "c"], ["a", "b", "c"], [], ["a/b", "b"]):
+        yield "bbasename", "basename", a, None, C
+    for a in (paths, ["-z", "a/b", "c"], [], ["a/b"]):
+        yield "bdirname", "dirname", a, None, C
+    env = dict(C, A="1", EMPTY="", LINES_2="x\ny")
+    for a in ([], ["A"], ["EMPTY"], ["A", "missing", "LINES_2"], ["missing"], ["-0"], ["-0", "A", "LINES_2"]):
+        yield "bprintenv", "printenv", a, None, env
+    for extra in ({}, {"OMP_NUM_THREADS": "3"}, {"OMP_NUM_THREADS": "3,2"}, {"OMP_NUM_THREADS": "0"}, {"OMP_NUM_THREADS": "junk"},
+                  {"OMP_THREAD_LIMIT": "1"}, {"OMP_NUM_THREADS": "9", "OMP_THREAD_LIMIT": "2"}):
+        for a in ([], ["--all"], ["--ignore=1"], ["--ignore=10000"]):
+            yield "bnproc", "nproc", a, None, dict(C, **extra)
+    for o in ([], ["-b"]):
+        for f in texts:
+            yield "bsha256sum", "sha256sum", o + [f], None, C
+            yield "bsha256sum", "sha256sum", o, f, C
+    yield "bsha256sum", "sha256sum", ["t3", "missing", "t4"], None, C
+    for lst in ("sums", "sums-bad", "sums-gone", "sums-junk", "sums-mixed"):
+        for o in (["-c"], ["-c", "--quiet"], ["-c", "--status"], ["-c", "--ignore-missing"]):
+            yield "bsha256sum", "sha256sum", o + [lst], None, C
     yield from each("btac", "tac", [[]])
     yield from each("brev", "rev", [[]], [f for f in texts if f not in ("raw", "nul")], UTF8)
     for o in ([], ["-s"], ["-d", ","], ["-d", ",;"], ["-d", "\\n"], ["-d", "\\0"], ["-s", "-d", "ab"]):

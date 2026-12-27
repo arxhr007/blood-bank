@@ -1,0 +1,11 @@
+{
+  "about": "Prints the folder part of a path",
+  "group": "files",
+  "like": [
+    "dirname"
+  ],
+  "alias": "dirname",
+  "systems": [
+    "linux"
+  ]
+}

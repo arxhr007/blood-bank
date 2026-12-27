@@ -1,0 +1,62 @@
+/// `bnproc`: how many processors this process may run on.
+namespace bnproc
+
+@derive(cli.Command, Copy)
+@cli.Command(name: "bnproc", about: "Print the number of processors this process may use")
+priv struct Args {
+    @cli.Command(help: "count every processor the system has online") priv all: bool,
+    @cli.Command(value_name: "N", help: "leave out N, but answer at least 1") priv ignore: Option<u64>,
+}
+
+/// The first number of an OpenMP setting such as `4` or `4,2`; zero counts as unset.
+pub fn setting(text: str) -> Option<u64> {
+    let t: str = text.trim()
+    let end: u64 = 0
+    while end < t.len() && t.byte(end) >= '0' && t.byte(end) <= '9' { end += 1 }
+    if end == 0 || end > 9 || (end < t.len() && t.byte(end) != ',') { return .None }
+    let n: u64 = try { std.num.parse_u64(t[0..end])? } catch { std.Malformed { .. } | std.Overflow { .. } => return .None }
+    if n == 0 { .None } else { .Some(n) }
+}
+
+priv fn setting_or_zero(text: str) -> Option<u64> {
+    if text == "0" { .Some(0) } else { setting(text) }
+}
+
+/// The processors named by a list such as `0-3,6`.
+pub fn listed(text: str) -> u64 {
+    let total: u64 = 0
+    for part in text.trim().split(",") {
+        let ends: Vec<str> = part.split("-")
+        let .Some(low) = setting_or_zero(ends[0]) else { continue }
+        let .Some(high) = setting_or_zero(ends[ends.len() - 1]) else { continue }
+        if high >= low { total += high - low + 1 }
+    }
+    total
+}
+
+priv fn count(all: bool) -> u64 needs { std.os.Libc, std.sys.Env, std.sys.Fs } {
+    if all {
+        let n: u64 = try { listed(std.sys.Fs.read_text("/sys/devices/system/cpu/online")?) } catch {
+            std.sys.IoError { .. } | std.Malformed { .. } => 0u64,
+        }
+        return if n > 0 { n } else { std.os.cpu_count() }
+    }
+    let asked: Option<u64> = match std.sys.Env.var("OMP_NUM_THREADS") { .Some(t) => setting(t), .None => .None }
+    let limit: Option<u64> = match std.sys.Env.var("OMP_THREAD_LIMIT") { .Some(t) => setting(t), .None => .None }
+    let n: u64 = asked ?? std.os.cpu_count()
+    std.num.min(n, limit ?? n)
+}
+
+priv fn run(a: Args) -> u8 needs { std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let n: u64 = count(a.all)
+    let skip: u64 = a.ignore ?? 0
+    let left: u64 = if n > skip { n - skip } else { 1u64 }
+    std.sys.Stdio.write_out(std.bytes.of_str("$left\n"))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc } {
+        cli.run_as<Args>("bnproc", "bnproc 0.1.0") { a => kit.exit("bnproc", try run(a)) }
+    }
+}

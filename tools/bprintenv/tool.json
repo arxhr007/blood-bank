@@ -1,0 +1,12 @@
+{
+  "about": "Prints environment variables",
+  "group": "system",
+  "like": [
+    "printenv"
+  ],
+  "alias": "printenv",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

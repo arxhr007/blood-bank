@@ -1,0 +1,11 @@
+{
+  "about": "Strips folders, and a suffix, from a path",
+  "group": "files",
+  "like": [
+    "basename"
+  ],
+  "alias": "basename",
+  "systems": [
+    "linux"
+  ]
+}

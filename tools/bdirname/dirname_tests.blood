@@ -1,0 +1,10 @@
+namespace bdirname
+
+test "the folder part" {
+    assert dir("/usr/lib") == "/usr"
+    assert dir("a/b/") == "a"
+    assert dir("a") == "."
+    assert dir("") == "."
+    assert dir("/") == "/"
+    assert dir("//a") == "/"
+}

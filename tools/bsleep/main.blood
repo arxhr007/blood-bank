@@ -1,0 +1,69 @@
+/// `bsleep`: waits.
+namespace bsleep
+
+@derive(cli.Command)
+@cli.Command(name: "bsleep", about: "Wait for the sum of the times given", after_help: "A time is a number with s (the default), m, h or d, or the word infinity.")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "TIME", help: "how long to wait") priv times: Vec<str>,
+}
+
+/// About 31 years: longer waits, and `infinity`, are cut to this.
+priv const MOST: u64 = 1000000000000000000
+
+/// The nanoseconds `text` stands for.
+pub fn nanos(text: str) -> Option<u64> {
+    if text == "inf" || text == "infinity" { return .Some(MOST) }
+    let end: u64 = text.len()
+    if end == 0 { return .None }
+    let unit: u64 = match text.byte(end - 1) {
+        's' => 1,
+        'm' => 60,
+        'h' => 3600,
+        'd' => 86400,
+        _ => 0,
+    }
+    if unit > 0 { end -= 1 }
+    let each: u64 = if unit == 0 { 1u64 } else { unit }
+    let whole: u64 = 0
+    let part: u64 = 0
+    let place: u64 = 100000000
+    let dot: bool = false
+    let any: bool = false
+    for i in 0..end {
+        let b: u8 = text.byte(i)
+        if b == '.' && !dot {
+            dot = true
+        } else if b >= '0' && b <= '9' {
+            any = true
+            let d: u64 = (b - '0').to_u64()
+            if dot {
+                part += d * place
+                place = place / 10
+            } else if whole <= MOST {
+                whole = whole * 10 + d
+            }
+        } else {
+            return .None
+        }
+    }
+    if !any { return .None }
+    let secs: u64 = whole.saturating_mul(each)
+    .Some(std.num.min(secs.saturating_mul(1000000000).saturating_add(part * each), MOST))
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Clock, std.sys.Stdio } {
+    if a.times.len() == 0 { return kit.usage("bsleep", "expected a time") }
+    let total: u64 = 0
+    for t in a.times {
+        let .Some(n) = nanos(t) else { return kit.usage("bsleep", "invalid time '$t'") }
+        total = std.num.min(total + n, MOST)
+    }
+    std.sys.Clock.sleep(std.time.nanos(total))
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bsleep", "bsleep 0.1.0") { a => run(a) }
+    }
+}

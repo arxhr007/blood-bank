@@ -1,0 +1,11 @@
+namespace bsha256sum
+
+test "names are escaped and read back" {
+    assert escape("a\\b\nc") == "a\\\\b\\nc"
+    assert unescape(escape("a\\b\nc")) == "a\\b\nc"
+}
+
+test "only checksum lines are entries" {
+    assert entry("hello").is_none()
+    assert entry("").is_none()
+}

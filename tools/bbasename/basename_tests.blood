@@ -1,0 +1,9 @@
+namespace bbasename
+
+test "the last part and the suffix" {
+    assert base("/usr/lib/", "") == "lib"
+    assert base("a.txt", ".txt") == "a"
+    assert base(".txt", ".txt") == ".txt"
+    assert base("///", "") == "/"
+    assert base("", "") == ""
+}

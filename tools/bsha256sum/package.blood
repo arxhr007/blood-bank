@@ -1,0 +1,9 @@
+/// `bsha256sum`: prints and checks SHA-256 checksums, like `sha256sum`.
+Package {
+    name: "bsha256sum"
+    src: "."
+    entry: "bsha256sum.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

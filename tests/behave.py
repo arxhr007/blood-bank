@@ -126,8 +126,34 @@ def watch(d):
     n = len(read(f"{d}/beat")); time.sleep(0.4)
     check("watch leaves nothing behind when stopped", len(read(f"{d}/beat")) == n)
 
-for t in xargs, columns, tee, tree, follow, dupes, watch:
-    if t is xargs:
+def rmdir(d):
+    def fresh(root):
+        os.makedirs(f"{root}/a/b/c"); os.makedirs(f"{root}/full/in"); os.makedirs(f"{root}/empty")
+        open(f"{root}/file", "w").close(); open(f"{root}/a/keep", "w").close()
+        os.symlink("empty", f"{root}/link")
+    def state(root):
+        return sorted(os.path.relpath(os.path.join(p, n), root) for p, ds, fs in os.walk(root) for n in ds + fs)
+    cases = (["empty"], ["file"], ["full"], ["link"], ["link/"], ["missing"], ["."], ["a/b/c"], ["-p", "a/b/c"], ["-p", "full/in/"],
+             ["--ignore-fail-on-non-empty", "full"], ["--ignore-fail-on-non-empty", "-p", "a/b/c"], ["file", "empty"], ["-v", "empty"], [""], [])
+    for i, args in enumerate(cases):
+        roots = [f"{d}/{i}-ours", f"{d}/{i}-theirs"]
+        got = []
+        for root, cmd in zip(roots, ([f"{BIN}/brmdir"], ["rmdir"])):
+            os.mkdir(root); fresh(root)
+            out, code, _ = sh(cmd + args, cwd=root)
+            got.append((code == 0, state(root), out.replace(b"brmdir:", b"rmdir:")))
+        check(f"rmdir {args}", got[0] == got[1], got)
+
+def sleep():
+    for args in ["0"], ["0.2"], ["0.1", "0.1s"], ["0.001m"]:
+        t = time.time(); ours = b("bsleep", *args)[1]; a = time.time() - t
+        t = time.time(); theirs = sh(["sleep", *args])[1]; z = time.time() - t
+        check(f"sleep {args}", ours == theirs == 0 and abs(a - z) < 0.3, (a, z, ours))
+    for args in [], ["x"], ["-1"], ["1x"], [""]:
+        check(f"sleep refuses {args}", b("bsleep", *args)[1] != 0 and sh(["sleep", *args])[1] != 0)
+
+for t in xargs, sleep, rmdir, columns, tee, tree, follow, dupes, watch:
+    if t in (xargs, sleep):
         t()
     else:
         with tempfile.TemporaryDirectory() as d:
