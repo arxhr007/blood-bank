@@ -1,0 +1,9 @@
+/// `btr`: translates, squeezes or deletes bytes, like `tr`.
+Package {
+    name: "btr"
+    src: "."
+    entry: "btr.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

@@ -1,0 +1,67 @@
+/// `btree`: a folder and everything below it, drawn as a tree.
+namespace btree
+
+@derive(cli.Command)
+@cli.Command(name: "btree", about: "Draw folders as a tree")
+priv struct Args {
+    @cli.Command(short: "a", help: "show names that start with a dot") priv all: bool,
+    @cli.Command(short: "d", help: "show only folders") priv dirs_only: bool,
+    @cli.Command(short: "s", help: "show the size of each file in bytes") priv size: bool,
+    @cli.Command(short: "L", value_name: "N", help: "go at most N levels down") priv level: Option<u64>,
+    @cli.Command(short: "I", value_name: "NAME", help: "leave out this name, repeatable") priv ignore: Vec<str>,
+    @cli.Command(positional: true, value_name: "DIR", help: "folders to draw (default: .)") priv roots: Vec<str>,
+}
+
+@derive(Copy)
+priv struct Tally { dirs: u64, files: u64, failed: bool }
+
+priv fn draw(dir: str, prefix: str, depth: u64, a: Args, mut n: Tally, mut out: std.io.StdoutWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if depth >= (a.level ?? std.u64.MAX) { return }
+    let entries: Vec<std.sys.DirEntry> = try { std.sys.Fs.list(dir)? } catch {
+        e => {
+            out.flush()?
+            kit.report("btree", e)?
+            n.failed = true
+            return
+        },
+    }
+    entries.retain { e => (a.all || !e.name.starts_with(".")) && !(a.dirs_only && !(e.kind is .Dir)) && !a.ignore.contains(e.name) }
+    for i in 0..entries.len() {
+        let last: bool = i + 1 == entries.len()
+        let path: str = std.path.join(dir, entries[i].name)
+        out.write_str("$prefix${if last { "└── " } else { "├── " }}")?
+        if a.size && (entries[i].kind is .File) { out.write_str("[${(std.sys.Fs.stat(path)?).len}]  ")? }
+        out.write_str(entries[i].name)?
+        // Links are shown, never followed, so a loop cannot trap the walk.
+        if entries[i].kind is .Symlink { out.write_str(" -> ${std.sys.Fs.read_link(path) ?? "?"}")? }
+        out.write_byte('\n')?
+        if entries[i].kind is .Dir {
+            n.dirs += 1
+            draw(path, "$prefix${if last { "    " } else { "│   " }}", depth + 1, a, mut n, mut out)?
+        } else {
+            n.files += 1
+        }
+    }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let n: Tally = Tally { dirs: 0, files: 0, failed: false }
+    let roots: Vec<str> = a.roots.clone()
+    if roots.len() == 0 { roots.push(".") }
+    for r in roots {
+        out.write_str("$r\n")?
+        draw(r, "", 0, a, mut n, mut out)?
+    }
+    out.write_str("\n${n.dirs} ${if n.dirs == 1 { "directory" } else { "directories" }}")?
+    if !a.dirs_only { out.write_str(", ${n.files} ${if n.files == 1 { "file" } else { "files" }}")? }
+    out.write_byte('\n')?
+    out.finish()?
+    if n.failed { 1 } else { 0 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("btree", "btree 0.1.0") { a => kit.exit("btree", try run(a)) }
+    }
+}

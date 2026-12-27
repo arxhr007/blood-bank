@@ -1,0 +1,83 @@
+/// `bhead`: the first lines or bytes of each input.
+namespace bhead
+
+@derive(cli.Command)
+@cli.Command(name: "bhead", about: "Print the first 10 lines of each file")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", allow_hyphen_values: true, help: "print N lines; -N prints all but the last N") priv lines: Option<str>,
+    @cli.Command(short: "c", value_name: "N", allow_hyphen_values: true, help: "print N bytes; -N prints all but the last N") priv bytes: Option<str>,
+    @cli.Command(short: "q", help: "never print file names") priv quiet: bool,
+    @cli.Command(short: "v", help: "always print file names") priv verbose: bool,
+    @cli.Command(short: "z", help: "lines end in NUL, not newline") priv zero_terminated: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+@derive(Copy)
+priv struct Want { n: u64, bytes: bool, all_but: bool, sep: u8 }
+
+/// Where the last `n` records of `d` begin.
+priv fn cut_before_last(d: [u8], n: u64, sep: u8) -> u64 {
+    if n == 0 { return d.len }
+    let left: u64 = n
+    // A separator that ends the data closes the last record; it does not open another.
+    let at: u64 = if d.len > 0 && d[d.len - 1] == sep { d.len - 1 } else { d.len }
+    while std.bytes.rfind_byte(d[0..at], sep) is .Some(i) {
+        left -= 1
+        if left == 0 { return i + 1 }
+        at = i
+    }
+    0
+}
+
+priv fn head(path: str, w: Want, mut out: std.io.StdoutWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if w.all_but {
+        let d: std.bytes.Bytes = kit.read_all(path)?
+        let end: u64 = if w.bytes { d.len().saturating_sub(w.n) } else { cut_before_last(d.view_of(), w.n, w.sep) }
+        out.write_bytes(d.view_range(0, end))?
+        return
+    }
+    let i: kit.Input = kit.Input.open(path)?
+    defer kit.Input.close(move i)
+    let left: u64 = w.n
+    while left > 0 {
+        let next: Option<kit.Span> = if w.bytes { i.block()? } else { i.next(w.sep)? }
+        let .Some(s) = next else { break }
+        let d: [u8] = i.at(s)
+        let take: u64 = if w.bytes { std.num.min(left, d.len) } else { d.len }
+        out.write_bytes(d[0..take])?
+        left -= if w.bytes { take } else { 1 }
+    }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let text: str = a.bytes.clone() ?? (a.lines.clone() ?? "10")
+    let all_but: bool = text.starts_with("-")
+    let .Some(n) = kit.count(if all_but { text[1..text.len()].clone() } else { text.clone() }) else {
+        return kit.usage("bhead", "invalid count '$text'")
+    }
+    let w: Want = Want { n, bytes: a.bytes.is_some(), all_but, sep: if a.zero_terminated { 0u8 } else { '\n' } }
+    let files: Vec<str> = kit.inputs(a.files)
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let code: u8 = 0
+    let first: bool = true
+    for f in files {
+        try {
+            if (files.len() > 1 && !a.quiet) || a.verbose {
+                // Open first so a missing file prints an error and no title.
+                if f != "-" { std.sys.Fs.close_quiet(std.sys.Fs.open(f, .Read)?) }
+                out.write_str("${if first { "" } else { "\n" }}==> ${if f == "-" { "standard input" } else { f.clone() }} <==\n")?
+            }
+            first = false
+            head(f, w, mut out)?
+        } catch { e => { out.flush()?; kit.report("bhead", e)?; code = 1 } }
+    }
+    out.finish()?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let a: Args = try { cli.parse_versioned<Args>("bhead", "bhead 0.1.0", kit.expand_count(std.os.args()))? } catch { u => return cli.report(u) }
+        kit.exit("bhead", try run(a))
+    }
+}

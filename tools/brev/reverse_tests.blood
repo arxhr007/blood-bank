@@ -1,0 +1,16 @@
+namespace brev
+
+priv fn reversed(line: [u8]) -> Vec<u8> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    push_reversed(mut out, line)
+    out.into_vec()
+}
+
+test "characters stay whole" {
+    assert reversed(std.bytes.of_str("aé日b")) == std.bytes.of_str("b日éa")
+}
+
+test "stray bytes move one at a time and none are lost" {
+    let line: Vec<u8> = [65u8, 0x80u8, 0x81u8, 0xffu8, 66u8]
+    assert reversed(line) == [66u8, 0xffu8, 0x81u8, 0x80u8, 65u8]
+}

@@ -1,0 +1,9 @@
+/// `bbase64`: encodes and decodes base64, like `base64`.
+Package {
+    name: "bbase64"
+    src: "."
+    entry: "bbase64.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

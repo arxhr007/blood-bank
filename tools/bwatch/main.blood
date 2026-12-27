@@ -26,23 +26,31 @@ priv fn say(quiet: bool, text: str) needs { std.sys.Stdio } {
     if !quiet { std.sys.Stdio.eprintln("[bwatch] $text") }
 }
 
-/// Waits up to `POLL_MS` for a change that counts, and returns its path.
-priv fn poll(mut w: watch.Watch, exts: Vec<str>) -> Option<str> needs { std.os.Libc, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+/// Why a wait ended.
+priv enum Wake { Nothing, Changed { path: str }, Stop { status: u8 } }
+
+/// Waits up to `POLL_MS` for a change that counts, or a signal asking to stop.
+priv fn poll(mut w: watch.Watch, sig: Option<std.sys.SignalWatcher>, exts: Vec<str>) -> Wake
+    needs { std.os.Libc, std.sys.Clock, std.sys.Fs, std.sys.Signals } fails { std.sys.IoError } {
     let batch: Vec<watch.Event> = []
     let lost: Vec<watch.Overflow> = []
     let _ = w.next_batch(mut batch, POLL_MS)?
-    if w.take_overflow(mut lost) > 0 { return .Some("many files") }
-    for e in batch {
-        if wanted(e.path, exts) { return .Some(e.path.clone()) }
+    if sig is .Some(s) {
+        if std.sys.Signals.try_recv(s)? is .Some(got) { return .Stop { status: 128u8 + std.sys.Signal.number(got).to_u8() } }
     }
-    .None
+    if w.take_overflow(mut lost) > 0 { return .Changed { path: "many files" } }
+    for e in batch {
+        if wanted(e.path, exts) { return .Changed { path: e.path.clone() } }
+    }
+    .Nothing
 }
 
-priv fn wait_change(mut w: watch.Watch, exts: Vec<str>) -> str needs { std.os.Libc, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
-    while true {
-        if poll(mut w, exts)? is .Some(path) { return path }
+priv fn wait_change(mut w: watch.Watch, sig: Option<std.sys.SignalWatcher>, exts: Vec<str>) -> Wake
+    needs { std.os.Libc, std.sys.Clock, std.sys.Fs, std.sys.Signals } fails { std.sys.IoError } {
+    loop {
+        let wake: Wake = poll(mut w, sig, exts)?
+        if !(wake is .Nothing) { return wake }
     }
-    ""
 }
 
 priv fn build(words: Vec<str>) -> std.sys.Command needs { std.sys.Env } {
@@ -52,31 +60,44 @@ priv fn build(words: Vec<str>) -> std.sys.Command needs { std.sys.Env } {
     cmd
 }
 
-/// Runs the command once and returns the path of the change that ended the run.
-priv fn run_until_change(mut w: watch.Watch, a: Args, exts: Vec<str>) -> str
-    needs { std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+/// Runs the command once and says what ended the wait: a change, or a request to stop.
+priv fn run_until_change(mut w: watch.Watch, sig: Option<std.sys.SignalWatcher>, a: Args, exts: Vec<str>) -> Wake
+    needs { std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio } fails { std.sys.IoError } {
     let how: std.sys.SpawnOptions = std.sys.SpawnOptions {
         stdin: .Null, stdout: .Inherit, stderr: .Inherit, own_group: true, reset_sigpipe: true,
     }
     let child: std.sys.IoChild = std.sys.spawn_io(build(a.command), how)?
     loop {
-        let changed: Option<str> = try { poll(mut w, exts)? } catch { e => { child.abort(); fail e } }
-        if changed is .Some(path) {
+        let wake: Wake = try { poll(mut w, sig, exts)? } catch { e => { child.abort(); fail e } }
+        if !(wake is .Nothing) {
             child.abort()
-            return path
+            return wake
         }
         let ended: Option<std.sys.Exit> = try { child.try_wait()? } catch { e => { child.abort(); fail e } }
         if ended is .Some(exit) {
             // Also ends anything the command left running, so runs never pile up.
             child.abort()
             say(a.quiet, match exit { .Code { code: 0 } => "done, waiting for changes", _ => "failed: $exit, waiting for changes" })
-            return wait_change(mut w, exts)?
+            return wait_change(mut w, sig, exts)?
         }
     }
 }
 
+/// On Linux and macOS the command runs in its own process group, which Ctrl-C does not reach, so
+/// these signals are caught to stop it first. Windows ends it with this process (Job Object).
+priv fn catch_signals() -> Option<std.sys.SignalWatcher> needs { std.sys.Signals } fails { std.sys.IoError } {
+    if std.os.target() is .Windows { .None } else { .Some(std.sys.Signals.open([.Int, .Term, .Hup])?) }
+}
+
+priv fn release_signals(move sig: Option<std.sys.SignalWatcher>) needs { std.sys.Signals, std.sys.Stdio } {
+    match move sig {
+        .Some(s) => try { std.sys.Signals.close(move s)? } catch { e => std.sys.Stdio.eprintln("bwatch: $e") },
+        .None => {},
+    }
+}
+
 priv fn run(a: Args) -> u8
-    needs { std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    needs { std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio } fails { std.sys.IoError } {
     if a.command.len() == 0 {
         std.sys.Stdio.eprintln("bwatch: no command given; try: bwatch \"npm test\"")
         return 2
@@ -95,14 +116,18 @@ priv fn run(a: Args) -> u8
             return 2
         }
     }
+    let sig: Option<std.sys.SignalWatcher> = catch_signals()?
+    defer release_signals(move sig)
+    let wake: Wake = .Nothing
     if a.postpone {
         say(a.quiet, "waiting for the first change")
-        let _ = wait_change(mut w, exts)?
+        wake = wait_change(mut w, sig, exts)?
     }
     while true {
+        if wake is .Stop { status } { return status }
         if a.clear { std.sys.Stdio.write_out("\u{1b}[2J\u{1b}[H")? }
-        let path: str = run_until_change(mut w, a, exts)?
-        say(a.quiet, "changed: $path")
+        wake = run_until_change(mut w, sig, a, exts)?
+        if wake is .Changed { path } { say(a.quiet, "changed: $path") }
     }
     0
 }

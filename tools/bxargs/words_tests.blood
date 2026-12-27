@@ -1,0 +1,20 @@
+namespace bxargs
+
+priv fn joined(text: str) -> str {
+    match words(std.bytes.of_str(text)) {
+        .Ok(w) => std.text.join(w.map { b => std.sys.decode_utf8_lossy(b.clone().into_vec()) }, "|"),
+        .Err(_) => "refused",
+    }
+}
+
+test "words split on blanks and keep what is quoted" {
+    assert joined(" a  b\nc\t") == "a|b|c"
+    assert joined("'a b' \"c  d\" e\\ f") == "a b|c  d|e f"
+    assert joined("j''k ''") == "jk|"
+    assert joined("") == ""
+}
+
+test "a quote left open is refused" {
+    assert joined("it's") == "refused"
+    assert joined("\"a\nb\"") == "refused"
+}

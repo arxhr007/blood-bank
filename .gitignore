@@ -7,3 +7,5 @@
 *.o
 *.obj
 bin/
+dist/
+licenses/

@@ -1,0 +1,63 @@
+/// `buniq`: neighbouring equal lines, once each.
+namespace buniq
+
+@derive(cli.Command)
+@cli.Command(name: "buniq", about: "Drop or count repeated neighbouring lines", after_help: "Only neighbours are compared, so sort the input first to find every repeat.")
+priv struct Args {
+    @cli.Command(short: "c", help: "put the number of repeats before each line") priv count: bool,
+    @cli.Command(short: "d", help: "print only lines that repeat, once each") priv repeated: bool,
+    @cli.Command(short: "u", help: "print only lines that do not repeat") priv unique: bool,
+    @cli.Command(short: "i", help: "ignore the case of ASCII letters") priv ignore_case: bool,
+    @cli.Command(short: "z", help: "lines end in NUL, not newline") priv zero_terminated: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "file to read, or - for standard input (default)") priv file: Option<str>,
+}
+
+priv fn same(a: [u8], b: [u8], fold: bool) -> bool {
+    if !fold { return std.bytes.eq(a, b) }
+    if a.len != b.len { return false }
+    for i in 0..a.len {
+        if std.text.ascii_lower(a[i]) != std.text.ascii_lower(b[i]) { return false }
+    }
+    true
+}
+
+priv fn emit(a: Args, line: [u8], n: u64, sep: u8, mut out: std.io.StdoutWriter) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if (a.repeated && n == 1) || (a.unique && n > 1) { return }
+    if a.count {
+        let text: str = "$n"
+        for _ in text.len()..std.num.max(text.len(), 7) { out.write_byte(' ')? }
+        out.write_str(text)?
+        out.write_byte(' ')?
+    }
+    out.write_bytes(line)?
+    out.write_byte(sep)?
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let sep: u8 = if a.zero_terminated { 0u8 } else { '\n' }
+    let i: kit.Input = kit.Input.open(a.file.clone() ?? "-")?
+    defer kit.Input.close(move i)
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let held: std.bytes.Bytes = std.bytes.Bytes.new()
+    let n: u64 = 0
+    while i.next(sep)? is .Some(s) {
+        let line: [u8] = kit.chomp(i.at(s), sep)
+        if n > 0 && same(held.view_of(), line, a.ignore_case) {
+            n += 1
+            continue
+        }
+        if n > 0 { emit(a, held.view_of(), n, sep, mut out)? }
+        held.clear()
+        held.push_bytes(line)
+        n = 1
+    }
+    if n > 0 { emit(a, held.view_of(), n, sep, mut out)? }
+    out.finish()?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("buniq", "buniq 0.1.0") { a => kit.exit("buniq", try run(a)) }
+    }
+}

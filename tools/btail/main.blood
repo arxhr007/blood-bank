@@ -1,0 +1,169 @@
+/// `btail`: the last lines or bytes of each input, and what is added to them later.
+namespace btail
+
+@derive(cli.Command)
+@cli.Command(name: "btail", about: "Print the last 10 lines of each file")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", allow_hyphen_values: true, help: "print the last N lines; +N starts at line N") priv lines: Option<str>,
+    @cli.Command(short: "c", value_name: "N", allow_hyphen_values: true, help: "print the last N bytes; +N starts at byte N") priv bytes: Option<str>,
+    @cli.Command(short: "f", help: "keep printing what is added to the files") priv follow: bool,
+    @cli.Command(short: "q", help: "never print file names") priv quiet: bool,
+    @cli.Command(short: "v", help: "always print file names") priv verbose: bool,
+    @cli.Command(short: "z", help: "lines end in NUL, not newline") priv zero_terminated: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+@derive(Copy)
+priv struct Want { n: u64, bytes: bool, from_start: bool, sep: u8 }
+
+priv const BLOCK: u64 = 65536
+
+/// Prints from the `n`th record or byte on (counting from 1), reading forward.
+priv fn from_start(i: str, w: Want, mut out: std.io.StdoutWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let input: kit.Input = kit.Input.open(i)?
+    defer kit.Input.close(move input)
+    let skip: u64 = w.n.saturating_sub(1)
+    while skip > 0 {
+        let next: Option<kit.Span> = if w.bytes { input.block()? } else { input.next(w.sep)? }
+        let .Some(s) = next else { return }
+        let d: [u8] = input.at(s)
+        if w.bytes && d.len > skip { out.write_bytes(d[skip..d.len])? }
+        skip = if w.bytes { skip.saturating_sub(d.len) } else { skip - 1 }
+    }
+    while input.block()? is .Some(s) { out.write_bytes(input.at(s))? }
+}
+
+/// The offset in `d` where its last `n` records begin, or `None` when `d` holds fewer. `at_end`
+/// says `d` ends the input, where a final separator closes a record rather than opening one.
+priv fn last_records(d: [u8], mut left: u64, sep: u8, at_end: bool) -> Option<u64> {
+    let at: u64 = if at_end && d.len > 0 && d[d.len - 1] == sep { d.len - 1 } else { d.len }
+    while std.bytes.rfind_byte(d[0..at], sep) is .Some(i) {
+        left -= 1
+        if left == 0 { return .Some(i + 1) }
+        at = i
+    }
+    .None
+}
+
+/// Reads backwards from the end, so a huge file costs only its tail.
+priv fn start_of_tail(fd: std.os.Fd, size: u64, w: Want) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    if w.bytes { return size.saturating_sub(w.n) }
+    if w.n == 0 { return size }
+    let left: u64 = w.n
+    let end: u64 = size
+    let d: std.bytes.Bytes = std.bytes.Bytes.new()
+    while end > 0 {
+        let from: u64 = end.saturating_sub(BLOCK)
+        d.clear()
+        while d.len() < end - from {
+            if std.sys.Fs.read_at(fd, from + d.len(), end - from - d.len(), mut d)? == 0 { break }
+        }
+        if last_records(d.view_of(), mut left, w.sep, end == size) is .Some(i) { return from + i }
+        end = from
+    }
+    0
+}
+
+/// Copies from `at` to the current end; returns the new position.
+priv fn copy_from(fd: std.os.Fd, at: u64, mut out: std.io.StdoutWriter) -> u64 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = std.bytes.Bytes.new()
+    let pos: u64 = at
+    while true {
+        d.clear()
+        let got: u64 = std.sys.Fs.read_at(fd, pos, BLOCK, mut d)?
+        if got == 0 { return pos }
+        out.write_bytes(d.view_of())?
+        pos += got
+    }
+    pos
+}
+
+/// Prints the tail of `path` and returns where reading stopped.
+priv fn tail(path: str, w: Want, mut out: std.io.StdoutWriter) -> u64 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if w.from_start {
+        from_start(path, w, mut out)?
+        return if path == "-" { 0 } else { (std.sys.Fs.stat(path)?).len }
+    }
+    if path != "-" {
+        let fd: std.os.Fd = std.sys.Fs.open(path, .Read)?
+        defer std.sys.Fs.close_quiet(move fd)
+        let size: u64 = std.sys.Fs.size(fd)?
+        // Pipes and files such as /proc entries report no size; read those forward.
+        if size > 0 { return copy_from(fd, start_of_tail(fd, size, w)?, mut out)? }
+    }
+    let d: std.bytes.Bytes = kit.read_all(path)?
+    let left: u64 = w.n
+    let from: u64 = if w.bytes { d.len().saturating_sub(w.n) } else if w.n == 0 { d.len() } else { last_records(d.view_of(), mut left, w.sep, true) ?? 0 }
+    out.write_bytes(d.view_range(from, d.len()))?
+    d.len()
+}
+
+priv fn title(f: str, first: bool) -> str {
+    "${if first { "" } else { "\n" }}==> ${if f == "-" { "standard input" } else { f.clone() }} <==\n"
+}
+
+/// Checks each file for new bytes five times a second. A file that shrank is read again from its start.
+priv fn follow(files: Vec<str>, mut at: Vec<u64>, titles: bool, mut out: std.io.StdoutWriter)
+    needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let shown: u64 = files.len() - 1
+    while true {
+        for i in 0..files.len() {
+            if files[i] == "-" { continue }
+            try {
+                let fd: std.os.Fd = std.sys.Fs.open(files[i], .Read)?
+                defer std.sys.Fs.close_quiet(move fd)
+                let size: u64 = std.sys.Fs.size(fd)?
+                if size < at[i] {
+                    std.sys.Stdio.eprintln("btail: ${files[i]}: file truncated")
+                    at[i] = 0
+                }
+                if size > at[i] {
+                    if titles && shown != i { out.write_str(title(files[i], false))? }
+                    shown = i
+                    at[i] = copy_from(fd, at[i], mut out)?
+                    out.flush()?
+                }
+            } catch {
+                // Log rotation removes a file for a moment; keep waiting for it.
+                e => if !(e.kind is .NotFound) { fail e },
+            }
+        }
+        std.sys.Clock.sleep(std.time.millis(200))
+    }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let text: str = a.bytes.clone() ?? (a.lines.clone() ?? "10")
+    let signed: bool = text.starts_with("+") || text.starts_with("-")
+    let .Some(n) = kit.count(if signed { text[1..text.len()].clone() } else { text.clone() }) else {
+        return kit.usage("btail", "invalid count '$text'")
+    }
+    let w: Want = Want { n, bytes: a.bytes.is_some(), from_start: text.starts_with("+"), sep: if a.zero_terminated { 0u8 } else { '\n' } }
+    let files: Vec<str> = kit.inputs(a.files)
+    let titles: bool = (files.len() > 1 && !a.quiet) || a.verbose
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let at: Vec<u64> = []
+    let good: Vec<str> = []
+    let code: u8 = 0
+    for f in files {
+        try {
+            if titles {
+                if f != "-" { std.sys.Fs.close_quiet(std.sys.Fs.open(f, .Read)?) }
+                out.write_str(title(f, good.len() == 0))?
+            }
+            at.push(tail(f, w, mut out)?)
+            good.push(f.clone())
+        } catch { e => { out.flush()?; kit.report("btail", e)?; code = 1 } }
+    }
+    out.flush()?
+    if a.follow && good.len() > 0 { follow(good, mut at, titles, mut out)? }
+    out.finish()?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let a: Args = try { cli.parse_versioned<Args>("btail", "btail 0.1.0", kit.expand_count(std.os.args()))? } catch { u => return cli.report(u) }
+        kit.exit("btail", try run(a))
+    }
+}

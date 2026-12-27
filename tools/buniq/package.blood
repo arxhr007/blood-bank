@@ -1,0 +1,9 @@
+/// `buniq`: drops or counts repeated neighbouring lines, like `uniq`.
+Package {
+    name: "buniq"
+    src: "."
+    entry: "buniq.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

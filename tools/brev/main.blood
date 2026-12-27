@@ -1,0 +1,49 @@
+/// `brev`: the characters of each line in reverse order.
+namespace brev
+
+@derive(cli.Command)
+@cli.Command(name: "brev", about: "Reverse the characters of each line")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+/// Appends `line` backwards, keeping each UTF-8 character whole.
+pub fn push_reversed(mut out: std.bytes.Bytes, line: [u8]) {
+    let end: u64 = line.len
+    while end > 0 {
+        let from: u64 = end - 1
+        while from > 0 && end - from < 4 && line[from] >= 128u8 && line[from] < 192u8 { from -= 1 }
+        // Stray continuation bytes are not part of a character: move them one at a time.
+        if line[from] < 192u8 { from = end - 1 }
+        out.push_bytes(line[from..end])
+        end = from
+    }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let row: std.bytes.Bytes = std.bytes.Bytes.new()
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try {
+            let i: kit.Input = kit.Input.open(f)?
+            defer kit.Input.close(move i)
+            while i.next('\n')? is .Some(s) {
+                let whole: [u8] = i.at(s)
+                let line: [u8] = kit.chomp(whole, '\n')
+                row.clear()
+                push_reversed(mut row, line)
+                if whole.len > line.len { row.push_byte('\n') }
+                out.write_bytes(row.view_of())?
+            }
+        } catch { e => { out.flush()?; kit.report("brev", e)?; code = 1 } }
+    }
+    out.finish()?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("brev", "brev 0.1.0") { a => kit.exit("brev", try run(a)) }
+    }
+}

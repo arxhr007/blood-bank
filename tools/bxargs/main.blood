@@ -1,0 +1,177 @@
+/// `bxargs`: commands built from the words of standard input.
+namespace bxargs
+
+@derive(cli.Command)
+@cli.Command(name: "bxargs", about: "Run a command with arguments read from standard input", after_help: "With -P the output of each command stays together and in input order.")
+priv struct Args {
+    @cli.Command(short: "0", long: "null", help: "items end in NUL (for bfd -0)") priv null: bool,
+    @cli.Command(short: "d", value_name: "BYTE", help: "items end in BYTE") priv delimiter: Option<str>,
+    @cli.Command(short: "n", value_name: "N", help: "at most N items for each command") priv max_args: Option<u64>,
+    @cli.Command(short: "I", long: "replace", value_name: "TEXT", help: "one command per line, with TEXT replaced by the line") priv replace: Option<str>,
+    @cli.Command(short: "P", value_name: "N", help: "run up to N commands at once") priv max_procs: Option<u64>,
+    @cli.Command(short: "r", help: "run nothing when there are no items") priv no_run_if_empty: bool,
+    @cli.Command(short: "t", help: "print each command before running it") priv verbose: bool,
+    @cli.Command(positional: true, trailing_var_arg: true, allow_hyphen_values: true, value_name: "COMMAND", help: "command and its first arguments (default: echo)") priv command: Vec<str>,
+}
+
+/// Room for one command's arguments, the same limit GNU xargs starts from.
+priv const MAX_CHARS: u64 = 131072
+
+/// Splits on blanks and newlines, honouring quotes and backslashes; an `Err` names the problem.
+pub fn words(d: [u8]) -> Result<Vec<std.bytes.Bytes>, str> {
+    let out: Vec<std.bytes.Bytes> = []
+    let cur: std.bytes.Bytes = std.bytes.Bytes.new()
+    let open: bool = false
+    let quote: u8 = 0u8
+    let i: u64 = 0
+    while i < d.len {
+        let b: u8 = d[i]
+        i += 1
+        if quote != 0u8 {
+            if b == quote { quote = 0u8 } else if b == '\n' { return .Err("unmatched quote; use -0 or -d to read lines as they are") } else { cur.push_byte(b) }
+        } else if b == '\'' || b == '"' {
+            quote = b
+            open = true
+        } else if b == '\\' && i < d.len {
+            cur.push_byte(d[i])
+            i += 1
+            open = true
+        } else if b == ' ' || b == '\t' || b == '\n' {
+            if open { out.push(cur.clone()) }
+            cur.clear()
+            open = false
+        } else {
+            cur.push_byte(b)
+            open = true
+        }
+    }
+    if quote != 0u8 { return .Err("unmatched quote; use -0 or -d to read lines as they are") }
+    if open { out.push(move cur) }
+    .Ok(out)
+}
+
+priv fn split(d: [u8], sep: u8) -> Vec<std.bytes.Bytes> {
+    let out: Vec<std.bytes.Bytes> = []
+    let at: u64 = 0
+    while at < d.len {
+        let end: u64 = std.bytes.find_byte(d, at, d.len, sep)
+        let b: std.bytes.Bytes = std.bytes.Bytes.new()
+        b.push_bytes(d[at..end])
+        out.push(move b)
+        at = end + 1
+    }
+    out
+}
+
+priv fn owned(s: [u8]) -> std.bytes.Bytes {
+    let b: std.bytes.Bytes = std.bytes.Bytes.new()
+    b.push_bytes(s)
+    b
+}
+
+/// `arg` with every `mark` replaced by `item`.
+priv fn fill(arg: str, mark: str, item: std.bytes.Bytes) -> std.bytes.Bytes {
+    let a: Vec<u8> = std.bytes.of_str(arg)
+    let m: Vec<u8> = std.bytes.of_str(mark)
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let at: u64 = 0
+    while at < a.len() {
+        let hit: u64 = std.bytes.find(a, at, a.len(), m)
+        out.push_bytes(a.view_of()[at..hit])
+        if hit == a.len() { break }
+        out.push_bytes(item.view_of())
+        at = hit + m.len()
+    }
+    out
+}
+
+/// Every command line to run, each as its list of arguments.
+priv fn plan(a: Args, items: Vec<std.bytes.Bytes>) -> Vec<Vec<std.bytes.Bytes>> {
+    let base: Vec<str> = if a.command.len() == 0 { ["echo"] } else { a.command.clone() }
+    let out: Vec<Vec<std.bytes.Bytes>> = []
+    if a.replace is .Some(mark) {
+        for item in items { out.push(base.map { p => fill(p, mark, item) }) }
+        return out
+    }
+    let head: Vec<std.bytes.Bytes> = base.map { p => owned(std.bytes.of_str(p)) }
+    let head_chars: u64 = head.fold(0) { n, p => n + p.len() + 1 }
+    let most: u64 = a.max_args ?? std.u64.MAX
+    let cur: Vec<std.bytes.Bytes> = head.clone()
+    let chars: u64 = head_chars
+    for item in items {
+        if cur.len() > head.len() && (cur.len() - head.len() >= most || chars + item.len() + 1 > MAX_CHARS) {
+            out.push(move cur)
+            cur = head.clone()
+            chars = head_chars
+        }
+        chars += item.len() + 1
+        cur.push(item.clone())
+    }
+    if cur.len() > head.len() || !a.no_run_if_empty { out.push(move cur) }
+    out
+}
+
+/// GNU's status rules: 123 when a command failed, 124 for 255, 125 for a signal, 127 when not found.
+priv fn merge(code: u8, e: std.sys.Exit) -> u8 {
+    match e {
+        .Code { code: 0 } => code,
+        .Code { code: 255 } => 124,
+        .Code { .. } => std.num.max(code, 123),
+        _ => 125,
+    }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.max_args is .Some(0) { return kit.usage("bxargs", "-n must be at least 1") }
+    if a.replace is .Some(m) { if m.is_empty() { return kit.usage("bxargs", "-I needs some text") } }
+    let d: std.bytes.Bytes = kit.read_all("-")?
+    let items: Vec<std.bytes.Bytes> = if a.null {
+        split(d.view_of(), 0u8)
+    } else if a.delimiter is .Some(t) {
+        let u: Vec<u8> = kit.unescape(t)
+        if u.len() != 1 { return kit.usage("bxargs", "the delimiter must be a single byte") }
+        split(d.view_of(), u[0])
+    } else if a.replace.is_some() {
+        let lines: Vec<std.bytes.Bytes> = split(d.view_of(), '\n').map { l => owned(std.bytes.trim_ascii_start(l.view_of())) }
+        lines.retain { l => l.len() > 0 }
+        lines
+    } else {
+        match words(d.view_of()) {
+            .Ok(w) => w.clone(),
+            .Err(why) => return kit.usage("bxargs", why),
+        }
+    }
+    let todo: Vec<Vec<std.bytes.Bytes>> = plan(a, items)
+    if a.replace.is_some() && items.len() == 0 { return 0 }
+    let width: u64 = std.num.min(std.num.max(a.max_procs ?? 1, 1), std.sys.MAX_WIDTH)
+    // One group runs, then prints. Bigger groups keep slots busy; smaller ones print sooner.
+    let group: u64 = if width == 1 { 1 } else { width * 8 }
+    let code: u8 = 0
+    let at: u64 = 0
+    while at < todo.len() {
+        let end: u64 = std.num.min(at + group, todo.len())
+        let cmds: Vec<std.sys.RawCommand> = []
+        for k in at..end {
+            if a.verbose { std.sys.Stdio.eprintln(std.text.join(todo[k].map { p => std.sys.decode_utf8_lossy(p.clone().into_vec()) }, " ")) }
+            cmds.push(std.sys.RawCommand.new(todo[k].clone()))
+        }
+        for r in std.sys.run_bytes_batch(cmds, width)? {
+            if r.spawn is .Some(e) {
+                std.sys.Stdio.eprintln("bxargs: $e")
+                return if e.kind is .NotFound { 127 } else { 126 }
+            }
+            std.sys.Stdio.write_out(r.stdout)?
+            std.sys.Stdio.write_err_bytes(r.stderr)?
+            code = merge(code, r.status)
+            if code == 124 || code == 125 { return code }
+        }
+        at = end
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bxargs", "bxargs 0.1.0") { a => kit.exit("bxargs", try run(a)) }
+    }
+}

@@ -1,0 +1,96 @@
+/// `bpaste`: line N of every file, side by side.
+namespace bpaste
+
+@derive(cli.Command)
+@cli.Command(name: "bpaste", about: "Join the lines of files side by side")
+priv struct Args {
+    @cli.Command(short: "d", value_name: "LIST", help: "use the characters of LIST in turn, not tab") priv delimiters: Option<str>,
+    @cli.Command(short: "s", help: "put each file on one line instead") priv serial: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; each - takes the next line of standard input") priv files: Vec<str>,
+}
+
+priv struct Source { data: std.bytes.Bytes, pos: u64 }
+
+/// The next line without its newline, as a range of the source's data.
+priv fn Source.line(mut s: Source) -> Option<kit.Span> {
+    if s.pos == s.data.len() { return .None }
+    let from: u64 = s.pos
+    let end: u64 = std.bytes.find_byte(s.data.view_of(), from, s.data.len(), '\n')
+    s.pos = std.num.min(end + 1, s.data.len())
+    .Some(kit.Span { from, to: end })
+}
+
+/// Splits a delimiter LIST into its characters; `\0` stands for no delimiter at all.
+priv fn delimiters(text: str) -> Vec<Vec<u8>> {
+    let out: Vec<Vec<u8>> = []
+    let i: u64 = 0
+    while i < text.len() {
+        if text.byte(i) == '\\' && i + 1 < text.len() {
+            let c: u8 = text.byte(i + 1)
+            out.push(if c == '0' { [] } else { kit.unescape_bytes(std.bytes.of_str(text).view_of()[i..i + 2]) })
+            i += 2
+            continue
+        }
+        let end: u64 = i + 1
+        while end < text.len() && !text.is_char_boundary(end) { end += 1 }
+        out.push(std.bytes.of_str(text[i..end]))
+        i = end
+    }
+    if out.len() == 0 { out.push([]) }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let gaps: Vec<Vec<u8>> = delimiters(a.delimiters.clone() ?? "\t")
+    let files: Vec<str> = kit.inputs(a.files)
+    let sources: Vec<Source> = []
+    // Every `-` shares one source, so they take turns.
+    let which: Vec<u64> = []
+    let dash: Option<u64> = .None
+    for f in files {
+        if f == "-" && (dash is .Some(k)) {
+            which.push(k)
+            continue
+        }
+        if f == "-" { dash = .Some(sources.len()) }
+        which.push(sources.len())
+        sources.push(Source { data: kit.read_all(f)?, pos: 0 })
+    }
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    if a.serial {
+        for k in which {
+            let n: u64 = 0
+            while sources[k].line() is .Some(s) {
+                if n > 0 { out.write_bytes(gaps[(n - 1) % gaps.len()])? }
+                out.write_bytes(sources[k].data.view_range(s.from, s.to))?
+                n += 1
+            }
+            out.write_byte('\n')?
+        }
+        out.finish()?
+        return 0
+    }
+    let row: std.bytes.Bytes = std.bytes.Bytes.new()
+    while true {
+        row.clear()
+        let live: bool = false
+        for c in 0..which.len() {
+            if c > 0 { row.push_bytes(gaps[(c - 1) % gaps.len()]) }
+            if sources[which[c]].line() is .Some(s) {
+                live = true
+                row.push_bytes(sources[which[c]].data.view_range(s.from, s.to))
+            }
+        }
+        if !live { break }
+        row.push_byte('\n')
+        out.write_bytes(row.view_of())?
+    }
+    out.finish()?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpaste", "bpaste 0.1.0") { a => kit.exit("bpaste", try run(a)) }
+    }
+}

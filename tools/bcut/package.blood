@@ -1,0 +1,9 @@
+/// `bcut`: picks bytes or fields from each line, like `cut`.
+Package {
+    name: "bcut"
+    src: "."
+    entry: "bcut.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

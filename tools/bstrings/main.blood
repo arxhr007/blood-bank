@@ -1,0 +1,69 @@
+/// `bstrings`: runs of printable ASCII in any file.
+namespace bstrings
+
+@derive(cli.Command)
+@cli.Command(name: "bstrings", about: "Print the readable text inside binary files")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", help: "shortest run to print (default 4)") priv bytes: Option<u64>,
+    @cli.Command(short: "t", value_name: "BASE", help: "put the offset before each run: d, x or o") priv radix: Option<str>,
+    @cli.Command(short: "f", help: "put the file name before each run") priv print_file_name: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+/// `v` in `base`, right-aligned to seven columns.
+pub fn offset(v: u64, base: u64) -> str {
+    let digits: str = "0123456789abcdef"
+    let text: str = if v == 0 { "0" } else { "" }
+    let left: u64 = v
+    while left > 0 {
+        text = "${digits[left % base..left % base + 1]}$text"
+        left = left / base
+    }
+    while text.len() < 7 { text = " $text" }
+    text
+}
+
+priv fn put(f: str, a: Args, base: u64, at: u64, text: [u8], mut out: std.io.StdoutWriter) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if a.print_file_name { out.write_str("${if f == "-" { "{standard input}" } else { f.clone() }}: ")? }
+    if base > 0 { out.write_str("${offset(at, base)} ")? }
+    out.write_bytes(text)?
+    out.write_byte('\n')?
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let least: u64 = a.bytes ?? 4
+    if least == 0 { return kit.usage("bstrings", "the shortest run must be at least 1") }
+    let radix: str = a.radix.clone() ?? ""
+    let base: u64 = if radix == "d" { 10 } else if radix == "x" { 16 } else if radix == "o" { 8 } else { 0 }
+    if base == 0 && !radix.is_empty() { return kit.usage("bstrings", "unknown base '$radix'") }
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try {
+            let i: kit.Input = kit.Input.open(f)?
+            defer kit.Input.close(move i)
+            let held: std.bytes.Bytes = std.bytes.Bytes.new()
+            let at: u64 = 0
+            while i.block()? is .Some(s) {
+                for b in i.at(s) {
+                    if (b >= 32u8 && b < 127u8) || b == 9u8 {
+                        held.push_byte(b)
+                    } else {
+                        if held.len() >= least { put(f, a, base, at - held.len(), held.view_of(), mut out)? }
+                        held.clear()
+                    }
+                    at += 1
+                }
+            }
+            if held.len() >= least { put(f, a, base, at - held.len(), held.view_of(), mut out)? }
+        } catch { e => { out.flush()?; kit.report("bstrings", e)?; code = 1 } }
+    }
+    out.finish()?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bstrings", "bstrings 0.1.0") { a => kit.exit("bstrings", try run(a)) }
+    }
+}

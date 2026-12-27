@@ -1,0 +1,20 @@
+namespace btr
+
+priv fn set(s: str) -> Vec<u8> {
+    match expand(s) {
+        .Ok(v) => v.clone(),
+        .Err(_) => [],
+    }
+}
+
+test "ranges, classes and escapes spell out" {
+    assert set("a-cx") == std.bytes.of_str("abcx")
+    assert set("[:digit:]").len() == 10
+    assert set("\\n\\101") == [10u8, 65u8]
+    assert set("a-") == std.bytes.of_str("a-")
+}
+
+test "backward ranges and unknown classes are refused" {
+    assert expand("z-a").is_err()
+    assert expand("[:nope:]").is_err()
+}

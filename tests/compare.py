@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Runs each tool beside the original it follows, on the same random input, and compares the bytes
+printed and whether both succeeded. Usage: tests/compare.py [BIN_DIR] [SEED]"""
+import os, random, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+BIN = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "bin")
+SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+C = {**os.environ, "LC_ALL": "C"}
+UTF8 = {**os.environ, "LC_ALL": "C.UTF-8"}
+r = random.Random(SEED)
+
+def text(n, words=("a", "b", "aa", "B", "x y", "", " lead", "é", "日本", "tab\tbed", "a:b:c", ":", "::z")):
+    body = "\n".join(r.choice(words) for _ in range(n))
+    return (body + r.choice(["\n", ""])).encode()
+
+def make(dir):
+    data = {f"t{i}": text(n) for i, n in enumerate([1, 2, 9, 10, 11, 200, 3000])}
+    data["empty"] = b""
+    data["newline"] = b"\n"
+    data["blanks"] = b"\n\n\nx\n\n"
+    data["long"] = b"z" * 200000 + b"\nend\n" + b"q" * 70000
+    data["raw"] = r.randbytes(150000)
+    data["nul"] = b"one\0two\0two\0\0three"
+    for k in ("s1", "s2"):
+        data[k] = b"".join(sorted(f"{r.randrange(300)}\n".encode() for _ in range(400)))
+    for name, d in data.items():
+        with open(os.path.join(dir, name), "wb") as f:
+            f.write(d)
+    return list(data)
+
+def cases(files):
+    texts = [f for f in files if f not in ("s1", "s2")]
+    def each(tool, gnu, options, names=texts, env=C, stdin=True):
+        for o in options:
+            for f in names:
+                yield tool, gnu, o + [f], None, env
+                if stdin:
+                    yield tool, gnu, o, f, env
+    counts = ["0", "1", "3", "10", "5000", "70000", "1K"]
+    head = [[]] + [[k, s + n] for k in ("-n", "-c") for s in ("", "-") for n in counts] + [["-5"], ["-z", "-n", "2"]]
+    tail = [[]] + [[k, s + n] for k in ("-n", "-c") for s in ("", "+", "-") for n in counts] + [["-5"], ["-z", "-n", "2"]]
+    yield from each("bhead", "head", head)
+    yield from each("btail", "tail", tail)
+    for t, g in (("bhead", "head"), ("btail", "tail")):
+        for o in ([], ["-q"], ["-v"]):
+            yield t, g, o + ["-n", "2", "t3", "missing", "t4"], None, C
+    lists = ["1", "2-3", "-2", "3-", "1,3,5-7", "2-4,3-9", "5,1"]
+    cut = [[k, l] for k in ("-b", "-c", "-f") for l in lists]
+    cut += [["-d", ":", "-f", l] + x for l in lists for x in ([], ["-s"], ["--complement"], ["--output-delimiter", "--"])]
+    cut += [["-b", l, "--complement"] for l in lists] + [["-b", "1,3-4", "--output-delimiter", "|"], ["-z", "-b", "1-2"]]
+    yield from each("bcut", "cut", cut)
+    yield from each("buniq", "uniq", [[], ["-c"], ["-d"], ["-u"], ["-i"], ["-c", "-i"], ["-z"], ["-d", "-u"]])
+    sets = [["a-z", "A-Z"], ["[:lower:]", "[:upper:]"], ["-d", "a"], ["-d", "[:space:]"], ["-s", "a"], ["-s", "\\n"],
+            ["-cd", "[:alnum:]\\n"], ["-c", "a-z", "_"], ["-s", "a-z", "xy"], ["-ds", "a", "\\n"], ["abc", "x"],
+            ["-t", "abc", "x"], ["\\n", "\\0"], ["\\141", "Z"], ["-cs", "[:alnum:]", "\\n"], ["-d", "[:punct:][:cntrl:]"], ["a-", "xy"]]
+    for s in sets:
+        for f in texts:
+            yield "btr", "tr", s, f, C
+    nl = [[], ["-b", "a"], ["-b", "n"], ["-n", "ln"], ["-n", "rz", "-w", "3"], ["-s", ": "], ["-v", "98", "-i", "7", "-b", "a"], ["-w", "1"]]
+    yield from each("bnl", "nl", nl, env=C)
+    for a in (["5"], ["2", "6"], ["1", "3", "11"], ["10", "-3", "1"], ["-5", "5"], ["-w", "8", "12"], ["-w", "-3", "10"], ["0", "0.1", "1"],
+              ["1.5", "4"], ["-s", ",", "4"], ["5", "1"], ["-w", "1", "0.25", "3"], ["1", "0.5", "2.25"], ["-w", "1", "3", "101"], ["100000"],
+              ["-1.5", "0.5", "1"], ["0"], ["-0.2", "0.1", "0.2"]):
+        yield "bseq", "seq", a, None, C
+    yield from each("btac", "tac", [[]])
+    yield from each("brev", "rev", [[]], [f for f in texts if f not in ("raw", "nul")], UTF8)
+    for o in ([], ["-s"], ["-d", ","], ["-d", ",;"], ["-d", "\\n"], ["-d", "\\0"], ["-s", "-d", "ab"]):
+        for fs in (["t1", "t3"], ["t5", "empty", "t2"], ["long"], ["-", "t2", "-"], ["-", "-", "-"], ["blanks", "newline"]):
+            yield "bpaste", "paste", o + fs, "t4", C
+    for o in ([], ["-1"], ["-2"], ["-3"], ["-12"], ["-13"], ["-23"], ["-123"]):
+        for fs in (["s1", "s2"], ["s2", "s1"], ["s1", "s1"], ["s1", "empty"], ["-", "s2"]):
+            yield "bcomm", "comm", o + fs, "s1", C
+    # `strings` skips bytes that are not a plain file's; -a makes it read everything, as bstrings does.
+    for o in ([], ["-n", "2"], ["-n", "8"], ["-t", "x"], ["-t", "d"], ["-t", "o"], ["-f"]):
+        for f in texts:
+            yield "bstrings", "strings -a", o + [f], None, C
+    yield from each("bbase64", "base64", [[], ["-w", "0"], ["-w", "5"]])
+    yield from each("bhex", "xxd", [[], ["-c", "7"], ["-p"], ["-l", "40"]])
+
+def run(cmd, dir, stdin, env):
+    with open(os.path.join(dir, stdin) if stdin else os.devnull, "rb") as f:
+        p = subprocess.run(cmd, cwd=dir, stdin=f, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, timeout=20)
+    return p.stdout, p.returncode == 0
+
+def main():
+    with tempfile.TemporaryDirectory() as dir:
+        todo = list(cases(make(dir)))
+        def one(c):
+            tool, gnu, args, stdin, env = c
+            return run([f"{BIN}/{tool}"] + args, dir, stdin, env), run(gnu.split() + args, dir, stdin, env)
+        total, bad = {}, {}
+        with ThreadPoolExecutor(8) as pool:
+            for c, (ours, theirs) in zip(todo, pool.map(one, todo)):
+                total[c[0]] = total.get(c[0], 0) + 1
+                if ours != theirs:
+                    bad.setdefault(c[0], []).append((c, ours, theirs))
+        for tool, n in total.items():
+            wrong = bad.get(tool, [])
+            print(f"{tool:9} {n - len(wrong)}/{n}")
+            for (_, gnu, args, stdin, _), ours, theirs in wrong[:3]:
+                print(f"   {gnu} {args} < {stdin}\n     ours   {ours[0][:90]!r} ok={ours[1]}\n     theirs {theirs[0][:90]!r} ok={theirs[1]}")
+        sys.exit(1 if bad else 0)
+
+main()

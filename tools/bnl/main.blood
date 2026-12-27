@@ -1,0 +1,66 @@
+/// `bnl`: lines with their numbers. The section marks of `nl` (`\:\:\:`) are plain text here.
+namespace bnl
+
+@derive(cli.Command)
+@cli.Command(name: "bnl", about: "Number the lines of files")
+priv struct Args {
+    @cli.Command(short: "b", value_name: "STYLE", help: "a numbers every line, t (default) skips empty ones, n numbers none") priv body_numbering: Option<str>,
+    @cli.Command(short: "n", value_name: "FORMAT", help: "ln left, rn right (default), rz right with zeros") priv number_format: Option<str>,
+    @cli.Command(short: "w", value_name: "N", help: "width of the numbers (default 6)") priv number_width: Option<u64>,
+    @cli.Command(short: "s", value_name: "TEXT", help: "text after each number (default tab)") priv number_separator: Option<str>,
+    @cli.Command(short: "v", value_name: "N", help: "first number (default 1)") priv starting_line_number: Option<u64>,
+    @cli.Command(short: "i", value_name: "N", help: "step between numbers (default 1)") priv line_increment: Option<u64>,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+priv fn fill(mut out: std.bytes.Bytes, b: u8, n: u64) { for _ in 0..n { out.push_byte(b) } }
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let style: str = a.body_numbering.clone() ?? "t"
+    let format: str = a.number_format.clone() ?? "rn"
+    let width: u64 = a.number_width ?? 6
+    if !(style == "a" || style == "t" || style == "n") { return kit.usage("bnl", "unknown style '$style'") }
+    if !(format == "ln" || format == "rn" || format == "rz") { return kit.usage("bnl", "unknown format '$format'") }
+    if width == 0 || width > 1000 { return kit.usage("bnl", "the width must be from 1 to 1000") }
+    let gap: str = a.number_separator.clone() ?? "\t"
+    let n: u64 = a.starting_line_number ?? 1
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let row: std.bytes.Bytes = std.bytes.Bytes.new()
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try {
+            let i: kit.Input = kit.Input.open(f)?
+            defer kit.Input.close(move i)
+            while i.next('\n')? is .Some(s) {
+                let line: [u8] = kit.chomp(i.at(s), '\n')
+                row.clear()
+                if style == "a" || (style == "t" && line.len > 0) {
+                    let text: str = "$n"
+                    let pad: u64 = width.saturating_sub(text.len())
+                    if format == "ln" {
+                        row.push_str(text)
+                        fill(mut row, ' ', pad)
+                    } else {
+                        fill(mut row, if format == "rz" { '0' } else { ' ' }, pad)
+                        row.push_str(text)
+                    }
+                    row.push_str(gap)
+                    n = n.saturating_add(a.line_increment ?? 1)
+                } else {
+                    fill(mut row, ' ', width + gap.len())
+                }
+                row.push_bytes(line)
+                row.push_byte('\n')
+                out.write_bytes(row.view_of())?
+            }
+        } catch { e => { out.flush()?; kit.report("bnl", e)?; code = 1 } }
+    }
+    out.finish()?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bnl", "bnl 0.1.0") { a => kit.exit("bnl", try run(a)) }
+    }
+}

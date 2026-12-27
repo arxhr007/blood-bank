@@ -1,0 +1,6 @@
+/// `kit`: what every tool here shares: reading inputs, reporting errors, small argument helpers.
+Package {
+    name: "kit"
+    src: "."
+    caps: [.Fs, .Stdio]
+}

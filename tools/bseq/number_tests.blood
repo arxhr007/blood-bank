@@ -1,0 +1,15 @@
+namespace bseq
+
+test "decimals keep their places" {
+    assert parse("1.50") == .Some(Num { value: 150, places: 2 })
+    assert parse("-.5") == .Some(Num { value: -5, places: 1 })
+    assert parse("1e3") == .None
+    assert parse("-") == .None
+    assert parse("99999999999999999999") == .None
+}
+
+test "numbers print with sign, zeros and decimals" {
+    assert show(5, 2, 0) == "0.05"
+    assert show(-5, 1, 6) == "-000.5"
+    assert show(100, 0, 0) == "100"
+}

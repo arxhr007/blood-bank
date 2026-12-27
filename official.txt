@@ -1,0 +1,12 @@
+# Tools made by Anomaly, the authors of Blood, used here unchanged.
+# Prebuilt: name, version, SHA-256, address.
+bawk 0.1.3 49ce3d651b142fc0a16c5d56e4fbb58f33e96eda275df0b1e77d1195aadc63b9 https://anoma.ly/release/bawk/files/49ce3d651b142fc0a16c5d56e4fbb58f33e96eda275df0b1e77d1195aadc63b9/bawk-0.1.3-linux-x64.tar.gz
+bcsv 0.1.3 49186f32b2f9a02099d48db4cfa400084dfccde5af4890a33d19b8f0e632ee97 https://anoma.ly/release/bcsv/files/49186f32b2f9a02099d48db4cfa400084dfccde5af4890a33d19b8f0e632ee97/bcsv-0.1.3-linux-x64.tar.gz
+bdiff 0.2.3 92367abea7a68dbb9edf1ae4f6e6d8b837afddb7a297a1764a532da2a3359eb4 https://anoma.ly/release/bdiff/files/92367abea7a68dbb9edf1ae4f6e6d8b837afddb7a297a1764a532da2a3359eb4/bdiff-0.2.3-linux-x64.tar.gz
+bdu 0.1.3 f71f66a55a413dc58d6f110ac93d5b9003d0582fa21769a921f28d7a392589b9 https://anoma.ly/release/bdu/files/f71f66a55a413dc58d6f110ac93d5b9003d0582fa21769a921f28d7a392589b9/bdu-0.1.3-linux-x64.tar.gz
+bfd 0.1.5 24678737810d733349fb859d10bc9365d0c903a0b89f4a674df3fc1b7a86306d https://anoma.ly/release/bfd/files/24678737810d733349fb859d10bc9365d0c903a0b89f4a674df3fc1b7a86306d/bfd-0.1.5-linux-x64.tar.gz
+bgrep 0.1.9 329abdc0d96467cb97d56cbfdc4f8c64dff051c97ae284deccbf1e81ac6d37fb https://anoma.ly/release/bgrep/files/329abdc0d96467cb97d56cbfdc4f8c64dff051c97ae284deccbf1e81ac6d37fb/bgrep-0.1.9-linux-x64.tar.gz
+bjq 0.1.2 8757312032b4f1be78102a0773683cab7369937d70bacd451622c1c1d7fa939e https://anoma.ly/release/bjq/files/8757312032b4f1be78102a0773683cab7369937d70bacd451622c1c1d7fa939e/bjq-0.1.2-linux-x64.tar.gz
+bpm 0.1.3 454b1e1f9c23f0010a2c45c746ab4bc1435a67b75b00b970d136d6163e161814 https://anoma.ly/release/bpm/files/454b1e1f9c23f0010a2c45c746ab4bc1435a67b75b00b970d136d6163e161814/bpm-0.1.3-linux-x64.tar.gz
+bsort 0.1.1 a7ebaa8d7158f4424a433a32fb476e6655ec387166b2e219910bdbd9e125b66a https://anoma.ly/release/bsort/files/a7ebaa8d7158f4424a433a32fb476e6655ec387166b2e219910bdbd9e125b66a/bsort-0.1.1-linux-x64.tar.gz
+btoml 0.2.0 afb619df9cd35dfbcdf5f9132835abb0229ba74c9a7ddff85bf43b6b8687a760 https://anoma.ly/release/btoml/files/afb619df9cd35dfbcdf5f9132835abb0229ba74c9a7ddff85bf43b6b8687a760/btoml-0.2.0-linux-x64.tar.gz

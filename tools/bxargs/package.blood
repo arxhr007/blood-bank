@@ -1,0 +1,9 @@
+/// `bxargs`: builds and runs commands from input, like `xargs`.
+Package {
+    name: "bxargs"
+    src: "."
+    entry: "bxargs.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Process, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

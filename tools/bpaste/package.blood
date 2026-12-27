@@ -1,0 +1,9 @@
+/// `bpaste`: joins lines of files side by side, like `paste`.
+Package {
+    name: "bpaste"
+    src: "."
+    entry: "bpaste.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

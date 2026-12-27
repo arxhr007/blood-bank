@@ -1,0 +1,9 @@
+/// `bhead`: prints the start of files, like `head`.
+Package {
+    name: "bhead"
+    src: "."
+    entry: "bhead.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

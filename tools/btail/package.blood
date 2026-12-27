@@ -1,0 +1,9 @@
+/// `btail`: prints the end of files and follows growing ones, like `tail`.
+Package {
+    name: "btail"
+    src: "."
+    entry: "btail.main"
+    version: "0.1.0"
+    caps: [.Clock, .Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

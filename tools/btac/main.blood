@@ -1,0 +1,32 @@
+/// `btac`: lines in reverse order.
+namespace btac
+
+@derive(cli.Command)
+@cli.Command(name: "btac", about: "Print each file with its last line first")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try {
+            let d: std.bytes.Bytes = kit.read_all(f)?
+            let end: u64 = d.len()
+            while end > 0 {
+                let from: u64 = match std.bytes.rfind_byte(d.view_range(0, end - 1), '\n') { .Some(i) => i + 1, .None => 0 }
+                out.write_bytes(d.view_range(from, end))?
+                end = from
+            }
+        } catch { e => { out.flush()?; kit.report("btac", e)?; code = 1 } }
+    }
+    out.finish()?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("btac", "btac 0.1.0") { a => kit.exit("btac", try run(a)) }
+    }
+}

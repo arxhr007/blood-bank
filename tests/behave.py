@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Checks what tests/compare.py cannot: tools that write files, run commands or keep running.
+Usage: tests/behave.py [BIN_DIR]"""
+import os, subprocess, sys, tempfile, time
+
+BIN = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "bin")
+failed = 0
+
+def check(name, ok, detail=""):
+    global failed
+    failed += not ok
+    print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f"  {detail!r}"[:400]))
+
+def sh(cmd, stdin=b"", **kw):
+    p = subprocess.run(cmd, input=stdin, capture_output=True, timeout=20, **kw)
+    return p.stdout, p.returncode, p.stderr
+
+def b(tool, *args, stdin=b""):
+    return sh([f"{BIN}/{tool}", *args], stdin)
+
+def until(f, seconds=5):
+    end = time.time() + seconds
+    while time.time() < end:
+        if f():
+            return True
+        time.sleep(0.02)
+    return False
+
+def read(p):
+    return open(p, "rb").read() if os.path.exists(p) else b""
+
+def xargs():
+    words = b"a b  'c d' \"e  f\" g\\ h\n\n i\nj''k '' z\n"
+    many = b"\n".join(b"item%d" % i for i in range(40000))
+    for args, stdin in ([], words), (["-n", "2"], words), (["-n", "2", "printf", "[%s]"], words), (["-I", "{}", "echo", "<{}>", "{}{}"], b"one\n  two x\n\nthree\n"), \
+            (["-0"], b"a b\0c\nd\0\0e"), (["-d", ",", "-n", "1"], b"x,y z,,w"), (["-r", "echo", "hi"], b""), (["echo", "hi"], b""), \
+            (["sh", "-c", "exit 3"], b"a"), (["-n1", "sh", "-c", "exit 255"], b"a b"), (["-n1", "false"], b"a b"), (["no-such-command"], b"a"), \
+            (["sh", "-c", "echo $#"], many), ([], b"it's"), (["-n1", "sh", "-c", "kill -9 $$"], b"a"):
+        ours, theirs = b("bxargs", *args, stdin=stdin), sh(["xargs", *args], stdin)
+        # An unmatched quote is a usage error here (2); GNU prints what came before it and exits 1.
+        same = ours[:2] == theirs[:2] or (stdin == b"it's" and ours[1] != 0 and theirs[1] != 0)
+        check(f"xargs {args[:3]}", same, (ours, theirs))
+    t = time.time()
+    out, code, _ = b("bxargs", "-P", "8", "-I", "{}", "sh", "-c", "sleep 0.$((9-{})); echo {}", stdin=b"\n".join(b"%d" % i for i in range(1, 9)))
+    check("xargs -P keeps input order", out == b"".join(b"%d\n" % i for i in range(1, 9)) and code == 0, out)
+    check("xargs -P runs at once", time.time() - t < 2, time.time() - t)
+
+def tee(d):
+    f, g = f"{d}/f", f"{d}/g"
+    out, code, _ = b("btee", f, g, stdin=b"hello\0\n")
+    check("tee copies", out == read(f) == read(g) == b"hello\0\n" and code == 0)
+    b("btee", "-a", f, stdin=b"more")
+    check("tee -a adds", read(f) == b"hello\0\nmore")
+    out, code, _ = b("btee", f"{d}/no/x", g, stdin=b"new")
+    check("tee goes on past a bad file", out == read(g) == b"new" and code == 1)
+    p = subprocess.Popen([f"{BIN}/btee"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    p.stdin.write(b"now\n"); p.stdin.flush()
+    os.set_blocking(p.stdout.fileno(), False)
+    check("tee does not hold input back", until(lambda: p.stdout.read() == b"now\n"))
+    p.kill()
+
+def tree(d):
+    os.makedirs(f"{d}/t/sub/deep"); os.makedirs(f"{d}/t/.hid")
+    open(f"{d}/t/a", "w").write("12345"); open(f"{d}/t/sub/deep/z", "w").close()
+    os.symlink("..", f"{d}/t/loop")
+    out = b("btree", f"{d}/t")[0].decode()
+    check("tree draws", out == f"{d}/t\n├── a\n├── loop -> ..\n└── sub\n    └── deep\n        └── z\n\n2 directories, 3 files\n", out)
+    out = b("btree", "-a", "-d", "-L", "1", f"{d}/t")[0].decode()
+    check("tree -a -d -L", out == f"{d}/t\n├── .hid\n└── sub\n\n2 directories\n", out)
+    check("tree reports a missing folder", b("btree", f"{d}/none")[1] == 1)
+
+def follow(d):
+    f, o = f"{d}/log", f"{d}/out"
+    open(f, "w").write("1\n2\n3\n")
+    p = subprocess.Popen([f"{BIN}/btail", "-n", "1", "-f", f], stdout=open(o, "wb"), stderr=subprocess.DEVNULL)
+    check("tail -f starts", until(lambda: read(o) == b"3\n"), read(o))
+    open(f, "a").write("4\n")
+    check("tail -f follows", until(lambda: read(o) == b"3\n4\n"), read(o))
+    open(f, "w").write("n\n")
+    check("tail -f notices truncation", until(lambda: read(o) == b"3\n4\nn\n"), read(o))
+    p.kill()
+
+def dupes(d):
+    r = f"{d}/dup"
+    os.makedirs(f"{r}/s")
+    for n, c in ("a", "twin"), ("s/b", "twin"), ("c", "TWIN"), ("bad\nname", "twin"):
+        open(f"{r}/{n}", "w").write(c)
+    os.link(f"{r}/a", f"{r}/hard")
+    before = {n: read(f"{r}/{n}") for n in ("a", "s/b", "c", "hard", "bad\nname")}
+    out, code, err = b("bdupes", r, "--move-to", f"{d}/aside")
+    check("dupes moves the extras", code == 0 and b"2 files moved" in out and read(f"{r}/c") == b"TWIN", (out, err))
+    out, code, err = b("bdupes", "--undo", f"{d}/aside")
+    check("dupes undo restores all", code == 0 and all(read(f"{r}/{n}") == c for n, c in before.items()), (out, err))
+
+def watch(d):
+    w, log = f"{d}/w", f"{d}/runs"
+    os.makedirs(f"{w}/node_modules")
+    p = subprocess.Popen([f"{BIN}/bwatch", "-q", "-w", w, f"echo run >> {log}; (for i in $(seq 400); do date +%N >> {d}/beat; sleep 0.05; done) & wait"])
+    runs = lambda: read(log).count(b"run")
+    check("watch runs at the start", until(lambda: runs() == 1))
+    time.sleep(0.3)
+    open(f"{w}/node_modules/x", "w").close(); time.sleep(0.5)
+    check("watch ignores node_modules", runs() == 1)
+    open(f"{w}/x", "w").close()
+    check("watch runs again", until(lambda: runs() == 2))
+    time.sleep(0.5)
+    n = len(read(f"{d}/beat").split()); time.sleep(1)
+    rate = len(read(f"{d}/beat").split()) - n
+    check("watch stops the old process tree", 5 < rate < 25, rate)
+    p.terminate()
+    check("watch exits 143 on SIGTERM", p.wait(5) == 143, p.returncode); time.sleep(0.3)
+    n = len(read(f"{d}/beat")); time.sleep(0.4)
+    check("watch leaves nothing behind when stopped", len(read(f"{d}/beat")) == n)
+
+for t in xargs, tee, tree, follow, dupes, watch:
+    if t is xargs:
+        t()
+    else:
+        with tempfile.TemporaryDirectory() as d:
+            t(d)
+p = subprocess.run(["bash", "-c", f"set -o pipefail; yes | '{BIN}/bnl' | head -n 1"], capture_output=True, timeout=10)
+check("a closed pipe ends quietly", p.stdout == b"     1\ty\n" and p.stderr == b"", (p.stdout, p.stderr))
+sys.exit(1 if failed else 0)

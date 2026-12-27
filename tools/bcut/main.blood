@@ -1,0 +1,146 @@
+/// `bcut`: selected bytes or fields of each line.
+namespace bcut
+
+@derive(cli.Command)
+@cli.Command(name: "bcut", about: "Print selected parts of each line", after_help: "LIST is made of N, N-M, N- and -M, separated by commas. Counting starts at 1.")
+priv struct Args {
+    @cli.Command(short: "b", value_name: "LIST", allow_hyphen_values: true, help: "select these bytes") priv bytes: Option<str>,
+    @cli.Command(short: "c", value_name: "LIST", allow_hyphen_values: true, help: "same as -b, as in GNU cut") priv characters: Option<str>,
+    @cli.Command(short: "f", value_name: "LIST", allow_hyphen_values: true, help: "select these fields") priv fields: Option<str>,
+    @cli.Command(short: "d", value_name: "BYTE", help: "fields are separated by BYTE, not tab") priv delimiter: Option<str>,
+    @cli.Command(short: "s", help: "with -f, skip lines without a delimiter") priv only_delimited: bool,
+    @cli.Command(help: "select everything except LIST") priv complement: bool,
+    @cli.Command(value_name: "TEXT", help: "put TEXT between the parts printed") priv output_delimiter: Option<str>,
+    @cli.Command(short: "z", help: "lines end in NUL, not newline") priv zero_terminated: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+/// Positions `lo` to `hi`, counted from 1, both included.
+@derive(Copy, Eq, Show)
+pub struct Range { lo: u64, hi: u64 }
+
+/// Parses a LIST into sorted ranges that do not overlap; `None` when it is malformed.
+pub fn parse_list(text: str) -> Option<Vec<Range>> {
+    let all: Vec<Range> = []
+    for part in text.split(",") {
+        let dash: u64 = std.text.find_byte_in(part, 0, part.len(), '-')
+        let left: str = part[0..dash].clone()
+        let right: str = if dash < part.len() { part[dash + 1..part.len()].clone() } else { left.clone() }
+        if left.is_empty() && right.is_empty() { return .None }
+        if (!left.is_empty() && !kit.digits(left)) || (!right.is_empty() && !kit.digits(right)) { return .None }
+        let lo: u64 = if left.is_empty() { 1 } else { std.num.parse_u64(left) ?? std.u64.MAX }
+        let hi: u64 = if right.is_empty() { std.u64.MAX } else { std.num.parse_u64(right) ?? std.u64.MAX }
+        if lo == 0 || hi < lo { return .None }
+        all.push(Range { lo, hi })
+    }
+    all.sort_by { (a: Range, b: Range) -> std.Ordering => a.lo.cmp(b.lo) }
+    let out: Vec<Range> = []
+    for r in all {
+        let n: u64 = out.len()
+        if n > 0 && r.lo <= out[n - 1].hi {
+            out[n - 1] = Range { lo: out[n - 1].lo, hi: std.num.max(out[n - 1].hi, r.hi) }
+        } else {
+            out.push(r)
+        }
+    }
+    .Some(out)
+}
+
+/// Every position `ranges` leaves out.
+pub fn invert(ranges: Vec<Range>) -> Vec<Range> {
+    let out: Vec<Range> = []
+    let next: u64 = 1
+    for r in ranges {
+        if r.lo > next { out.push(Range { lo: next, hi: r.lo - 1 }) }
+        if r.hi == std.u64.MAX { return out }
+        next = r.hi + 1
+    }
+    out.push(Range { lo: next, hi: std.u64.MAX })
+    out
+}
+
+priv struct Plan { ranges: Vec<Range>, fields: bool, delim: u8, joint: Vec<u8>, only_delimited: bool, sep: u8 }
+
+priv fn push_bytes_cut(mut out: std.bytes.Bytes, line: [u8], p: Plan) {
+    let first: bool = true
+    for r in p.ranges {
+        if r.lo > line.len { return }
+        if !first { out.push_bytes(p.joint) }
+        first = false
+        out.push_bytes(line[r.lo - 1..std.num.min(r.hi, line.len)])
+    }
+}
+
+priv fn push_fields_cut(mut out: std.bytes.Bytes, line: [u8], p: Plan) {
+    let first: bool = true
+    let at: u64 = 0
+    let field: u64 = 1
+    let r: u64 = 0
+    while r < p.ranges.len() {
+        let end: u64 = std.bytes.find_byte(line, at, line.len, p.delim)
+        if field >= p.ranges[r].lo {
+            if !first { out.push_bytes(p.joint) }
+            first = false
+            out.push_bytes(line[at..end])
+        }
+        if end == line.len { return }
+        if field == p.ranges[r].hi { r += 1 }
+        field += 1
+        at = end + 1
+    }
+}
+
+priv fn cut(path: str, p: Plan, mut out: std.io.StdoutWriter) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let i: kit.Input = kit.Input.open(path)?
+    defer kit.Input.close(move i)
+    let row: std.bytes.Bytes = std.bytes.Bytes.new()
+    while i.next(p.sep)? is .Some(s) {
+        let line: [u8] = kit.chomp(i.at(s), p.sep)
+        row.clear()
+        if !p.fields {
+            push_bytes_cut(mut row, line, p)
+        } else if std.bytes.find_byte(line, 0, line.len, p.delim) == line.len {
+            if p.only_delimited { continue }
+            row.push_bytes(line)
+        } else {
+            push_fields_cut(mut row, line, p)
+        }
+        row.push_byte(p.sep)
+        out.write_bytes(row.view_of())?
+    }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let lists: Vec<str> = []
+    if a.bytes is .Some(l) { lists.push(l.clone()) }
+    if a.characters is .Some(l) { lists.push(l.clone()) }
+    if a.fields is .Some(l) { lists.push(l.clone()) }
+    if lists.len() != 1 { return kit.usage("bcut", "give exactly one of -b, -c or -f") }
+    let .Some(ranges) = parse_list(lists[0]) else { return kit.usage("bcut", "invalid list '${lists[0]}'") }
+    let fields: bool = a.fields.is_some()
+    let delim: str = a.delimiter.clone() ?? "\t"
+    if delim.len() > 1 { return kit.usage("bcut", "the delimiter must be a single byte") }
+    if !fields && (a.delimiter.is_some() || a.only_delimited) { return kit.usage("bcut", "-d and -s need -f") }
+    let d: u8 = if delim.is_empty() { 0u8 } else { delim.byte(0) }
+    let joint: Vec<u8> = match a.output_delimiter {
+        .Some(t) => std.bytes.of_str(t),
+        .None => if fields { [d] } else { [] },
+    }
+    let p: Plan = Plan {
+        ranges: if a.complement { invert(ranges) } else { ranges.clone() }, fields, delim: d, joint: move joint,
+        only_delimited: a.only_delimited, sep: if a.zero_terminated { 0u8 } else { '\n' },
+    }
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try { cut(f, p, mut out)? } catch { e => { out.flush()?; kit.report("bcut", e)?; code = 1 } }
+    }
+    out.finish()?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcut", "bcut 0.1.0") { a => kit.exit("bcut", try run(a)) }
+    }
+}

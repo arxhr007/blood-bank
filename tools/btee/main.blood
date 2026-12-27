@@ -1,0 +1,51 @@
+/// `btee`: standard input to standard output and to files at once.
+namespace btee
+
+@derive(cli.Command)
+@cli.Command(name: "btee", about: "Copy standard input to each file and to standard output")
+priv struct Args {
+    @cli.Command(short: "a", help: "add to the files instead of replacing them") priv append: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to write") priv files: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let i: kit.Input = kit.Input.open("-")?
+    defer kit.Input.close(move i)
+    let code: u8 = 0
+    let good: Vec<str> = []
+    let fds: Vec<std.os.Fd> = Vec.new_linear<std.os.Fd>()
+    defer close_all(move fds)
+    for f in a.files {
+        try {
+            Vec.push_linear(mut fds, std.sys.Fs.open(f, if a.append { .Append } else { .Truncate })?)
+            good.push(f.clone())
+        } catch { e => { kit.report("btee", e)?; code = 1 } }
+    }
+    let dead: Vec<bool> = Vec.filled(good.len(), false)
+    while i.block()? is .Some(s) {
+        let d: [u8] = i.at(s)
+        std.sys.Stdio.write_out(d)?
+        for k in 0..good.len() {
+            if dead[k] { continue }
+            // One full disk must not stop the other copies.
+            try { std.sys.Fs.write_all(Vec.view_linear(fds)[k], d)? } catch {
+                e => {
+                    std.sys.Stdio.eprintln("btee: ${good[k]}: ${e.kind}")
+                    dead[k] = true
+                    code = 1
+                },
+            }
+        }
+    }
+    code
+}
+
+priv fn close_all(move fds: Vec<std.os.Fd>) needs { std.sys.Fs } {
+    for fd in move fds { std.sys.Fs.close_quiet(move fd) }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("btee", "btee 0.1.0") { a => kit.exit("btee", try run(a)) }
+    }
+}

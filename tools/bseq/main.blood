@@ -1,0 +1,88 @@
+/// `bseq`: arithmetic sequences. Decimals are exact: values are whole numbers of the smallest step.
+namespace bseq
+
+@derive(cli.Command)
+@cli.Command(name: "bseq", about: "Print numbers from FIRST to LAST in steps of STEP", after_help: "Usage forms: bseq LAST | bseq FIRST LAST | bseq FIRST STEP LAST")
+priv struct Args {
+    @cli.Command(short: "s", value_name: "TEXT", help: "put TEXT between numbers (default newline)") priv separator: Option<str>,
+    @cli.Command(short: "w", help: "pad with zeros to equal width") priv equal_width: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "NUMBER", help: "LAST, FIRST LAST, or FIRST STEP LAST") priv numbers: Vec<str>,
+}
+
+/// `value` times ten to the power `places` is the number written.
+@derive(Copy, Eq, Show)
+pub struct Num { value: i64, places: u64 }
+
+pub fn parse(text: str) -> Option<Num> {
+    let neg: bool = text.starts_with("-")
+    let body: str = if neg || text.starts_with("+") { text[1..text.len()].clone() } else { text.clone() }
+    let dot: u64 = std.text.find_byte_in(body, 0, body.len(), '.')
+    let whole: str = body[0..dot].clone()
+    let frac: str = if dot < body.len() { body[dot + 1..body.len()].clone() } else { "" }
+    let all: str = "$whole$frac"
+    if !kit.digits(all) || frac.len() > 12 { return .None }
+    let v: i64 = try { std.num.parse_i64(all)? } catch { std.Malformed { .. } | std.Overflow { .. } => return .None }
+    .Some(Num { value: if neg { -v } else { v }, places: frac.len() })
+}
+
+priv fn scale(n: Num, places: u64) -> Option<i64> {
+    let v: i64 = n.value
+    for _ in n.places..places {
+        if v > 900000000000000000 || v < -900000000000000000 { return .None }
+        v = v * 10
+    }
+    .Some(v)
+}
+
+/// Writes `v` with `places` decimals, padded with zeros to `width`.
+pub fn show(v: i64, places: u64, width: u64) -> str {
+    let digits: str = "${if v < 0 { -v } else { v }}"
+    while digits.len() <= places { digits = "0$digits" }
+    let cut: u64 = digits.len() - places
+    let body: str = if places == 0 { digits } else { "${digits[0..cut]}.${digits[cut..digits.len()]}" }
+    let sign: str = if v < 0 { "-" } else { "" }
+    while body.len() + sign.len() < width { body = "0$body" }
+    "$sign$body"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let n: u64 = a.numbers.len()
+    if n == 0 || n > 3 { return kit.usage("bseq", "expected one to three numbers") }
+    let nums: Vec<Num> = []
+    for t in a.numbers {
+        let .Some(x) = parse(t) else { return kit.usage("bseq", "invalid number '$t'") }
+        nums.push(x)
+    }
+    let one: Num = Num { value: 1, places: 0 }
+    let first: Num = if n == 1 { one } else { nums[0] }
+    let step: Num = if n == 3 { nums[1] } else { one }
+    let last: Num = nums[n - 1]
+    if step.value == 0 { return kit.usage("bseq", "the step must not be zero") }
+    let shown: u64 = std.num.max(first.places, step.places)
+    let places: u64 = std.num.max(shown, last.places)
+    let (.Some(from), .Some(by), .Some(to)) = (scale(first, places), scale(step, places), scale(last, places)) else {
+        return kit.usage("bseq", "number too large")
+    }
+    let drop: i64 = 1
+    for _ in shown..places { drop = drop * 10 }
+    let width: u64 = if a.equal_width { std.num.max(show(from / drop, shown, 0).len(), show(to / drop, shown, 0).len()) } else { 0 }
+    let gap: str = a.separator.clone() ?? "\n"
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let v: i64 = from
+    let any: bool = false
+    while if by > 0 { v <= to } else { v >= to } {
+        if any { out.write_str(gap)? }
+        any = true
+        out.write_str(show(v / drop, shown, width))?
+        v = v + by
+    }
+    if any { out.write_byte('\n')? }
+    out.finish()?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bseq", "bseq 0.1.0") { a => kit.exit("bseq", try run(a)) }
+    }
+}

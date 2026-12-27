@@ -1,0 +1,132 @@
+/// `btr`: byte-for-byte translation of standard input.
+namespace btr
+
+@derive(cli.Command)
+@cli.Command(name: "btr", about: "Translate, squeeze or delete bytes from standard input", after_help: "Sets take ranges (a-z), classes ([:alpha:], [:digit:], [:space:] and the rest) and escapes (\\n, \\t, \\\\, \\NNN).")
+priv struct Args {
+    @cli.Command(short: "d", help: "delete the bytes in SET1") priv delete: bool,
+    @cli.Command(short: "s", help: "turn runs of a byte from the last set into one") priv squeeze_repeats: bool,
+    @cli.Command(short: "c", help: "use every byte that is not in SET1") priv complement: bool,
+    @cli.Command(short: "t", help: "shorten SET1 to the length of SET2") priv truncate_set1: bool,
+    @cli.Command(positional: true, allow_hyphen_values: true, value_name: "SET", help: "SET1, and SET2 to translate to") priv sets: Vec<str>,
+}
+
+priv fn in_class(name: str, b: u8) -> Option<bool> {
+    let up: bool = b >= 'A' && b <= 'Z'
+    let low: bool = b >= 'a' && b <= 'z'
+    let num: bool = b >= '0' && b <= '9'
+    let graph: bool = b > 32u8 && b < 127u8
+    if name == "alpha" { return .Some(up || low) }
+    if name == "digit" { return .Some(num) }
+    if name == "alnum" { return .Some(up || low || num) }
+    if name == "upper" { return .Some(up) }
+    if name == "lower" { return .Some(low) }
+    if name == "space" { return .Some(b == ' ' || (b >= 9u8 && b <= 13u8)) }
+    if name == "blank" { return .Some(b == ' ' || b == 9u8) }
+    if name == "punct" { return .Some(graph && !up && !low && !num) }
+    if name == "graph" { return .Some(graph) }
+    if name == "print" { return .Some(graph || b == ' ') }
+    if name == "cntrl" { return .Some(b < 32u8 || b == 127u8) }
+    if name == "xdigit" { return .Some(num || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')) }
+    .None
+}
+
+/// Splits off one possibly escaped byte at `i`; returns it with the index after it.
+priv fn unit(s: str, i: u64) -> (u8, u64) {
+    if s.byte(i) != '\\' || i + 1 == s.len() { return (s.byte(i), i + 1) }
+    let end: u64 = i + 2
+    if s.byte(i + 1) >= '0' && s.byte(i + 1) <= '7' {
+        while end < s.len() && end < i + 4 && s.byte(end) >= '0' && s.byte(end) <= '7' { end += 1 }
+    }
+    let bytes: Vec<u8> = kit.unescape_bytes(std.bytes.of_str(s).view_of()[i..end])
+    (bytes[0], end)
+}
+
+/// Spells a set out as its bytes in order; an `Err` says what is wrong with it.
+pub fn expand(s: str) -> Result<Vec<u8>, str> {
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    while i < s.len() {
+        if i + 1 < s.len() && s.byte(i) == '[' && s.byte(i + 1) == ':' {
+            let close: u64 = std.bytes.find(std.bytes.of_str(s), i + 2, s.len(), b":]")
+            if close < s.len() {
+                let name: str = "${s[i + 2..close]}"
+                for b in 0..256 {
+                    let .Some(yes) = in_class(name, b.to_u8()) else { return .Err("unknown class '[:$name:]'") }
+                    if yes { out.push(b.to_u8()) }
+                }
+                i = close + 2
+                continue
+            }
+        }
+        let (lo, after): (u8, u64) = unit(s, i)
+        i = after
+        if i + 1 < s.len() && s.byte(i) == '-' {
+            let (hi, end): (u8, u64) = unit(s, i + 1)
+            if hi < lo { return .Err("range in '$s' runs backwards") }
+            for b in lo.to_u64()..=hi.to_u64() { out.push(b.to_u8()) }
+            i = end
+        } else {
+            out.push(lo)
+        }
+    }
+    .Ok(out)
+}
+
+priv fn flags(set: Vec<u8>) -> Vec<bool> {
+    let f: Vec<bool> = Vec.filled(256, false)
+    for b in set { f[b.to_u64()] = true }
+    f
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let need: u64 = if a.delete != a.squeeze_repeats { 1 } else { 2 }
+    let most: u64 = if a.delete && !a.squeeze_repeats { 1 } else { 2 }
+    if a.sets.len() < need || a.sets.len() > most { return kit.usage("btr", "expected ${if need == most { "$need" } else { "$need or $most" }} sets") }
+    let sets: Vec<Vec<u8>> = []
+    for s in a.sets {
+        match expand(s) {
+            .Ok(v) => sets.push(v.clone()),
+            .Err(why) => return kit.usage("btr", why),
+        }
+    }
+    if a.complement {
+        let had: Vec<bool> = flags(sets[0])
+        let rest: Vec<u8> = []
+        for b in 0..256 { if !had[b] { rest.push(b.to_u8()) } }
+        sets[0] = move rest
+    }
+    let map: Vec<u8> = []
+    for b in 0..256 { map.push(b.to_u8()) }
+    if !a.delete && sets.len() == 2 {
+        let n2: u64 = sets[1].len()
+        if n2 == 0 && !a.truncate_set1 { return kit.usage("btr", "SET2 must not be empty") }
+        let n: u64 = if a.truncate_set1 { std.num.min(sets[0].len(), n2) } else { sets[0].len() }
+        // A short SET2 is extended with its last byte.
+        for k in 0..n { map[sets[0][k].to_u64()] = sets[1][std.num.min(k, n2 - 1)] }
+    }
+    let gone: Vec<bool> = if a.delete { flags(sets[0]) } else { Vec.filled(256, false) }
+    let squeeze: Vec<bool> = if a.squeeze_repeats { flags(sets[sets.len() - 1]) } else { Vec.filled(256, false) }
+    let i: kit.Input = kit.Input.open("-")?
+    defer kit.Input.close(move i)
+    let row: std.bytes.Bytes = std.bytes.Bytes.new()
+    let last: u64 = 256
+    while i.block()? is .Some(s) {
+        row.clear()
+        for b in i.at(s) {
+            if gone[b.to_u64()] { continue }
+            let t: u8 = map[b.to_u64()]
+            if squeeze[t.to_u64()] && last == t.to_u64() { continue }
+            last = t.to_u64()
+            row.push_byte(t)
+        }
+        if row.len() > 0 { std.sys.Stdio.write_out(row.view_of())? }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("btr", "btr 0.1.0") { a => kit.exit("btr", try run(a)) }
+    }
+}

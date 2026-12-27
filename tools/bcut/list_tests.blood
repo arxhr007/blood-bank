@@ -1,0 +1,23 @@
+namespace bcut
+
+priv fn list(text: str) -> str {
+    let .Some(all) = parse_list(text) else { return "bad" }
+    let out: str = ""
+    for r in all { out = "$out ${r.lo}-${if r.hi == std.u64.MAX { "end" } else { "${r.hi}" }}" }
+    out
+}
+
+test "ranges are sorted and overlaps joined" {
+    assert list("5,1") == " 1-1 5-5"
+    assert list("2-4,3-9") == " 2-9"
+    assert list("-3,7-") == " 1-3 7-end"
+}
+
+test "malformed lists are refused" {
+    for text in ["", "0", "-", "3-1", "a", "1,,2", "1-2-3"] { assert list(text) == "bad" }
+}
+
+test "a complement covers exactly the rest" {
+    assert invert(parse_list("2-3,5") ?? []) == [Range { lo: 1, hi: 1 }, Range { lo: 4, hi: 4 }, Range { lo: 6, hi: std.u64.MAX }]
+    assert invert(parse_list("1-") ?? []).len() == 0
+}

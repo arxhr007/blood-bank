@@ -1,0 +1,9 @@
+/// `btee`: copies input to files and to output, like `tee`.
+Package {
+    name: "btee"
+    src: "."
+    entry: "btee.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}
