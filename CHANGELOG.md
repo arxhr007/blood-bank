@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 New tools: `bbasename`, `bdirname`, `bprintenv`, `bsleep`, `brmdir`, `bnproc` and `bsha256sum`.
 `blood-bank on rmdir` turns on `brmdir` for `rmdir`; the others are turned on by plain `blood-bank on`.
