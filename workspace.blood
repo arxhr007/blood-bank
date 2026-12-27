@@ -1,4 +1,4 @@
 Workspace {
-    members: ["kit", "tools/*"]
+    members: ["files", "kit", "tools/*"]
     toolchain: "0.0.25"
 }

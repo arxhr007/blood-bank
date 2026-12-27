@@ -1,0 +1,133 @@
+/// `bstat`: everything the file system records about a file.
+namespace bstat
+
+@derive(cli.Command)
+@cli.Command(name: "bstat", about: "Show size, owner, permissions and times of files", after_help: "FORMAT takes %n name, %N name and link target, %s size, %F type, %a and %A permissions, %u %U owner, %g %G group, %h links, %i inode, %d device, %f raw mode in hex, %b blocks, %B bytes per block, %o best block size, %t %T device type, and times %w %x %y %z (made, read, changed, status), in seconds as %W %X %Y %Z. A width such as %-10s works too.")
+priv struct Args {
+    @cli.Command(short: "L", help: "show what a link points to, not the link") priv dereference: bool,
+    @cli.Command(short: "c", value_name: "FORMAT", help: "print FORMAT for each file") priv format: Option<str>,
+    @cli.Command(value_name: "FORMAT", help: "as -c, with escapes and no newline added") priv printf: Option<str>,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to show") priv files: Vec<str>,
+}
+
+priv struct Names { users: Vec<files.Name>, groups: Vec<files.Name> }
+
+pub fn type_name(m: std.os.StatxBuf) -> str {
+    match files.kind(m) {
+        .File => if m.size == 0 { "regular empty file" } else { "regular file" },
+        .Dir => "directory",
+        .Link => "symbolic link",
+        .Fifo => "fifo",
+        .Socket => "socket",
+        .Char => "character special file",
+        .Block => "block special file",
+    }
+}
+
+priv fn time(sec: i64, nsec: u32) -> str needs { std.sys.Clock } fails { std.sys.IoError } {
+    let t: std.time.Timestamp = files.stamp(sec, nsec)
+    let off: i64 = std.sys.Clock.zone_offset(t)?
+    let mins: i64 = (if off < 0 { -off } else { off }) / 60
+    "${std.time.format_civil(std.time.at_offset(t, off), "%F %T.%N")} ${if off < 0 { "-" } else { "+" }}${files.pad("${mins / 60}", 2, '0')}${files.pad("${mins % 60}", 2, '0')}"
+}
+
+/// The text of one directive, or `None` for one that does not exist.
+priv fn value(c: u8, path: str, m: std.os.StatxBuf, n: Names) -> Option<str> needs { files.Sys, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    .Some(match c {
+        'n' => path.clone(),
+        'N' => if files.kind(m) is .Link { "'$path' -> '${std.sys.Fs.read_link(path)?}'" } else { "'$path'" },
+        's' => "${m.size}",
+        'F' => type_name(m),
+        'a' => files.radix(files.perm(m).to_u64(), 8),
+        'A' => files.mode_text(m),
+        'f' => files.radix(m.mode.to_u64(), 16),
+        'u' => "${m.uid}",
+        'g' => "${m.gid}",
+        'U' => files.name_of(n.users, m.uid) ?? "UNKNOWN",
+        'G' => files.name_of(n.groups, m.gid) ?? "UNKNOWN",
+        'h' => "${m.nlink}",
+        'i' => "${m.ino}",
+        'd' => "${m.dev()}",
+        'b' => "${m.blocks}",
+        'B' => "512",
+        'o' => "${m.blksize}",
+        't' => files.radix(m.rdev_major.to_u64(), 16),
+        'T' => files.radix(m.rdev_minor.to_u64(), 16),
+        // Not every file system records when a file was made.
+        'w' => if m.btime_sec == 0 { "-" } else { time(m.btime_sec, m.btime_nsec)? },
+        'W' => "${m.btime_sec}",
+        'x' => time(m.atime_sec, m.atime_nsec)?,
+        'X' => "${m.atime_sec}",
+        'y' => time(m.mtime_sec, m.mtime_nsec)?,
+        'Y' => "${m.mtime_sec}",
+        'z' => time(m.ctime_sec, m.ctime_nsec)?,
+        'Z' => "${m.ctime_sec}",
+        '%' => "%",
+        _ => return .None,
+    })
+}
+
+priv fn render(format: str, path: str, m: std.os.StatxBuf, n: Names) -> str needs { files.Sys, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    let out: str = ""
+    let i: u64 = 0
+    while i < format.len() {
+        let next: u64 = std.text.find_byte_in(format, i, format.len(), '%')
+        out.push(format[i..next])
+        if next == format.len() { break }
+        let at: u64 = next + 1
+        let left: bool = at < format.len() && format.byte(at) == '-'
+        if left { at += 1 }
+        let zero: bool = at < format.len() && format.byte(at) == '0'
+        let width: u64 = 0
+        while at < format.len() && format.byte(at) >= '0' && format.byte(at) <= '9' && width < 1000 {
+            width = width * 10 + (format.byte(at) - '0').to_u64()
+            at += 1
+        }
+        if at == format.len() {
+            out.push(format[next..at])
+            break
+        }
+        match value(format.byte(at), path, m, n)? {
+            .Some(text) => out.push(if left { files.pad_end(text, width) } else { files.pad(text, width, if zero { '0' } else { ' ' }) }),
+            .None => {
+                out.push("?")
+                while !format.is_char_boundary(at + 1) { at += 1 }
+            },
+        }
+        i = at + 1
+    }
+    out
+}
+
+priv fn full(path: str, m: std.os.StatxBuf, n: Names) -> str needs { files.Sys, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    let device: bool = files.kind(m) is .Char | .Block
+    let name: str = if files.kind(m) is .Link { "$path -> ${std.sys.Fs.read_link(path)?}" } else { path.clone() }
+    let links: str = if device { "${files.pad_end("${m.nlink}", 5)} Device type: ${m.rdev_major},${m.rdev_minor}" } else { "${m.nlink}" }
+    let rest: str = render("  Size: %-10s\tBlocks: %-10b IO Block: %-6o %F\nDevice: ${m.dev_major},${m.dev_minor}\tInode: %-10i  Links: $links\nAccess: (%04a/%10A)  Uid: (%5u/%8U)   Gid: (%5g/%8G)\nAccess: %x\nModify: %y\nChange: %z\n Birth: %w\n", path, m, n)?
+    "  File: $name\n$rest"
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.files.len() == 0 { return kit.usage("bstat", "expected a file") }
+    let n: Names = Names { users: files.names("/etc/passwd"), groups: files.names("/etc/group") }
+    let code: u8 = 0
+    for f in a.files {
+        try {
+            let m: std.os.StatxBuf = files.meta(f, a.dereference)?
+            if a.printf is .Some(p) {
+                std.sys.Stdio.write_out(std.bytes.of_str(render(std.text.from_utf8_lossy(kit.unescape(p)), f, m, n)?))?
+            } else if a.format is .Some(c) {
+                std.sys.Stdio.write_out(std.bytes.of_str("${render(c, f, m, n)?}\n"))?
+            } else {
+                std.sys.Stdio.write_out(std.bytes.of_str(full(f, m, n)?))?
+            }
+        } catch { e => { kit.report("bstat", e)?; code = 1 } }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bstat", "bstat 0.1.0") { a => kit.exit("bstat", try run(a)) }
+    }
+}

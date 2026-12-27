@@ -1,0 +1,83 @@
+/// `btouch`: makes empty files and sets times.
+namespace btouch
+
+@derive(cli.Command)
+@cli.Command(name: "btouch", about: "Set the times of files to now, making the ones that are missing", after_help: "DATE is YYYY-MM-DD, optionally with a time (2026-01-31 18:30:00) and a zone (Z or +05:30), or @SECONDS since 1970.")
+priv struct Args {
+    @cli.Command(short: "a", help: "change only the access time") priv access: bool,
+    @cli.Command(short: "m", help: "change only the modification time") priv modification: bool,
+    @cli.Command(short: "c", help: "do not make missing files") priv no_create: bool,
+    @cli.Command(short: "d", value_name: "DATE", help: "use DATE instead of now") priv date: Option<str>,
+    @cli.Command(short: "r", value_name: "FILE", help: "use the times of FILE instead of now") priv reference: Option<str>,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to touch") priv files: Vec<str>,
+}
+
+/// Reads DATE. A date without a zone is local time, and `true` says so.
+pub fn parse(text: str) -> Option<(std.time.Timestamp, bool)> {
+    if text.starts_with("@") {
+        let dot: u64 = std.text.find_byte_in(text, 0, text.len(), '.')
+        let frac: str = if dot < text.len() { text[dot + 1..text.len()].clone() } else { "0" }
+        let whole: str = text[1..dot].clone()
+        let neg: bool = whole.starts_with("-")
+        if neg { whole = whole[1..whole.len()].clone() }
+        if !kit.digits(whole) || !kit.digits(frac) || frac.len() > 9 || whole.len() > 9 + 1 { return .None }
+        while frac.len() < 9 { frac = "${frac}0" }
+        let s: i64 = std.num.parse_i64(whole) ?? 0
+        let n: i64 = std.num.parse_i64(frac) ?? 0
+        if s > 9000000000 || (neg && n > 0) { return .None }
+        return .Some((std.time.Timestamp { ns: if neg { -s * 1000000000 } else { s * 1000000000 + n } }, false))
+    }
+    let t: str = if text.len() == 10 { "${text}T00:00:00" } else { text.clone() }
+    if t.len() < 16 || !(t.byte(10) == ' ' || t.byte(10) == 'T') { return .None }
+    let clock: str = t[11..t.len()].clone()
+    if clock.len() == 5 { clock = "$clock:00" }
+    let full: str = "${t[0..10]}T$clock"
+    try { .Some((std.time.parse_rfc3339(full)?, false)) } catch {
+        std.Malformed { .. } => try { .Some((std.time.parse_rfc3339("${full}Z")?, true)) } catch { std.Malformed { .. } => .None },
+    }
+}
+
+/// The moment a local clock shows `t`. Asked twice, since the offset itself depends on the moment.
+priv fn from_local(t: std.time.Timestamp) -> std.time.Timestamp needs { std.sys.Clock } fails { std.sys.IoError } {
+    let guess: std.time.Timestamp = std.time.Timestamp { ns: t.ns - std.sys.Clock.zone_offset(t)? * 1000000000 }
+    std.time.Timestamp { ns: t.ns - std.sys.Clock.zone_offset(guess)? * 1000000000 }
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.files.len() == 0 { return kit.usage("btouch", "expected files to touch") }
+    if a.date.is_some() && a.reference.is_some() { return kit.usage("btouch", "-d and -r cannot be used together") }
+    let atime: std.sys.FileTime = .Now
+    let mtime: std.sys.FileTime = .Now
+    if a.date is .Some(text) {
+        let .Some(d) = parse(text) else { return kit.usage("btouch", "invalid date '$text'") }
+        let (when, local): (std.time.Timestamp, bool) = d
+        let t: std.time.Timestamp = if local { from_local(when)? } else { when }
+        atime = .At { value: t }
+        mtime = .At { value: t }
+    }
+    if a.reference is .Some(r) {
+        let m: std.os.StatxBuf = files.meta(r, true)?
+        atime = .At { value: files.stamp(m.atime_sec, m.atime_nsec) }
+        mtime = .At { value: files.stamp(m.mtime_sec, m.mtime_nsec) }
+    }
+    if a.access && !a.modification { mtime = .Omit }
+    if a.modification && !a.access { atime = .Omit }
+    let code: u8 = 0
+    for f in a.files {
+        try {
+            if files.meta_if(f, true)? is .None {
+                if a.no_create { continue }
+                // Append makes a missing file and leaves alone one that appeared meanwhile.
+                std.sys.Fs.close(std.sys.Fs.open_mode_os(std.path.OsPath.from_str(f), .Append, 438u32)?)?
+            }
+            std.sys.Fs.set_times(f, atime, mtime)?
+        } catch { e => { kit.report("btouch", e)?; code = 1 } }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("btouch", "btouch 0.1.0") { a => kit.exit("btouch", try run(a)) }
+    }
+}

@@ -1,0 +1,9 @@
+/// Shared code for the tools that manage files: full metadata, questions, and the copy engine.
+Package {
+    name: "files"
+    src: "."
+    version: "0.1.0"
+    caps: [.Fs, .Stdio]
+    // `statx`, `lchown`, `access`, `chmod` and `mkfifo` have no counterpart in `std.sys.Fs`.
+    ffi: Ffi { symbols: ["access", "chmod", "lchown", "mkfifo", "statx"] }
+}

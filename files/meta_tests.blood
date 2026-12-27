@@ -1,0 +1,17 @@
+namespace files
+
+test "the last part of a path, dots included" {
+    for (path, want) in [("a/b", "b"), ("a/b//", "b"), ("a", "a"), ("/", "/"), ("//", "/"), ("a/..", ".."), ("a/../", ".."), ("./.", "."), ("/a", "a")] {
+        assert leaf(path) == want
+    }
+}
+
+test "the folder above" {
+    for (path, want) in [("a/b", "a"), ("a", "."), ("/a", "/"), ("a/b/", "a"), ("/", "/")] { assert parent(path) == want }
+}
+
+test "goals never end in dots" {
+    assert goal("x/a", "d", true) == "d/a"
+    assert goal("x/..", "d", true) == "d"
+    assert goal("x/a", "d", false) == "d"
+}

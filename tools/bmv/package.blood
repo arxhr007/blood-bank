@@ -1,0 +1,12 @@
+/// `bmv`: moves and renames, like `mv`.
+Package {
+    name: "bmv"
+    src: "."
+    entry: "bmv.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [
+        Dep { name: "files", caps: [.Fs, .Stdio], allow_ffi: true },
+        Dep { name: "kit", caps: [.Fs, .Stdio] },
+    ]
+}

@@ -1,0 +1,64 @@
+/// `bln`: makes hard and symbolic links.
+namespace bln
+
+@derive(cli.Command)
+@cli.Command(name: "bln", about: "Make links to files", after_help: "Links TARGET as LINK, several into the folder LINK, or one TARGET into the current folder.")
+priv struct Args {
+    @cli.Command(short: "s", help: "make symbolic links, not hard ones") priv symbolic: bool,
+    @cli.Command(short: "f", help: "replace a link or file already there") priv force: bool,
+    @cli.Command(short: "n", help: "treat LINK as a name even if it links to a folder") priv no_dereference: bool,
+    @cli.Command(short: "r", help: "with -s, write the target relative to the link") priv relative: bool,
+    @cli.Command(short: "v", help: "print each link") priv verbose: bool,
+    @cli.Command(short: "t", value_name: "DIR", help: "put the links in DIR") priv target_directory: Option<str>,
+    @cli.Command(short: "T", help: "treat LINK as a name even if it is a folder") priv no_target_directory: bool,
+    @cli.Command(positional: true, value_name: "PATH", help: "targets, then the link") priv paths: Vec<str>,
+}
+
+/// The place of `path` itself: its folder with links resolved, and its own name.
+priv fn spot(path: str) -> str needs { files.Sys, std.sys.Fs } fails { std.sys.IoError } { std.path.join(files.loose(files.parent(path))?, files.leaf(path)) }
+
+priv fn link(target: str, to: str, a: Args) needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let text: str = target.clone()
+    if a.symbolic && a.relative {
+        text = std.path.relative(files.loose(files.parent(to))?, files.loose(target)?)
+    }
+    if !a.symbolic && (files.kind(files.meta(target, false)?) is .Dir) { fail std.sys.io(.IsDir, target) }
+    let place: str = to.clone()
+    if files.meta_if(to, false)? is .Some(old) {
+        if !a.force { fail std.sys.io(.Exists, to) }
+        if files.kind(old) is .Dir { fail std.sys.io(.IsDir, to) }
+        // Replacing a file with a link to itself would lose the file.
+        let points: str = if a.symbolic { std.path.normalize(std.path.join(files.parent(to), text)) } else { target.clone() }
+        if spot(points)? == spot(to)? { fail std.sys.io(.Exists, to) }
+        if !a.symbolic && files.same(files.meta(target, false)?, old) { return }
+        place = files.beside(to)
+    }
+    if a.symbolic { std.sys.Fs.symlink(text, place)? } else { std.sys.Fs.link_os(std.path.OsPath.from_str(target), std.path.OsPath.from_str(place))? }
+    if place != to { std.sys.Fs.rename(place, to)? }
+    if a.verbose { std.sys.Stdio.write_out(std.bytes.of_str("'$to' ${if a.symbolic { "->" } else { "=>" }} '$text'\n"))? }
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.relative && !a.symbolic { return kit.usage("bln", "-r needs -s") }
+    let paths: Vec<str> = a.paths.clone()
+    if paths.len() == 1 && a.target_directory.is_none() { paths.push(".") }
+    let exact: bool = a.no_target_directory
+    if a.no_dereference && paths.len() == 2 {
+        if files.meta_if(paths[1], false)? is .Some(m) { exact = exact || (files.kind(m) is .Link) }
+    }
+    let (targets, dest, into): (Vec<str>, str, bool) = match files.operands(paths, a.target_directory, exact)? {
+        .Ok(o) => o.clone(),
+        .Err(why) => return kit.usage("bln", why),
+    }
+    let code: u8 = 0
+    for t in targets {
+        try { link(t, files.goal(t, dest, into), a)? } catch { e => { kit.report("bln", e)?; code = 1 } }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bln", "bln 0.1.0") { a => kit.exit("bln", try run(a)) }
+    }
+}

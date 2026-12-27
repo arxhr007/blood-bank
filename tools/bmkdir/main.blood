@@ -1,0 +1,64 @@
+/// `bmkdir`: makes folders.
+namespace bmkdir
+
+@derive(cli.Command)
+@cli.Command(name: "bmkdir", about: "Make folders")
+priv struct Args {
+    @cli.Command(short: "p", help: "make missing folders above, and accept ones that exist") priv parents: bool,
+    @cli.Command(short: "m", value_name: "MODE", help: "permissions in octal, such as 700") priv mode: Option<str>,
+    @cli.Command(short: "v", help: "print each folder made") priv verbose: bool,
+    @cli.Command(positional: true, value_name: "DIR", help: "folders to make") priv dirs: Vec<str>,
+}
+
+/// Reads up to four octal digits.
+pub fn octal(text: str) -> Option<u32> {
+    if text.is_empty() || text.len() > 4 { return .None }
+    let v: u32 = 0u32
+    for i in 0..text.len() {
+        let b: u8 = text.byte(i)
+        if b < '0' || b > '7' { return .None }
+        v = v * 8u32 + (b - '0').to_u32()
+    }
+    .Some(v)
+}
+
+/// Makes `dir`; with `fine` one that already stands there is accepted.
+priv fn make(dir: str, mode: Option<u32>, fine: bool, a: Args) needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    try { std.sys.Fs.create_dir_mode(dir, mode ?? 511u32)? } catch {
+        e => {
+            if fine && (e.kind is .Exists) && files.is_dir(dir)? { return }
+            fail e
+        },
+    }
+    if mode is .Some(m) { files.set_perm(dir, m)? }
+    if a.verbose { std.sys.Stdio.write_out(std.bytes.of_str("bmkdir: created directory '$dir'\n"))? }
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.dirs.len() == 0 { return kit.usage("bmkdir", "expected a folder to make") }
+    let mode: Option<u32> = .None
+    if a.mode is .Some(text) {
+        mode = octal(text)
+        if mode is .None { return kit.usage("bmkdir", "invalid mode '$text'") }
+    }
+    let code: u8 = 0
+    for d in a.dirs {
+        try {
+            if a.parents {
+                let name: str = files.bare(d)
+                for i in 1..name.len() {
+                    // Only the last folder gets the asked mode.
+                    if name.byte(i) == '/' && name.byte(i - 1) != '/' { make(name[0..i].clone(), .None, true, a)? }
+                }
+            }
+            make(d, mode, a.parents, a)?
+        } catch { e => { kit.report("bmkdir", e)?; code = 1 } }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bmkdir", "bmkdir 0.1.0") { a => kit.exit("bmkdir", try run(a)) }
+    }
+}

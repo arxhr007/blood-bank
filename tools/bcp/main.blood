@@ -1,0 +1,43 @@
+/// `bcp`: copies files and folders.
+namespace bcp
+
+@derive(cli.Command)
+@cli.Command(name: "bcp", about: "Copy files and folders", after_help: "Copies SOURCE to DEST, or several into the folder DEST. With -r, links are copied as links.")
+priv struct Args {
+    @cli.Command(short: "r", help: "copy folders and everything in them") priv recursive: bool,
+    @cli.Command(short: "R", long: "Recursive", help: "same as -r") priv recursive_too: bool,
+    @cli.Command(short: "a", help: "same as -r -p") priv archive: bool,
+    @cli.Command(short: "p", help: "keep permissions, times and, where allowed, owners") priv preserve: bool,
+    @cli.Command(short: "n", help: "never replace a file") priv no_clobber: bool,
+    @cli.Command(short: "i", help: "ask before replacing a file") priv interactive: bool,
+    @cli.Command(short: "f", help: "remove a target that cannot be written, then copy") priv force: bool,
+    @cli.Command(short: "u", help: "replace only files older than their source") priv update: bool,
+    @cli.Command(short: "v", help: "print each copy") priv verbose: bool,
+    @cli.Command(short: "t", value_name: "DIR", help: "copy everything into DIR") priv target_directory: Option<str>,
+    @cli.Command(short: "T", help: "treat DEST as a file name even if it is a folder") priv no_target_directory: bool,
+    @cli.Command(positional: true, value_name: "PATH", help: "sources, then the destination") priv paths: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let (sources, dest, into): (Vec<str>, str, bool) = match files.operands(a.paths, a.target_directory, a.no_target_directory)? {
+        .Ok(o) => o.clone(),
+        .Err(why) => return kit.usage("bcp", why),
+    }
+    let clash: files.Clash = if a.no_clobber { .Keep } else if a.interactive { .Ask } else { .Replace }
+    let c: files.Copier = files.Copier.new("bcp", clash)
+    c.recursive = a.recursive || a.recursive_too || a.archive
+    c.preserve = a.preserve || a.archive
+    c.force = a.force
+    c.update = a.update
+    c.verbose = a.verbose
+    for s in sources {
+        try { c.take(s, files.goal(s, dest, into))? } catch { e => { kit.report("bcp", e)?; c.failed = true } }
+    }
+    if c.failed { 1 } else { 0 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bcp", "bcp 0.1.0") { a => kit.exit("bcp", try run(a)) }
+    }
+}

@@ -1,0 +1,413 @@
+/// `bless`: reads text a screen at a time.
+namespace bless
+
+@derive(cli.Command)
+@cli.Command(name: "bless", about: "Read text a screen at a time", after_help: "Keys: space and b page, j and k or arrows move a line, d and u half a page, g and G go to start and end, 20G goes to line 20, /text and ?text search, n and N repeat, left and right scroll with -S, ]f and [f change file, q quits. Searches are plain text, and ignore case unless you type a capital.")
+priv struct Args {
+    @cli.Command(short: "S", help: "cut long lines instead of folding them") priv chop_long_lines: bool,
+    @cli.Command(short: "N", help: "show line numbers") priv line_numbers: bool,
+    @cli.Command(short: "F", help: "just print the text when it fits on one screen") priv quit_if_one_screen: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+priv const TTY: std.sys.Token = std.sys.Token { raw: 1 }
+priv const INPUT: std.sys.Token = std.sys.Token { raw: 2 }
+/// How often to look for a new window size or a request to stop: half a second.
+priv const TICK: u64 = 500000000
+
+/// The text read so far.
+priv struct Doc { data: std.bytes.Bytes, starts: Vec<u64>, ended: bool }
+
+/// Lines that can be shown: whole ones, and the last one even without a newline.
+priv fn Doc.lines(d: Doc) -> u64 { if d.starts[d.starts.len() - 1] < d.data.len() { d.starts.len() } else { d.starts.len() - 1 } }
+
+priv fn Doc.line(d: Doc, n: u64) -> [u8] from { d } {
+    let end: u64 = if n + 1 < d.starts.len() { d.starts[n + 1] } else { d.data.len() }
+    kit.chomp(d.data.view_range(d.starts[n], end), '\n')
+}
+
+priv fn Doc.load(mut d: Doc, mut i: kit.Input) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let .Some(s) = i.block()? else {
+        d.ended = true
+        return
+    }
+    let at: u64 = d.data.len()
+    d.data.push_bytes(i.at(s))
+    while at < d.data.len() {
+        let end: u64 = std.bytes.find_byte(d.data.view_of(), at, d.data.len(), '\n')
+        if end < d.data.len() { d.starts.push(end + 1) }
+        at = end + 1
+    }
+}
+
+/// Where the screen is, and everything typed.
+priv struct Pager {
+    look: Look,
+    height: u64,
+    top: u64,
+    /// Rows of the top line already scrolled away.
+    skip: u64,
+    want: str,
+    backwards: bool,
+    note: str,
+    title: str,
+    keys: std.bytes.Bytes,
+    poll: std.sys.Poller,
+    /// Whether standard input can be waited for. A plain file cannot, and never keeps us waiting.
+    slow: bool,
+    stop: Option<u8>,
+}
+
+/// Everything outside this program that a pager talks to.
+priv bundle World = { std.sys.Fs, std.sys.Poll, std.sys.Signals, std.sys.Stdio, std.sys.Tty }
+
+priv fn Pager.rows_of(p: Pager, d: Doc, n: u64) -> Vec<str> {
+    rows(d.line(n), p.look, n + 1, find(d.line(n), p.want))
+}
+
+/// Reads keys that are there and answers whether input is. Waits for either at most `ns`.
+priv fn Pager.wait(mut p: Pager, tty: std.os.Fd, sig: std.sys.SignalWatcher, input: bool, ns: u64) -> bool needs { World } fails { std.sys.IoError } {
+    let watch: bool = input && p.slow
+    if watch { std.sys.Poll.register(mut p.poll, 0, INPUT, std.sys.Interest.of(.Readable))? }
+    let got: Vec<std.sys.PollEvent> = []
+    let _ = std.sys.Poll.wait(mut p.poll, mut got, .Some(ns))?
+    if watch { std.sys.Poll.deregister(mut p.poll, 0)? }
+    let ready: bool = input && !p.slow
+    for e in got {
+        if e.token.raw == INPUT.raw { ready = true } else if std.sys.Fs.read_some(tty, mut p.keys)? == 0 { p.stop = .Some(1) }
+    }
+    if std.sys.Signals.try_recv(sig)? is .Some(s) { p.stop = .Some(128u8 + std.sys.Signal.number(s).to_u8()) }
+    ready
+}
+
+/// Loads until line `n` is there or the text ends. Ctrl-C gives up: `false`.
+priv fn Pager.reach(mut p: Pager, mut d: Doc, mut i: kit.Input, tty: std.os.Fd, sig: std.sys.SignalWatcher, n: u64) -> bool needs { World } fails { std.sys.IoError } {
+    let told: bool = false
+    while !d.ended && d.lines() <= n {
+        // Files load without pause; look at the keyboard between blocks all the same.
+        if p.wait(tty, sig, true, if p.slow { TICK } else { 0 })? { d.load(mut i)? } else if !told {
+            told = true
+            std.sys.Stdio.write_out(std.bytes.of_str("\r\u{1b}[K\u{1b}[7mreading, Ctrl-C to stop\u{1b}[0m"))?
+        }
+        if p.stop.is_some() { return false }
+        if std.bytes.find_byte(p.keys.view_of(), 0, p.keys.len(), 3u8) < p.keys.len() {
+            p.keys.clear()
+            p.note = "stopped"
+            return false
+        }
+    }
+    true
+}
+
+/// How many rows of text the screen has under the current position, up to its height.
+priv fn Pager.filled(p: Pager, d: Doc) -> u64 {
+    let have: u64 = 0
+    let n: u64 = p.top
+    while have < p.height && n < d.lines() {
+        have += p.rows_of(d, n).len() - if n == p.top { p.skip } else { 0 }
+        n += 1
+    }
+    std.num.min(have, p.height)
+}
+
+/// Moves down up to `k` rows, stopping when the end of the text is on screen.
+priv fn Pager.down(mut p: Pager, d: Doc, k: u64) {
+    // Rows below the screen, counted once, limit the move.
+    let below: u64 = 0
+    let n: u64 = p.top
+    while n < d.lines() && below < p.height + k {
+        below += p.rows_of(d, n).len() - if n == p.top { p.skip } else { 0 }
+        n += 1
+    }
+    let left: u64 = std.num.min(k, below.saturating_sub(p.height))
+    while left > 0 {
+        let rest: u64 = p.rows_of(d, p.top).len() - p.skip
+        if left < rest {
+            p.skip += left
+            return
+        }
+        left -= rest
+        p.top += 1
+        p.skip = 0
+    }
+}
+
+priv fn Pager.up(mut p: Pager, d: Doc, k: u64) {
+    let left: u64 = k
+    while left > p.skip {
+        if p.top == 0 {
+            p.skip = 0
+            return
+        }
+        left -= p.skip + 1
+        p.top -= 1
+        p.skip = p.rows_of(d, p.top).len() - 1
+    }
+    p.skip -= left
+}
+
+/// Puts line `n` at the top, or as near as the end of the text allows.
+priv fn Pager.go(mut p: Pager, d: Doc, n: u64) {
+    p.top = std.num.min(n, d.lines().saturating_sub(1))
+    p.skip = 0
+    let have: u64 = p.filled(d)
+    if have < p.height { p.up(d, p.height - have) }
+}
+
+priv fn Pager.draw(mut p: Pager, d: Doc) needs { World } fails { std.sys.IoError } {
+    let s: str = "\u{1b}[H"
+    let shown: u64 = 0
+    let n: u64 = p.top
+    while shown < p.height && n < d.lines() {
+        let all: Vec<str> = p.rows_of(d, n)
+        for r in (if n == p.top { p.skip } else { 0 })..all.len() {
+            if shown == p.height { break }
+            s.push("${all[r]}\u{1b}[K\r\n")
+            shown += 1
+        }
+        n += 1
+    }
+    for _ in shown..p.height { s.push("~\u{1b}[K\r\n") }
+    let total: u64 = d.lines()
+    let done: bool = d.ended && p.at_end(d)
+    let place: str = if total == 0 { "empty" } else { "lines ${p.top + 1}-$n${if d.ended { " of $total" } else { "" }}" }
+    let status: str = if p.note.is_empty() { "${p.title}  $place${if done { "  END" } else { "" }}" } else { p.note.clone() }
+    p.note = ""
+    let line: Vec<str> = rows(std.bytes.of_str(status), Look { width: p.look.width, chop: true, left: 0, numbers: false }, 0, [])
+    s.push("\u{1b}[7m${line[0]}\u{1b}[0m\u{1b}[K")
+    std.sys.Stdio.write_out(std.bytes.of_str(s))?
+}
+
+priv fn Pager.at_end(p: Pager, d: Doc) -> bool {
+    let have: u64 = 0
+    let n: u64 = p.top
+    while n < d.lines() && have <= p.height {
+        have += p.rows_of(d, n).len() - if n == p.top { p.skip } else { 0 }
+        n += 1
+    }
+    have <= p.height
+}
+
+/// Finds the next line that matches, `back` going up, and shows it.
+priv fn Pager.search(mut p: Pager, mut d: Doc, mut i: kit.Input, tty: std.os.Fd, sig: std.sys.SignalWatcher, back: bool, from: u64) needs { World } fails { std.sys.IoError } {
+    if p.want.is_empty() {
+        p.note = "nothing to search for yet"
+        return
+    }
+    let n: u64 = from
+    while true {
+        if back {
+            if n == 0 { break }
+            n -= 1
+        } else if n >= d.lines() {
+            if !p.reach(mut d, mut i, tty, sig, n)? { return }
+            if n >= d.lines() { break }
+        }
+        if find(d.line(n), p.want).len() > 0 {
+            if p.reach(mut d, mut i, tty, sig, n + p.height)? { p.go(d, n) }
+            return
+        }
+        if !back { n += 1 }
+    }
+    p.note = "not found: ${p.want}"
+}
+
+/// Reads a line at the bottom of the screen; `None` when it is given up.
+priv fn Pager.prompt(mut p: Pager, tty: std.os.Fd, sig: std.sys.SignalWatcher, mark: str) -> Option<str> needs { World } fails { std.sys.IoError } {
+    let text: Vec<str> = []
+    while p.stop.is_none() {
+        let typed: str = std.text.join(text, "")
+        let line: Vec<str> = rows(std.bytes.of_str("$mark$typed"), Look { width: p.look.width - 1, chop: true, left: 0, numbers: false }, 0, [])
+        std.sys.Stdio.write_out(std.bytes.of_str("\r${line[0]}\u{1b}[K\u{1b}[?25h"))?
+        let key: Option<Key> = take_key(mut p.keys)
+        match key {
+            .None => { let _ = p.wait(tty, sig, false, TICK)? },
+            .Some(.Char { c }) => text.push(c.clone()),
+            .Some(.Back) => {
+                if text.len() == 0 { break }
+                let _ = text.swap_remove(text.len() - 1) ?? ""
+            },
+            .Some(.Enter) => {
+                std.sys.Stdio.write_out(std.bytes.of_str("\u{1b}[?25l"))?
+                return .Some(typed)
+            },
+            .Some(.Escape | .Stop) => break,
+            _ => {},
+        }
+    }
+    std.sys.Stdio.write_out(std.bytes.of_str("\u{1b}[?25l"))?
+    .None
+}
+
+/// Takes the window size; `true` when it changed.
+priv fn Pager.measure(mut p: Pager, tty: std.os.Fd) -> bool needs { World } fails { std.sys.IoError } {
+    let w: std.sys.Winsize = std.sys.Tty.winsize(tty)?
+    let width: u64 = if w.cols < 2u16 { 80 } else { w.cols.to_u64() }
+    let height: u64 = if w.rows < 2u16 { 23 } else { w.rows.to_u64() - 1 }
+    let same: bool = width == p.look.width && height == p.height
+    p.look.width = width
+    p.height = height
+    !same
+}
+
+/// Shows one file until a key leaves it. Answers which file to show next, by how far to move.
+priv fn Pager.view(mut p: Pager, mut d: Doc, mut i: kit.Input, tty: std.os.Fd, sig: std.sys.SignalWatcher) -> Option<bool> needs { World } fails { std.sys.IoError } {
+    let count: u64 = 0
+    let bracket: str = ""
+    while p.stop.is_none() {
+        // Fill the screen first when that needs no waiting.
+        if !p.slow && !p.reach(mut d, mut i, tty, sig, p.top + p.height)? && p.stop.is_some() { break }
+        // One block more, so that a short file shows its length from the start.
+        if !p.slow && !d.ended { d.load(mut i)? }
+        p.draw(d)?
+        let full: bool = d.ended || d.lines() > p.top + p.height
+        while p.keys.len() == 0 && p.stop.is_none() {
+            if p.wait(tty, sig, !full && p.slow, TICK)? {
+                d.load(mut i)?
+                break
+            }
+            if p.measure(tty)? {
+                p.skip = 0
+                break
+            }
+        }
+        let .Some(key) = take_key(mut p.keys) else { continue }
+        let name: str = if key is .Char { c } { c.clone() } else { "" }
+        if !bracket.is_empty() {
+            let next: bool = bracket == "]"
+            bracket = ""
+            if name == "f" { return .Some(next) }
+            continue
+        }
+        if kit.digits(name) {
+            count = std.num.min(count * 10 + (name.byte(0) - '0').to_u64(), 1000000000000)
+            p.note = ":$count"
+            continue
+        }
+        let n: u64 = std.num.max(count, 1)
+        let typed: bool = count > 0
+        count = 0
+        let page: u64 = std.num.max(p.height, 2) - 1
+        let ahead: u64 = if name == " " || name == "f" || (key is .PageDown) { page * n } else if name == "d" { std.num.max(p.height / 2, 1) } else if name == "j" || (key is .Down | .Enter) { n } else { 0 }
+        if ahead > 0 {
+            if p.reach(mut d, mut i, tty, sig, p.top + p.height + ahead)? { p.down(d, ahead) }
+            continue
+        }
+        if name == "q" || (key is .Stop) { return .None }
+        if name == "b" || (key is .PageUp) { p.up(d, page * n) }
+        if name == "u" { p.up(d, std.num.max(p.height / 2, 1)) }
+        if name == "k" || (key is .Up) { p.up(d, n) }
+        if name == "g" || (key is .Home) || (name == "G" && typed) {
+            if p.reach(mut d, mut i, tty, sig, n - 1 + p.height)? { p.go(d, n - 1) }
+        } else if name == "G" || (key is .End) {
+            if p.reach(mut d, mut i, tty, sig, std.u64.MAX)? { p.go(d, std.u64.MAX) }
+        }
+        if key is .Right { if p.look.chop { p.look.left += p.look.width / 2 } else { p.note = "use -S to scroll sideways" } }
+        if key is .Left { p.look.left = p.look.left.saturating_sub(p.look.width / 2) }
+        if name == "/" || name == "?" {
+            if p.prompt(tty, sig, name)? is .Some(text) {
+                if !text.is_empty() { p.want = text.clone() }
+                p.backwards = name == "?"
+                p.search(mut d, mut i, tty, sig, p.backwards, if p.backwards { p.top } else { p.top + if text.is_empty() { 1 } else { 0 } })?
+            }
+        }
+        if name == "n" || name == "N" {
+            let back: bool = p.backwards != (name == "N")
+            p.search(mut d, mut i, tty, sig, back, if back { p.top } else { p.top + 1 })?
+        }
+        if name == "]" || name == "[" { bracket = name.clone() }
+        if name == "h" { p.note = "space/b page  j/k line  g/G ends  /text search  n/N next  q quit" }
+    }
+    .None
+}
+
+/// Prints everything as it is, for when nobody is there to page.
+priv fn pass(files: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let code: u8 = 0
+    for f in files {
+        try {
+            let i: kit.Input = kit.Input.open(f)?
+            defer kit.Input.close(move i)
+            while i.block()? is .Some(s) { std.sys.Stdio.write_out(i.at(s))? }
+        } catch { e => { kit.report("bless", e)?; code = 1 } }
+    }
+    code
+}
+
+/// Opens file `f` and shows it; the answer is as for [[Pager.view]].
+priv fn Pager.open(mut p: Pager, f: str, title: str, short: bool, tty: std.os.Fd, sig: std.sys.SignalWatcher) -> Option<bool> needs { World } fails { std.sys.IoError } {
+    let i: kit.Input = kit.Input.open(f)?
+    defer kit.Input.close(move i)
+    p.title = title.clone()
+    p.top = 0
+    p.skip = 0
+    p.slow = false
+    if f == "-" {
+        // Waiting for a plain file is refused, which is how one is told from a pipe.
+        p.slow = (try std.sys.Poll.register(mut p.poll, 0, INPUT, std.sys.Interest.of(.Readable))) is .Ok(_)
+        if p.slow { std.sys.Poll.deregister(mut p.poll, 0)? }
+    }
+    let d: Doc = Doc { data: std.bytes.Bytes.new(), starts: [0], ended: false }
+    if short {
+        let _ = p.reach(mut d, mut i, tty, sig, p.height)?
+        if d.ended && p.at_end(d) {
+            std.sys.Stdio.write_out(std.bytes.of_str("\r\u{1b}[K"))?
+            // The terminal is in raw mode, where a newline alone does not return to the left edge.
+            let text: std.bytes.Bytes = std.bytes.Bytes.new()
+            for b in d.data.view_of() {
+                if b == '\n' { text.push_byte('\r') }
+                text.push_byte(b)
+            }
+            std.sys.Stdio.write_out(text.view_of())?
+            return .None
+        }
+    }
+    std.sys.Stdio.write_out(std.bytes.of_str("\u{1b}[?1049h\u{1b}[?25l"))?
+    let next: Result<Option<bool>, std.sys.IoError> = try p.view(mut d, mut i, tty, sig)
+    std.sys.Stdio.write_out(std.bytes.of_str("\u{1b}[?25h\u{1b}[?1049l"))?
+    next?
+}
+
+priv fn page(files: Vec<str>, a: Args, tty: std.os.Fd, sig: std.sys.SignalWatcher) -> u8 needs { World } fails { std.sys.IoError } {
+    let p: Pager = Pager {
+        look: Look { width: 80, chop: a.chop_long_lines, left: 0, numbers: a.line_numbers }, height: 23, top: 0, skip: 0, want: "",
+        backwards: false, note: "", title: "", keys: std.bytes.Bytes.new(), poll: std.sys.Poll.open()?, slow: false, stop: .None,
+    }
+    defer { let _ = (try std.sys.Poll.close(mut p.poll)).ok() }
+    std.sys.Poll.register_fd(mut p.poll, tty.borrow(), TTY, std.sys.Interest.of(.Readable))?
+    let _ = p.measure(tty)?
+    let k: u64 = 0
+    while true {
+        let name: str = if files[k] == "-" { "standard input" } else { files[k].clone() }
+        let title: str = if files.len() > 1 { "$name (${k + 1} of ${files.len()})" } else { name }
+        let .Some(next) = p.open(files[k], title, a.quit_if_one_screen && files.len() == 1, tty, sig)? else { break }
+        if next && k + 1 < files.len() { k += 1 } else if !next && k > 0 { k -= 1 } else { p.note = "no more files" }
+    }
+    p.stop ?? 0
+}
+
+priv fn run(a: Args) -> u8 needs { World } fails { std.sys.IoError } {
+    let files: Vec<str> = kit.inputs(a.files)
+    if a.files.len() == 0 && std.sys.Stdio.is_tty(0) { return kit.usage("bless", "expected a file, or text on standard input") }
+    if !std.sys.Stdio.is_tty(1) { return pass(files)? }
+    for f in files {
+        // Say so before taking over the screen.
+        if f != "-" {
+            if std.sys.Fs.stat(std.sys.Fs.resolve(f)?)?.kind is .Dir { fail std.sys.io(.IsDir, f) }
+            std.sys.Fs.close(std.sys.Fs.open(f, .Read)?)?
+        }
+    }
+    let tty: std.os.Fd = std.sys.Fs.open("/dev/tty", .ReadWrite)?
+    defer std.sys.Fs.close_quiet(move tty)
+    let sig: std.sys.SignalWatcher = std.sys.Signals.open([.Term, .Hup])?
+    defer { let _ = (try std.sys.Signals.close(move sig)).ok() }
+    let before: std.sys.TtyMode = std.sys.Tty.raw_mode(tty)?
+    defer { let _ = (try std.sys.Tty.restore(tty, before)).ok() }
+    page(files, a, tty, sig)?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bless", "bless 0.1.0") { a => kit.exit("bless", try run(a)) }
+    }
+}

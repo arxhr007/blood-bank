@@ -1,0 +1,65 @@
+/// How metadata reads: permission letters, owner names, padding.
+namespace files
+
+/// `text` with `with` in front until it is `width` columns wide.
+pub fn pad(text: str, width: u64, with: u8) -> str {
+    let out: str = ""
+    let fill: str = if with == '0' { "0" } else { " " }
+    for _ in std.num.min(std.text.str_width(text), width)..width { out.push(fill) }
+    out.push(text)
+    out
+}
+
+pub fn pad_end(text: str, width: u64) -> str {
+    let out: str = text.clone()
+    for _ in std.num.min(std.text.str_width(text), width)..width { out.push(" ") }
+    out
+}
+
+/// `v` in `base`, up to 16.
+pub fn radix(v: u64, base: u64) -> str {
+    let digits: str = "0123456789abcdef"
+    let text: str = if v == 0 { "0" } else { "" }
+    let left: u64 = v
+    while left > 0 {
+        text = "${digits[left % base..left % base + 1]}$text"
+        left = left / base
+    }
+    text
+}
+
+/// The ten letters `ls -l` starts with, such as `drwxr-xr-x`.
+pub fn mode_text(m: std.os.StatxBuf) -> str {
+    let out: str = match kind(m) { .File => "-", .Dir => "d", .Link => "l", .Fifo => "p", .Socket => "s", .Char => "c", .Block => "b" }
+    let p: u32 = perm(m)
+    for who in 0..3 {
+        let bits: u32 = (p >> ((2 - who) * 3).to_u32()) & 7u32
+        // Set-uid, set-gid and sticky share the letter of the run permission.
+        let extra: bool = (p >> (11 - who).to_u32()) & 1u32 == 1u32
+        out.push(if (bits & 4u32) != 0u32 { "r" } else { "-" })
+        out.push(if (bits & 2u32) != 0u32 { "w" } else { "-" })
+        let run: bool = (bits & 1u32) != 0u32
+        out.push(if extra { if who == 2 { if run { "t" } else { "T" } } else if run { "s" } else { "S" } } else if run { "x" } else { "-" })
+    }
+    out
+}
+
+pub struct Name { id: u32, name: str }
+
+/// The names and numbers in `/etc/passwd` or `/etc/group`; none when it cannot be read.
+pub fn names(path: str) -> Vec<Name> needs { std.sys.Fs } {
+    let out: Vec<Name> = []
+    let text: str = try { std.sys.Fs.read_text(path)? } catch { std.sys.IoError { .. } | std.Malformed { .. } => return out }
+    for line in text.lines() {
+        let f: Vec<str> = line.split(":").map { s => s.clone() }
+        if f.len() < 3 { continue }
+        let id: u64 = std.num.parse_u64(f[2]) ?? std.u64.MAX
+        if id < 4294967295 { out.push(Name { id: id.to_u32(), name: f[0].clone() }) }
+    }
+    out
+}
+
+pub fn name_of(all: Vec<Name>, id: u32) -> Option<str> {
+    for n in all { if n.id == id { return .Some(n.name.clone()) } }
+    .None
+}

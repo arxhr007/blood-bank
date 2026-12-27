@@ -1,0 +1,210 @@
+/// What `std.sys.Stat` leaves out: owners, blocks, access and creation times, device numbers.
+namespace files
+
+@target(os: "linux")
+pub shareable extern service Sys {
+    fn access(path: std.ffi.CStr, how: i32) -> i32 = "access";
+    fn chmod(path: std.ffi.CStr, mode: u32) -> i32 fails { std.os.Errno } = "chmod";
+    fn lchown(path: std.ffi.CStr, uid: u32, gid: u32) -> i32 fails { std.os.Errno } = "lchown";
+    fn mkfifo(path: std.ffi.CStr, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    fn statx(dir: i32, path: std.ffi.CStr, flags: i32, mask: u32, mut out: std.os.StatxBuf) -> i32 fails { std.os.Errno } = "statx";
+}
+
+priv const AT_FDCWD: i32 = -100
+priv const AT_SYMLINK_NOFOLLOW: i32 = 256
+/// The basic fields and the creation time.
+priv const MASK: u32 = 4095u32
+priv const W_OK: i32 = 2
+
+@derive(Copy, Eq)
+pub enum Kind { File, Dir, Link, Fifo, Socket, Char, Block }
+
+/// Metadata of `path`. `follow` answers for what a link points to, not the link.
+pub fn meta(path: str, follow: bool) -> std.os.StatxBuf needs { files.Sys } fails { std.sys.IoError } {
+    let out: std.os.StatxBuf = std.os.zero_statx()
+    if path.is_empty() { fail std.sys.io(.NotFound, path) }
+    try {
+        provide { std.mem.Arena } {
+            let _ = Sys.statx(AT_FDCWD, std.ffi.CStr.from_str(path)?, if follow { 0 } else { AT_SYMLINK_NOFOLLOW }, MASK, mut out)?
+        }
+    } catch {
+        std.os.Errno { code } => fail std.sys.io_of(code, path),
+        std.Malformed { .. } => fail std.sys.io(.Invalid, path),
+    }
+    out
+}
+
+/// Metadata of the entry `name` of the open folder `dir`, links not followed. Several times faster
+/// than [[meta]], for listing whole folders. `buf` is scratch space to reuse between calls.
+pub fn meta_in(dir: std.os.DirFd, name: str, mut buf: std.bytes.Bytes) -> std.os.StatxBuf needs { std.os.Libc } fails { std.os.Errno } {
+    let out: std.os.StatxBuf = std.os.zero_statx()
+    buf.clear()
+    buf.push_str(name)
+    buf.push_byte(0u8)
+    dir.statx_in(buf, 0, name.len(), AT_SYMLINK_NOFOLLOW, MASK, mut out)?
+    out
+}
+
+/// As [[meta]], or `None` when nothing is there.
+pub fn meta_if(path: str, follow: bool) -> Option<std.os.StatxBuf> needs { files.Sys } fails { std.sys.IoError } {
+    try { .Some(meta(path, follow)?) } catch { e => if e.kind is .NotFound { .None } else { fail e } }
+}
+
+pub fn kind(m: std.os.StatxBuf) -> Kind {
+    match m.mode.to_u32() & 0xF000u32 {
+        0x4000u32 => .Dir,
+        0xA000u32 => .Link,
+        0x1000u32 => .Fifo,
+        0xC000u32 => .Socket,
+        0x2000u32 => .Char,
+        0x6000u32 => .Block,
+        _ => .File,
+    }
+}
+
+pub fn perm(m: std.os.StatxBuf) -> u32 { m.mode.to_u32() & 4095u32 }
+
+/// Whether both describe the very same file, not merely equal ones.
+pub fn same(a: std.os.StatxBuf, b: std.os.StatxBuf) -> bool { a.ino == b.ino && a.dev() == b.dev() }
+
+/// Whether `e` says that a path leads nowhere: a part is missing, or links go in circles.
+priv fn nowhere(e: std.sys.IoError) -> bool { (e.kind is .NotFound | .NotDir) || e.kind == std.sys.io_of(std.os.ELOOP, "").kind }
+
+/// Whether `path` is a folder or a link to one.
+pub fn is_dir(path: str) -> bool needs { files.Sys } fails { std.sys.IoError } {
+    try { kind(meta(path, true)?) is .Dir } catch { e => if nowhere(e) { false } else { fail e } }
+}
+
+/// Sets the permission bits of `path` exactly, whatever the umask. Follows links.
+pub fn set_perm(path: str, mode: u32) needs { files.Sys } fails { std.sys.IoError } {
+    try {
+        provide { std.mem.Arena } { let _ = Sys.chmod(std.ffi.CStr.from_str(path)?, mode)? }
+    } catch {
+        std.os.Errno { code } => fail std.sys.io_of(code, path),
+        std.Malformed { .. } => fail std.sys.io(.Invalid, path),
+    }
+}
+
+pub fn make_pipe(path: str, mode: u32) needs { files.Sys } fails { std.sys.IoError } {
+    try {
+        provide { std.mem.Arena } { let _ = Sys.mkfifo(std.ffi.CStr.from_str(path)?, mode)? }
+    } catch {
+        std.os.Errno { code } => fail std.sys.io_of(code, path),
+        std.Malformed { .. } => fail std.sys.io(.Invalid, path),
+    }
+}
+
+/// Tries to give `path` the owner and group of `m`; `false` when the system refuses.
+pub fn set_owner(path: str, m: std.os.StatxBuf) -> bool needs { files.Sys } {
+    try {
+        provide { std.mem.Arena } { let _ = Sys.lchown(std.ffi.CStr.from_str(path)?, m.uid, m.gid)? }
+        true
+    } catch {
+        std.os.Errno { .. } | std.Malformed { .. } => false,
+    }
+}
+
+/// Whether `path` is something other than a link that this user may not write to.
+pub fn read_only(path: str, m: std.os.StatxBuf) -> bool needs { files.Sys } {
+    if kind(m) is .Link { return false }
+    try { provide { std.mem.Arena } { Sys.access(std.ffi.CStr.from_str(path)?, W_OK) != 0 } } catch { std.Malformed { .. } => false }
+}
+
+pub fn stamp(sec: i64, nsec: u32) -> std.time.Timestamp { std.time.Timestamp { ns: sec * 1000000000 + nsec.to_i64() } }
+
+/// Asks on standard error and reads the answer from standard input. Anything but `y` is no.
+/// `pending` keeps input read past this answer, for the next question.
+pub fn ask(question: str, mut pending: std.bytes.Bytes) -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_err_bytes(std.bytes.of_str("$question "))?
+    while true {
+        let end: u64 = std.bytes.find_byte(pending.view_of(), 0, pending.len(), '\n')
+        let more: bool = end == pending.len() && std.sys.Stdio.read_in(mut pending)? > 0
+        if more { continue }
+        let yes: bool = pending.len() > 0 && (pending.view_of()[0] == 'y' || pending.view_of()[0] == 'Y')
+        pending.consume(std.num.min(end + 1, pending.len()))
+        return yes
+    }
+    false
+}
+
+/// `path` without the slashes at its end; the root stays `/`.
+pub fn bare(path: str) -> str {
+    let end: u64 = path.len()
+    while end > 1 && path.byte(end - 1) == '/' { end -= 1 }
+    path[0..end].clone()
+}
+
+/// The last part of `path`, ignoring slashes at its end. `.` and `..` are parts like any other
+/// here (`std.path.file_name` has no answer for them), since callers must refuse them.
+pub fn leaf(path: str) -> str {
+    let b: str = bare(path)
+    let from: u64 = b.len()
+    while from > 0 && b.byte(from - 1) != '/' { from -= 1 }
+    if from == b.len() { b } else { b[from..b.len()].clone() }
+}
+
+/// The folder `path` is in; the root is in itself.
+pub fn parent(path: str) -> str {
+    let b: str = bare(path)
+    let name: str = leaf(b)
+    if name == b { return if b == "/" { b } else { "." } }
+    bare(b[0..b.len() - name.len()].clone())
+}
+
+/// Refuses `link/`: the slash makes the system act on the folder behind the link, which is never
+/// what someone removing or moving the link expects.
+pub fn refuse_link_slash(path: str) needs { files.Sys } fails { std.sys.IoError } {
+    if path.len() < 2 || path.byte(path.len() - 1) != '/' { return }
+    if meta_if(bare(path), false)? is .Some(m) {
+        if kind(m) is .Link { fail std.sys.io(.NotDir, path) }
+    }
+}
+
+/// A name beside `path` for something being prepared, which is then renamed over it.
+pub fn beside(path: str) -> str needs { files.Sys, std.sys.Fs } {
+    let (pid, n): (i32, u64) = std.sys.Fs.temp_seed(leaf(path))
+    std.path.join(parent(path), ".blood-bank-$pid-$n.tmp")
+}
+
+/// Where each source goes: into `dest` when that is a folder, otherwise to `dest` itself.
+pub fn goal(from: str, dest: str, into: bool) -> str {
+    if !into { return dest.clone() }
+    let name: str = leaf(from)
+    if name == "." || name == ".." || name == "/" { return dest.clone() }
+    std.path.join(dest, name)
+}
+
+/// Splits operands into sources and destination, honouring `-t` and `-T`; an `Err` says what is wrong.
+pub fn operands(paths: Vec<str>, folder: Option<str>, exact: bool) -> Result<(Vec<str>, str, bool), str> needs { files.Sys } fails { std.sys.IoError } {
+    if folder is .Some(d) {
+        if exact { return .Err("-t and -T cannot be used together") }
+        if paths.len() == 0 { return .Err("expected files") }
+        if !is_dir(d)? { return .Err("target '$d' is not a folder") }
+        return .Ok((paths.clone(), d.clone(), true))
+    }
+    if paths.len() < 2 { return .Err("expected a source and a destination") }
+    let dest: str = paths[paths.len() - 1].clone()
+    let from: Vec<str> = []
+    for i in 0..paths.len() - 1 { from.push(paths[i].clone()) }
+    let into: bool = !exact && is_dir(dest)?
+    if from.len() > 1 && !into { return .Err(if exact { "-T takes one source and one destination" } else { "target '$dest' is not a folder" }) }
+    .Ok((from, dest, into))
+}
+
+/// The full path of `path`, any part of which may be missing. Resolves one part at a time, so `..` after a missing part simply undoes it.
+pub fn loose(path: str) -> str needs { files.Sys, std.sys.Fs } fails { std.sys.IoError } {
+    let at: str = if path.starts_with("/") { "/" } else { std.sys.Fs.resolve(".")? }
+    for part in path.split("/") {
+        if part.is_empty() || part == "." { continue }
+        if part == ".." {
+            at = parent(at)
+            continue
+        }
+        let next: str = std.path.join(at, part)
+        at = try { std.sys.Fs.resolve(next)? } catch { 
+            // A loop of links leads nowhere, just like a missing part.
+            e => if nowhere(e) { next } else { fail e },
+        }
+    }
+    at
+}

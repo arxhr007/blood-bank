@@ -1,0 +1,10 @@
+/// `bless`: reads text a screen at a time, like `less`.
+Package {
+    name: "bless"
+    src: "."
+    entry: "bless.main"
+    version: "0.1.0"
+    // Watching for signals, so the terminal is put right when it is told to stop, counts as `.Process`.
+    caps: [.Env, .Fs, .Process, .Stdio, .Tty]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

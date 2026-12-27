@@ -1,0 +1,256 @@
+/// The copy engine behind `bcp`, and behind `bmv` between file systems.
+namespace files
+
+@derive(Copy, Eq)
+pub enum Clash { Replace, Keep, Ask }
+
+pub struct Copier {
+    pub tool: str,
+    pub recursive: bool,
+    /// Keep permissions, times and, where allowed, owners.
+    pub preserve: bool,
+    /// Replace a target that cannot be opened for writing.
+    pub force: bool,
+    /// Skip a target that is as new as its source.
+    pub update: bool,
+    pub clash: Clash,
+    pub verbose: bool,
+    /// Something was not copied.
+    pub failed: bool,
+    priv answers: std.bytes.Bytes,
+    priv made: Set<str>,
+    /// The top folder being created, so a copy never descends into its own output.
+    priv output: Option<std.os.StatxBuf>,
+}
+
+/// A copier for single files that keeps nothing but their content and permissions.
+pub fn Copier.new(tool: str, clash: Clash) -> Copier {
+    Copier {
+        tool: tool.clone(), recursive: false, preserve: false, force: false, update: false, clash, verbose: false, failed: false,
+        answers: std.bytes.Bytes.new(), made: Set.new<str>(), output: .None,
+    }
+}
+
+priv const CHUNK: u64 = 262144
+priv const HOLE: u64 = 4096
+
+pub fn Copier.complain(mut c: Copier, text: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("${c.tool}: $text")
+    c.failed = true
+}
+
+/// Whether to go ahead over what already stands at `to`. Prints the reason when it is a problem.
+pub fn Copier.may_replace(mut c: Copier, from: str, src: std.os.StatxBuf, to: str, old: std.os.StatxBuf) -> bool
+    needs { files.Sys, std.sys.Stdio } fails { std.sys.IoError } {
+    if c.clash is .Keep { return false }
+    // A link put over the very file it points to would leave a link to itself, and no file.
+    let real: std.os.StatxBuf = if kind(src) is .Link { try { meta(from, true)? } catch { std.sys.IoError { .. } => src } } else { src }
+    if same(src, old) || same(real, old) {
+        c.complain("'$from' and '$to' are the same file")
+        return false
+    }
+    if c.made.contains(to) {
+        c.complain("not overwriting '$to', which this command just created, with '$from'")
+        return false
+    }
+    if c.update && !older(old, src) { return false }
+    match c.clash {
+        .Replace => true,
+        .Keep => false,
+        .Ask => ask("${c.tool}: overwrite '$to'?", mut c.answers)?,
+    }
+}
+
+pub fn older(a: std.os.StatxBuf, b: std.os.StatxBuf) -> bool { stamp(a.mtime_sec, a.mtime_nsec).ns < stamp(b.mtime_sec, b.mtime_nsec).ns }
+
+/// Remembers a finished target and names it under `-v`.
+pub fn Copier.done(mut c: Copier, what: str, from: str, to: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = c.made.insert(to.clone())
+    if c.verbose { std.sys.Stdio.write_out(std.bytes.of_str("$what'$from' -> '$to'\n"))? }
+}
+
+/// Copies one operand. Problems are printed and set `failed`; the rest still gets copied.
+pub fn Copier.take(mut c: Copier, from: str, to: str) needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    c.output = .None
+    let m: std.os.StatxBuf = meta(from, !c.recursive)?
+    if kind(m) is .Dir {
+        if !c.recursive {
+            c.complain("'$from' is a folder; use -r to copy it")
+            return
+        }
+        if std.path.is_under_in(.Posix, std.sys.Fs.resolve(to)?, std.sys.Fs.resolve(from)?) {
+            c.complain("cannot copy folder '$from' into itself, '$to'")
+            return
+        }
+    }
+    c.entry(from, m, to, true)?
+}
+
+/// As [[Copier.take]] for anything met on the way, turning a failure into a printed problem.
+priv fn Copier.nested(mut c: Copier, from: str, to: str) needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    try {
+        let m: std.os.StatxBuf = meta(from, false)?
+        c.entry(from, m, to, false)?
+    } catch {
+        e => {
+            if e.kind is .BrokenPipe { fail e }
+            c.complain("$e")
+        },
+    }
+}
+
+priv fn Copier.entry(mut c: Copier, from: str, m: std.os.StatxBuf, to: str, top: bool) needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    match kind(m) {
+        .Dir => c.folder(from, m, to, top)?,
+        .Link => c.link(from, m, to)?,
+        .File => c.file(from, m, to)?,
+        .Fifo => if c.recursive { c.pipe(from, m, to)? } else { c.file(from, m, to)? },
+        _ => if c.recursive { c.complain("'$from' is a device or socket; not copied") } else { c.file(from, m, to)? },
+    }
+}
+
+priv fn Copier.folder(mut c: Copier, from: str, m: std.os.StatxBuf, to: str, top: bool) needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if c.output is .Some(o) {
+        if same(o, m) { return }
+    }
+    let there: bool = false
+    if meta_if(to, top)? is .Some(old) {
+        if !(kind(old) is .Dir) {
+            c.complain("cannot replace '$to', which is not a folder, with folder '$from'")
+            return
+        }
+        there = true
+    }
+    // Read first: what cannot be read should not leave an empty folder that looks like a copy.
+    let found: std.os.DirListing = std.sys.Fs.list_lossless(from)?
+    if !there { std.sys.Fs.create_dir_mode(to, (perm(m) & 511u32) | 448u32)? }
+    if c.output is .None { c.output = .Some(meta(to, true)?) }
+    if !there { c.done("", from, to)? }
+    if found.invalid.len() > 0 {
+        c.complain("'$from' holds ${found.invalid.len()} names that are not valid UTF-8; those were not copied")
+    }
+    for e in found.entries { c.nested(std.path.join(from, e.name), std.path.join(to, e.name))? }
+    if c.preserve {
+        c.keep_details(m, to)?
+    } else if !there && (perm(m) & 448u32) != 448u32 {
+        // It needed all owner bits while it was being filled.
+        set_perm(to, perm(meta(to, true)?) & perm(m))?
+    }
+}
+
+/// Owner, then permissions (changing the owner clears set-uid), then times.
+priv fn Copier.keep_details(c: Copier, m: std.os.StatxBuf, to: str) needs { files.Sys, std.sys.Fs } fails { std.sys.IoError } {
+    let owned: bool = set_owner(to, m)
+    set_perm(to, if owned { perm(m) } else { perm(m) & 511u32 })?
+    std.sys.Fs.set_times(to, .At { value: stamp(m.atime_sec, m.atime_nsec) }, .At { value: stamp(m.mtime_sec, m.mtime_nsec) })?
+}
+
+/// Where to make a new link or pipe: at `to` when nothing is there, beside it when it may be
+/// replaced, `None` when it may not.
+priv fn Copier.place(mut c: Copier, from: str, m: std.os.StatxBuf, to: str) -> Option<str> needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let .Some(old) = meta_if(to, false)? else { return .Some(to.clone()) }
+    if c.update && !older(old, m) { return .None }
+    if kind(old) is .Dir {
+        c.complain("cannot replace folder '$to' with '$from'")
+        return .None
+    }
+    if c.may_replace(from, m, to, old)? { .Some(beside(to)) } else { .None }
+}
+
+priv fn Copier.link(mut c: Copier, from: str, m: std.os.StatxBuf, to: str) needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let text: str = std.sys.Fs.read_link(from)?
+    let .Some(place) = c.place(from, m, to)? else { return }
+    std.sys.Fs.symlink(text, place)?
+    if c.preserve {
+        let _ = set_owner(place, m)
+        std.sys.Fs.set_times_nofollow(place, .At { value: stamp(m.atime_sec, m.atime_nsec) }, .At { value: stamp(m.mtime_sec, m.mtime_nsec) })?
+    }
+    if place != to { std.sys.Fs.rename(place, to)? }
+    c.done("", from, to)?
+}
+
+priv fn Copier.pipe(mut c: Copier, from: str, m: std.os.StatxBuf, to: str) needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let .Some(place) = c.place(from, m, to)? else { return }
+    make_pipe(place, perm(m) & 511u32)?
+    if c.preserve { c.keep_details(m, place)? }
+    if place != to { std.sys.Fs.rename(place, to)? }
+    c.done("", from, to)?
+}
+
+priv fn Copier.file(mut c: Copier, from: str, m: std.os.StatxBuf, to: str) needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let there: bool = false
+    let plain: bool = true
+    if meta_if(to, false)? is .Some(entry) {
+        let old: std.os.StatxBuf = entry
+        if kind(entry) is .Link {
+            let .Some(target) = meta_if(to, true)? else {
+                c.complain("not writing through '$to', a link to nothing")
+                return
+            }
+            old = target
+        }
+        if c.update && !older(old, m) { return }
+        if kind(old) is .Dir {
+            c.complain("cannot replace folder '$to' with '$from'")
+            return
+        }
+        if !c.may_replace(from, m, to, old)? { return }
+        there = true
+        plain = kind(old) is .File
+    }
+    // The source opens first, so a source that cannot be read never empties the target.
+    let src: std.os.Fd = std.sys.Fs.open(from, .Read)?
+    defer std.sys.Fs.close_quiet(move src)
+    if there && c.force && read_only(to, m) {
+        std.sys.Fs.remove(to)?
+        there = false
+    }
+    let dst: std.os.Fd = if there { std.sys.Fs.open(to, .Truncate)? } else {
+        std.sys.Fs.open_mode_os(std.path.OsPath.from_str(to), .CreateNew, perm(m) & 511u32)?
+    }
+    let sparse: bool = kind(m) is .File && m.blocks * 512 < m.size && plain
+    let wrote: Result<(), std.sys.IoError> = try copy_bytes(src, dst, sparse)
+    let closed: Result<(), std.sys.IoError> = try std.sys.Fs.close(move dst)
+    for r in [wrote, closed] {
+        if r is .Err(e) {
+            // Half a file must not pass for a whole one.
+            if !there { std.sys.Fs.remove(to)? }
+            fail std.sys.io(e.kind, to)
+        }
+    }
+    if c.preserve { c.keep_details(m, to)? }
+    c.done("", from, to)?
+}
+
+priv fn zeros(d: [u8]) -> bool {
+    for b in d { if b != 0u8 { return false } }
+    true
+}
+
+/// Copies until the end of `src`, whatever size it claimed. `sparse` leaves runs of zeros unwritten.
+priv fn copy_bytes(src: std.os.Fd, dst: std.os.Fd, sparse: bool) needs { files.Sys, std.sys.Fs } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = std.bytes.Bytes.new()
+    let at: u64 = 0
+    while true {
+        d.clear()
+        let got: u64 = std.sys.Fs.read_some_max(src, mut d, CHUNK)?
+        if got == 0 { break }
+        if !sparse {
+            std.sys.Fs.write_all(dst, d.view_of())?
+            continue
+        }
+        let i: u64 = 0
+        while i < got {
+            let end: u64 = std.num.min(i + HOLE, got)
+            if !zeros(d.view_range(i, end)) { let _ = std.sys.Fs.write_at(dst, at + i, d.view_range(i, end))? }
+            i = end
+        }
+        at += got
+    }
+    if sparse { std.sys.Fs.truncate(dst, at)? }
+}
+
+/// Asks a question of the caller's own, sharing the answers typed ahead.
+pub fn Copier.confirm(mut c: Copier, question: str) -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    ask(question, mut c.answers)?
+}

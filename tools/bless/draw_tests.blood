@@ -1,0 +1,45 @@
+namespace bless
+
+priv fn lay(text: str, width: u64, chop: bool, left: u64) -> Vec<str> {
+    rows(std.bytes.of_str(text), Look { width, chop, left, numbers: false }, 1, [])
+}
+
+test "long lines fold, or are cut" {
+    assert lay("abcdef", 4, false, 0) == ["abcd", "ef"]
+    assert lay("abcd", 4, false, 0) == ["abcd"]
+    assert lay("", 4, false, 0) == [""]
+    assert lay("abcdef", 4, true, 0) == ["abcd"]
+    assert lay("abcdef", 4, true, 3) == ["def"]
+    assert lay("日本語", 5, false, 0) == ["日本", "語"]
+}
+
+test "control characters and bad bytes cannot reach the terminal" {
+    assert lay("a\u{1b}]0;x\u{7}", 20, false, 0) == ["a^[]0;x^G"]
+    assert lay("\u{1b}[2J\u{9b}2J", 20, false, 0) == ["^[[2J<C2><9B>2J"]
+    assert rows([255u8, 65u8], Look { width: 9, chop: false, left: 0, numbers: false }, 1, []) == ["<FF>A"]
+}
+
+test "colours pass and carry over to the next row" {
+    assert lay("\u{1b}[31mabcd\u{1b}[0me", 3, false, 0) == ["\u{1b}[31mabc\u{1b}[0m", "\u{1b}[31md\u{1b}[0me"]
+}
+
+test "tabs stop at every eighth column" {
+    assert lay("a\tb", 20, false, 0) == ["a       b"]
+}
+
+test "matches ignore case unless the search has capitals" {
+    assert find(b"Error error", "error") == [Hit { from: 0, to: 5 }, Hit { from: 6, to: 11 }]
+    assert find(b"Error error", "Error") == [Hit { from: 0, to: 5 }]
+    assert find(b"abc", "").len() == 0
+}
+
+test "keys, one at a time" {
+    let b: std.bytes.Bytes = std.bytes.Bytes.new()
+    b.push_str("\u{1b}[5~é\u{1b}[Aq\u{1b}")
+    assert take_key(mut b) == .Some(.PageUp)
+    assert take_key(mut b) == .Some(.Char { c: "é" })
+    assert take_key(mut b) == .Some(.Up)
+    assert take_key(mut b) == .Some(.Char { c: "q" })
+    assert take_key(mut b) == .Some(.Escape)
+    assert take_key(mut b) == .None
+}

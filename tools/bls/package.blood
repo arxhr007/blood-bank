@@ -1,0 +1,14 @@
+/// `bls`: lists folders, like `ls`.
+Package {
+    name: "bls"
+    src: "."
+    entry: "bls.main"
+    version: "0.1.0"
+    caps: [.Clock, .Env, .Fs, .Stdio]
+    // Asking for the terminal width goes through `std.os.Libc`; no C code or symbols of our own.
+    ffi: Ffi {}
+    deps: [
+        Dep { name: "files", caps: [.Fs, .Stdio], allow_ffi: true },
+        Dep { name: "kit", caps: [.Fs, .Stdio] },
+    ]
+}

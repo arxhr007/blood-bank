@@ -1,0 +1,93 @@
+/// `bmv`: moves and renames files and folders.
+namespace bmv
+
+@derive(cli.Command)
+@cli.Command(name: "bmv", about: "Move or rename files and folders", after_help: "Between file systems it copies everything first and removes the source only if all of it arrived.")
+priv struct Args {
+    @cli.Command(short: "n", help: "never replace a file") priv no_clobber: bool,
+    @cli.Command(short: "i", help: "ask before replacing a file") priv interactive: bool,
+    @cli.Command(short: "f", help: "do not ask before replacing a read-only file") priv force: bool,
+    @cli.Command(short: "u", help: "replace only files older than their source") priv update: bool,
+    @cli.Command(short: "v", help: "print each move") priv verbose: bool,
+    @cli.Command(short: "t", value_name: "DIR", help: "move everything into DIR") priv target_directory: Option<str>,
+    @cli.Command(short: "T", help: "treat DEST as a file name even if it is a folder") priv no_target_directory: bool,
+    @cli.Command(positional: true, value_name: "PATH", help: "sources, then the destination") priv paths: Vec<str>,
+}
+
+priv fn move_one(from: str, to: str, a: Args, mut c: files.Copier) needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let name: str = files.leaf(from)
+    if name == "." || name == ".." || name == "/" { fail std.sys.io(.Invalid, from) }
+    files.refuse_link_slash(from)?
+    let src: std.os.StatxBuf = files.meta(from, false)?
+    if files.meta_if(to, false)? is .Some(old) {
+        if a.update && !(files.kind(src) is .Dir) && !files.same(src, old) && !files.older(old, src) { return }
+        let both: bool = files.kind(src) is .Dir && files.kind(old) is .Dir
+        if !both && (files.kind(src) is .Dir || files.kind(old) is .Dir) {
+            c.complain("cannot replace '$to' with '$from': one is a folder, the other is not")
+            return
+        }
+        if a.no_clobber {
+            c.complain("not replacing '$to'")
+            return
+        }
+        if !c.may_replace(from, src, to, old)? { return }
+        if !a.force && c.clash is .Replace && std.sys.Stdio.is_tty(0) && files.read_only(to, old) {
+            if !c.confirm("bmv: replace read-only '$to'?")? { return }
+        }
+    }
+    try { std.sys.Fs.rename(from, to)? } catch {
+        e => {
+            if !(e.kind is .Other { code: 18 }) { fail e }
+            if !carry(from, to, src, mut c)? { return }
+        },
+    }
+    c.done("renamed ", from, to)?
+}
+
+/// Moves to another file system. Everything is copied under a temporary name, so `to` only ever
+/// holds the old thing or all of the new one. Answers whether the move happened.
+priv fn carry(from: str, to: str, src: std.os.StatxBuf, mut c: files.Copier) -> bool needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if files.kind(src) is .Dir && std.path.is_under_in(.Posix, std.sys.Fs.resolve(to)?, std.sys.Fs.resolve(from)?) {
+        c.complain("cannot move folder '$from' into itself, '$to'")
+        return false
+    }
+    let temp: str = files.beside(to)
+    let copier: files.Copier = files.Copier.new("bmv", .Replace)
+    copier.recursive = true
+    copier.preserve = true
+    let trouble: Option<std.sys.IoError> = .None
+    try { copier.take(from, temp)? } catch { e => trouble = .Some(e.clone()) }
+    if trouble is .None && !copier.failed {
+        try { std.sys.Fs.rename(temp, to)? } catch { e => trouble = .Some(e.clone()) }
+        if trouble is .None {
+            // The copy is in place; a failure from here on leaves two copies, never none.
+            std.sys.Fs.remove_tree(from)?
+            return true
+        }
+    }
+    if trouble is .Some(e) { std.sys.Stdio.eprintln("bmv: $e") }
+    std.sys.Fs.remove_tree(temp)?
+    c.complain("'$from' was not moved; it is untouched")
+    false
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let (sources, dest, into): (Vec<str>, str, bool) = match files.operands(a.paths, a.target_directory, a.no_target_directory)? {
+        .Ok(o) => o.clone(),
+        .Err(why) => return kit.usage("bmv", why),
+    }
+    let clash: files.Clash = if a.interactive { .Ask } else { .Replace }
+    let c: files.Copier = files.Copier.new("bmv", clash)
+    c.update = a.update
+    c.verbose = a.verbose
+    for s in sources {
+        try { move_one(s, files.goal(s, dest, into), a, mut c)? } catch { e => { kit.report("bmv", e)?; c.failed = true } }
+    }
+    if c.failed { 1 } else { 0 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bmv", "bmv 0.1.0") { a => kit.exit("bmv", try run(a)) }
+    }
+}

@@ -1,0 +1,42 @@
+/// `brealpath`: full paths with links and dots resolved.
+namespace brealpath
+
+@derive(cli.Command)
+@cli.Command(name: "brealpath", about: "Print the full path of files, with links resolved", after_help: "By default only the last part of a path may be missing.")
+priv struct Args {
+    @cli.Command(short: "e", help: "every part must exist") priv canonicalize_existing: bool,
+    @cli.Command(short: "m", help: "any part may be missing") priv canonicalize_missing: bool,
+    @cli.Command(value_name: "DIR", help: "print paths relative to DIR") priv relative_to: Option<str>,
+    @cli.Command(short: "z", help: "end each path with NUL, not newline") priv zero: bool,
+    @cli.Command(positional: true, value_name: "PATH", help: "paths to resolve") priv paths: Vec<str>,
+}
+
+priv fn full(path: str, a: Args) -> str needs { files.Sys, std.sys.Fs } fails { std.sys.IoError } {
+    if path.is_empty() { fail std.sys.io(.NotFound, path) }
+    if a.canonicalize_missing { return files.loose(path)? }
+    let r: str = std.sys.Fs.resolve(path)?
+    // In `x/.` the last part is the dot, so `x` is one that has to exist.
+    if a.canonicalize_existing || files.leaf(path) == "." { let _ = files.meta(r, true)? } else if !files.is_dir(files.parent(r))? { fail std.sys.io(.NotFound, path) }
+    r
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.paths.len() == 0 { return kit.usage("brealpath", "expected a path") }
+    let base: Option<str> = .None
+    if a.relative_to is .Some(d) { base = .Some(full(d, a)?) }
+    let code: u8 = 0
+    for p in a.paths {
+        try {
+            let r: str = full(p, a)?
+            if base is .Some(b) { r = std.path.relative(b, r) }
+            std.sys.Stdio.write_out(std.bytes.of_str("$r${if a.zero { "\0" } else { "\n" }}"))?
+        } catch { e => { kit.report("brealpath", e)?; code = 1 } }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("brealpath", "brealpath 0.1.0") { a => kit.exit("brealpath", try run(a)) }
+    }
+}

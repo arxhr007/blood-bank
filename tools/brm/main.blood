@@ -1,0 +1,62 @@
+/// `brm`: removes files and folders.
+namespace brm
+
+@derive(cli.Command)
+@cli.Command(name: "brm", about: "Remove files, and folders with -r", after_help: "Links are removed, never what they point to. There is no undo.")
+priv struct Args {
+    @cli.Command(short: "r", help: "remove folders and everything in them") priv recursive: bool,
+    @cli.Command(short: "R", long: "Recursive", help: "same as -r") priv recursive_too: bool,
+    @cli.Command(short: "d", help: "remove empty folders") priv dir: bool,
+    @cli.Command(short: "f", help: "ignore what is missing and never ask") priv force: bool,
+    @cli.Command(short: "i", help: "ask before removing each PATH") priv interactive: bool,
+    @cli.Command(short: "v", help: "print each PATH removed") priv verbose: bool,
+    @cli.Command(positional: true, value_name: "PATH", help: "what to remove") priv paths: Vec<str>,
+}
+
+priv fn remove(path: str, a: Args, mut answers: std.bytes.Bytes) -> bool needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    files.refuse_link_slash(path)?
+    let found: Option<std.os.StatxBuf> = try { .Some(files.meta(path, false)?) } catch {
+        e => if a.force && (e.kind is .NotFound | .NotDir) { .None } else { fail e },
+    }
+    let .Some(m) = found else { return true }
+    let name: str = files.leaf(path)
+    if name == "." || name == ".." {
+        std.sys.Stdio.eprintln("brm: refusing to remove '.' or '..': '$path'")
+        return false
+    }
+    if files.same(m, files.meta("/", true)?) {
+        std.sys.Stdio.eprintln("brm: refusing to remove the root folder: '$path'")
+        return false
+    }
+    let folder: bool = files.kind(m) is .Dir
+    let tree: bool = a.recursive || a.recursive_too
+    if folder && !tree && !a.dir {
+        std.sys.Stdio.eprintln("brm: '$path' is a folder; use -r to remove it and everything in it")
+        return false
+    }
+    let what: str = if folder && tree { "folder '$path' and everything in it" } else { "'$path'" }
+    if a.interactive && !a.force {
+        if !files.ask("brm: remove $what?", mut answers)? { return true }
+    } else if !a.force && std.sys.Stdio.is_tty(0) && files.read_only(path, m) {
+        if !files.ask("brm: remove read-only $what?", mut answers)? { return true }
+    }
+    if folder && tree { std.sys.Fs.remove_tree(path)? } else { std.sys.Fs.remove(path)? }
+    if a.verbose { std.sys.Stdio.write_out(std.bytes.of_str("removed '$path'\n"))? }
+    true
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.paths.len() == 0 && !a.force { return kit.usage("brm", "expected something to remove") }
+    let answers: std.bytes.Bytes = std.bytes.Bytes.new()
+    let code: u8 = 0
+    for p in a.paths {
+        try { if !remove(p, a, mut answers)? { code = 1 } } catch { e => { kit.report("brm", e)?; code = 1 } }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("brm", "brm 0.1.0") { a => kit.exit("brm", try run(a)) }
+    }
+}

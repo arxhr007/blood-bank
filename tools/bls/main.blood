@@ -1,0 +1,254 @@
+/// `bls`: lists folders. Names sort as bytes, like GNU `ls` under `LC_ALL=C`.
+namespace bls
+
+@derive(cli.Command)
+@cli.Command(name: "bls", about: "List files and folders", after_help: "On a terminal, names are in columns and coloured, and control characters in them show as '?'.")
+priv struct Args {
+    @cli.Command(short: "a", help: "show names that start with a dot") priv all: bool,
+    @cli.Command(short: "A", help: "as -a, without . and ..") priv almost_all: bool,
+    @cli.Command(short: "l", help: "show permissions, owner, size and time") priv long: bool,
+    @cli.Command(short: "h", help: "with -l, sizes such as 1.5K") priv human_readable: bool,
+    @cli.Command(short: "1", long: "one", help: "one name on each line") priv one: bool,
+    @cli.Command(short: "d", help: "show folders themselves, not what is in them") priv directory: bool,
+    @cli.Command(short: "F", help: "mark folders /, links @, programs *, pipes | and sockets =") priv classify: bool,
+    @cli.Command(short: "i", help: "show inode numbers") priv inode: bool,
+    @cli.Command(short: "R", help: "list folders inside folders too") priv recursive: bool,
+    @cli.Command(short: "r", help: "reverse the order") priv reverse: bool,
+    @cli.Command(short: "S", help: "largest first") priv size: bool,
+    @cli.Command(short: "t", help: "newest first") priv time: bool,
+    @cli.Command(value_name: "WHEN", help: "auto (default), always or never") priv color: Option<str>,
+    @cli.Command(positional: true, value_name: "PATH", help: "what to list (default: the current folder)") priv paths: Vec<str>,
+}
+
+priv struct Item { name: str, path: str, m: std.os.StatxBuf }
+
+/// Everything about how to print, worked out once.
+priv struct View { a: Args, tty: bool, color: bool, width: u64, now: i64, users: Vec<files.Name>, groups: Vec<files.Name>, code: u8 }
+
+/// A size in at most four characters, rounded up as `ls -h` does.
+pub fn human(n: u64) -> str {
+    if n < 1024 { return "$n" }
+    let units: str = "KMGTPE"
+    let u: u64 = 0
+    let unit: u64 = 1024
+    while u < 5 && n.saturating_add(unit - 1) / unit >= 1024 {
+        unit *= 1024
+        u += 1
+    }
+    // Tenths, rounded up without overflowing for sizes near the limit.
+    let tenths: u64 = n / unit * 10 + ((n % unit) / 1024 * 10240 + (n % unit) % 1024 * 10 + unit - 1) / unit
+    if tenths < 100 { "${tenths / 10}.${tenths % 10}${units[u..u + 1]}" } else { "${(tenths + 9) / 10}${units[u..u + 1]}" }
+}
+
+priv fn order(mut items: Vec<Item>, a: Args) {
+    items.sort_by { (x: Item, y: Item) -> std.Ordering =>
+        let first: std.Ordering = if a.size { y.m.size.cmp(x.m.size) } else if a.time {
+            files.stamp(y.m.mtime_sec, y.m.mtime_nsec).ns.cmp(files.stamp(x.m.mtime_sec, x.m.mtime_nsec).ns)
+        } else { .Equal }
+        if first is .Equal { x.name.cmp(y.name) } else { first }
+    }
+    if a.reverse { items.reverse() }
+}
+
+priv fn mark(m: std.os.StatxBuf) -> str {
+    match files.kind(m) {
+        .Dir => "/",
+        .Link => "@",
+        .Fifo => "|",
+        .Socket => "=",
+        .File => if (files.perm(m) & 73u32) != 0u32 { "*" } else { "" },
+        _ => "",
+    }
+}
+
+/// The name as printed, without colour. A file name must not be able to send terminal commands.
+priv fn shown(name: str, v: View) -> str {
+    if !v.tty { return name.clone() }
+    let out: str = ""
+    for c in name.chars() { if c < 32 || (c >= 127 && c < 160) { out.push("?") } else { out.push_char(c) } }
+    out
+}
+
+priv fn painted(name: str, m: std.os.StatxBuf, v: View) -> str {
+    let text: str = shown(name, v)
+    let code: str = match files.kind(m) {
+        .Dir => "34;1",
+        .Link => "36;1",
+        .Fifo => "33",
+        .Socket => "35;1",
+        .Char | .Block => "33;1",
+        .File => if (files.perm(m) & 73u32) != 0u32 { "32;1" } else { "" },
+    }
+    if v.color && !code.is_empty() { "\u{1b}[${code}m$text\u{1b}[0m" } else { text }
+}
+
+priv fn date(m: std.os.StatxBuf, v: View) -> str needs { std.sys.Clock } fails { std.sys.IoError } {
+    let t: std.time.Timestamp = files.stamp(m.mtime_sec, m.mtime_nsec)
+    // Half a year back or in the future, the year says more than the time of day.
+    // A file written since the start only looks like the future, so read the clock again.
+    let now: i64 = if m.mtime_sec > v.now { std.sys.Clock.wall().ns / 1000000000 } else { v.now }
+    let recent: bool = m.mtime_sec <= now && m.mtime_sec > now - 15778476
+    std.time.format_civil(std.time.local(t)?, if recent { "%b %e %H:%M" } else { "%b %e  %Y" })
+}
+
+priv fn long(items: Vec<Item>, v: View, mut out: std.io.StdoutWriter) needs { files.Sys, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let rows: Vec<Vec<str>> = []
+    for i in items {
+        let size: str = if files.kind(i.m) is .Char | .Block { "${i.m.rdev_major}, ${i.m.rdev_minor}" } else if v.a.human_readable { human(i.m.size) } else { "${i.m.size}" }
+        rows.push([
+            "${i.m.ino}", "${i.m.nlink}", files.name_of(v.users, i.m.uid) ?? "${i.m.uid}", files.name_of(v.groups, i.m.gid) ?? "${i.m.gid}", size,
+        ])
+    }
+    let w: Vec<u64> = std.text.column_widths(rows)
+    for k in 0..items.len() {
+        let i: Item = items[k]
+        let r: Vec<str> = rows[k]
+        if v.a.inode { out.write_str("${files.pad(r[0], w[0], ' ')} ")? }
+        out.write_str("${files.mode_text(i.m)} ${files.pad(r[1], w[1], ' ')} ${files.pad_end(r[2], w[2])} ${files.pad_end(r[3], w[3])} ${files.pad(r[4], w[4], ' ')} ${date(i.m, v)?} ${painted(i.name, i.m, v)}")?
+        if files.kind(i.m) is .Link {
+            let target: str = try { std.sys.Fs.read_link(i.path)? } catch { std.sys.IoError { .. } => "?" }
+            out.write_str(" -> ${shown(target, v)}")?
+            if v.a.classify { if (try files.meta(i.path, true)) is .Ok(m) { out.write_str(mark(m))? } }
+        } else if v.a.classify { out.write_str(mark(i.m))? }
+        out.write_byte('\n')?
+    }
+}
+
+/// Fills columns downwards, using as few rows as fit in the terminal.
+priv fn columns(items: Vec<Item>, v: View, mut out: std.io.StdoutWriter) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let text: Vec<str> = []
+    let wide: Vec<u64> = []
+    for i in items {
+        let before: str = if v.a.inode { "${i.m.ino} " } else { "" }
+        let after: str = if v.a.classify { mark(i.m) } else { "" }
+        text.push("$before${painted(i.name, i.m, v)}$after")
+        wide.push(before.len() + std.text.str_width(shown(i.name, v)) + after.len())
+    }
+    let n: u64 = items.len()
+    let rows: u64 = 1
+    while rows < n {
+        let total: u64 = 0
+        let c: u64 = 0
+        while c < n {
+            let most: u64 = 0
+            for k in c..std.num.min(c + rows, n) { most = std.num.max(most, wide[k]) }
+            total += most + 2
+            c += rows
+        }
+        if total <= v.width + 2 { break }
+        rows += 1
+    }
+    for r in 0..rows {
+        let k: u64 = r
+        while k < n {
+            out.write_str(text[k])?
+            if k + rows < n {
+                let first: u64 = k - r
+                let most: u64 = 0
+                for j in first..std.num.min(first + rows, n) { most = std.num.max(most, wide[j]) }
+                for _ in wide[k]..most + 2 { out.write_byte(' ')? }
+            }
+            k += rows
+        }
+        out.write_byte('\n')?
+    }
+}
+
+priv fn show(move items: Vec<Item>, v: View, mut out: std.io.StdoutWriter) needs { files.Sys, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    order(mut items, v.a)
+    if v.a.long { long(items, v, mut out)?; return }
+    if v.tty && !v.a.one && items.len() > 0 { columns(items, v, mut out)?; return }
+    for i in items {
+        if v.a.inode { out.write_str("${i.m.ino} ")? }
+        out.write_str(painted(i.name, i.m, v))?
+        if v.a.classify { out.write_str(mark(i.m))? }
+        out.write_byte('\n')?
+    }
+}
+
+priv fn trouble(e: std.sys.IoError, code: u8, mut v: View, mut out: std.io.StdoutWriter) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    out.flush()?
+    kit.report("bls", e)?
+    v.code = std.num.max(v.code, code)
+}
+
+priv fn folder(dir: str, title: bool, first: bool, top: bool, mut v: View, mut out: std.io.StdoutWriter) needs { files.Sys, std.os.Libc, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let found: std.os.DirListing = try { std.sys.Fs.list_lossless(dir)? } catch {
+        e => { trouble(e, if top { 2 } else { 1 }, mut v, mut out)?; return },
+    }
+    let names: Vec<str> = if v.a.all { [".", ".."] } else { [] }
+    for e in found.entries { if v.a.all || v.a.almost_all || !e.name.starts_with(".") { names.push(e.name.clone()) } }
+    let items: Vec<Item> = []
+    let fd: std.os.DirFd = try { std.os.DirFd.open_dir(dir)? } catch {
+        std.os.Errno { code } => { trouble(std.sys.io_of(code, dir), if top { 2 } else { 1 }, mut v, mut out)?; return },
+    }
+    defer std.os.DirFd.close_quiet(move fd)
+    let buf: std.bytes.Bytes = std.bytes.Bytes.new()
+    for n in names {
+        let path: str = std.path.join(dir, n)
+        try { items.push(Item { name: n.clone(), path: path.clone(), m: files.meta_in(fd, n, mut buf)? }) } catch {
+            std.os.Errno { code } => trouble(std.sys.io_of(code, path), 1, mut v, mut out)?,
+        }
+    }
+    if title { out.write_str("${if first { "" } else { "\n" }}${shown(dir, v)}:\n")? }
+    if v.a.long {
+        let blocks: u64 = 0
+        for i in items { blocks += i.m.blocks }
+        out.write_str("total ${if v.a.human_readable { human(blocks * 512) } else { "${(blocks + 1) / 2}" }}\n")?
+    }
+    if found.invalid.len() > 0 {
+        out.flush()?
+        std.sys.Stdio.eprintln("bls: '$dir' also holds ${found.invalid.len()} names that are not valid UTF-8")
+        v.code = std.num.max(v.code, 1)
+    }
+    let below: Vec<Item> = []
+    if v.a.recursive { for i in items { if (files.kind(i.m) is .Dir) && i.name != "." && i.name != ".." { below.push(i.clone()) } } }
+    show(move items, v, mut out)?
+    order(mut below, v.a)
+    for i in below { folder(i.path, true, false, false, mut v, mut out)? }
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.os.Libc, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let tty: bool = std.sys.Stdio.is_tty(1)
+    let when: str = a.color.clone() ?? "auto"
+    if !(when == "auto" || when == "always" || when == "never") { return kit.usage("bls", "--color takes auto, always or never") }
+    let width: u64 = if tty { try { std.os.term_winsize(1)?.cols.to_u64() } catch { std.os.Errno { .. } => 80 } } else { 80 }
+    let v: View = View {
+        a: a.clone(), tty, color: when == "always" || (when == "auto" && tty), width: if width == 0 { 80 } else { width },
+        now: std.sys.Clock.wall().ns / 1000000000, users: [], groups: [], code: 0,
+    }
+    if a.long {
+        v.users = files.names("/etc/passwd")
+        v.groups = files.names("/etc/group")
+    }
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    let roots: Vec<str> = a.paths.clone()
+    if roots.len() == 0 { roots.push(".") }
+    let plain: Vec<Item> = []
+    let dirs: Vec<Item> = []
+    for p in roots {
+        try {
+            let m: std.os.StatxBuf = files.meta(p, false)?
+            // `ls link` lists the folder behind the link; `ls -l link` shows the link.
+            let target: bool = !a.directory && !a.long && !a.classify && (files.kind(m) is .Link) && files.is_dir(p)?
+            let i: Item = Item { name: p.clone(), path: p.clone(), m: if target { files.meta(p, true)? } else { m } }
+            if !a.directory && (files.kind(i.m) is .Dir) { dirs.push(move i) } else { plain.push(move i) }
+        } catch { e => trouble(e, 2, mut v, mut out)? }
+    }
+    let title: bool = a.recursive || a.paths.len() > 1
+    let first: bool = plain.len() == 0
+    if !first { show(move plain, v, mut out)? }
+    order(mut dirs, a)
+    for d in dirs {
+        folder(d.path, title, first, true, mut v, mut out)?
+        first = false
+    }
+    out.finish()?
+    v.code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys, std.os.Libc } {
+        cli.run_as<Args>("bls", "bls 0.1.0") { a => kit.exit("bls", try run(a)) }
+    }
+}

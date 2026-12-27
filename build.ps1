@@ -8,5 +8,7 @@ Invoke-Blood lint
 Invoke-Blood test
 New-Item -ItemType Directory -Force bin | Out-Null
 foreach ($tool in Get-ChildItem tools -Directory) {
+    # The tools built on files/ call Linux directly, and bless needs a Unix terminal.
+    if ($tool.Name -eq 'bless' -or (Select-String -Quiet 'name: "files"' "$($tool.FullName)\package.blood")) { continue }
     Invoke-Blood build "$($tool.Name).main" -o "bin\$($tool.Name).exe"
 }
