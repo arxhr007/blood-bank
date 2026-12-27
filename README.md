@@ -64,6 +64,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bls` | Lists folders | `ls` |  |
 | `bmkdir` | Makes folders | `mkdir` |  |
 | `bmv` | Moves and renames | `mv` |  |
+| `bpwd` | Prints the folder you are in | `pwd` |  |
 | `breadlink` | Shows where a link points | `readlink` |  |
 | `brealpath` | Prints full paths with links resolved | `realpath` |  |
 | `brm` | Removes files and folders | `rm` |  |
@@ -83,6 +84,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bcomm` | Compares two sorted files | `comm` | yes |
 | `bcut` | Selected bytes or fields of each line | `cut` | yes |
 | `bdiff` * | Compares files and folders | `diff` | yes |
+| `becho` | Prints its arguments | `echo` |  |
 | `bfzf` * | Filters lines by fuzzy match (not interactive) | `fzf` | yes |
 | `bgrep` * | Searches files recursively | `rg`, `grep` | yes |
 | `bhead` | First lines or bytes of a file | `head` | yes |
@@ -122,16 +124,21 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | Tool | What it does | Like | Windows |
 |---|---|---|---|
 | `bbench` * | Times commands |  | yes |
+| `bclear` | Clears the screen | `clear` |  |
+| `bhostname` | Prints the name of this computer | `hostname` |  |
+| `bid` | Prints your user and group numbers | `id` |  |
 | `blood-loc` * | Counts lines of code |  | yes |
 | `bnproc` | Counts the processors you can use | `nproc` |  |
 | `bpm` * | Shows running processes | `ps`, `top` |  |
 | `bprintenv` | Prints environment variables | `printenv` | yes |
 | `bsleep` | Waits for a length of time | `sleep` | yes |
+| `btty` | Prints the name of your terminal | `tty` |  |
 | `bwatch` | Runs a command again when files change | `watchexec`, `entr` | yes |
 | `bwhich` | Finds where a command lives | `which` |  |
+| `bwhoami` | Prints your user name | `whoami` |  |
 | `bxargs` | Runs commands built from input, several at once | `xargs` | yes |
 
-62 tools: 43 written here, and 19 marked * made by
+69 tools: 50 written here, and 19 marked * made by
 [Anomaly](https://github.com/anomalyco/blood), the authors of Blood, and included unchanged.
 <!-- /tools -->
 

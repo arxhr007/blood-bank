@@ -1,0 +1,9 @@
+/// `bhostname`: prints the name of this computer, like `hostname`.
+Package {
+    name: "bhostname"
+    src: "."
+    entry: "bhostname.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

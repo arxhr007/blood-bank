@@ -1,0 +1,7 @@
+namespace who
+
+test "fields and names" {
+    assert field("Name:\tx\nUid:\t1000\t1001\n", "Uid:").len() == 2
+    assert (name_in("root:x:0:0::/root:/bin/sh\n", "0") ?? "") == "root"
+    assert name_in("root:x:0:0::/root:/bin/sh\n", "5").is_none()
+}

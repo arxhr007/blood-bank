@@ -1,0 +1,71 @@
+/// `bid`: the user and groups this runs as. Other users cannot be asked about yet.
+namespace bid
+
+@derive(cli.Command, Copy)
+@cli.Command(name: "bid", about: "Print your user, group and groups")
+priv struct Args {
+    @cli.Command(short: "u", help: "only the user") priv user: bool,
+    @cli.Command(short: "g", help: "only the group") priv group: bool,
+    @cli.Command(short: "G", help: "only all the groups") priv groups: bool,
+    @cli.Command(short: "n", help: "names, not numbers, with -u, -g or -G") priv name: bool,
+    @cli.Command(short: "r", help: "the real one, not the effective one, with -u or -g") priv real: bool,
+}
+
+priv fn label(table: str, id: str) -> str {
+    match who.name_in(table, id) { .Some(n) => "$id($n)", .None => id.clone() }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let only: u64 = (if a.user { 1u64 } else { 0u64 }) + (if a.group { 1u64 } else { 0u64 }) + (if a.groups { 1u64 } else { 0u64 })
+    if only > 1 { return kit.usage("bid", "choose one of -u, -g and -G") }
+    if only == 0 && (a.name || a.real) { return kit.usage("bid", "-n and -r need -u, -g or -G") }
+    let (ids, users, groups) = try {
+        (who.ids()?, std.sys.Fs.read_text("/etc/passwd")?, std.sys.Fs.read_text("/etc/group")?)
+    } catch { std.Malformed { .. } => fail std.sys.io(.Invalid, "/etc/group"), _ => ? }
+    // The group first, then the others in the order the system gives them.
+    let all: Vec<str> = [(if a.groups { ids.real_group.clone() } else { ids.group.clone() })]
+    if ids.group != all[0] { all.push(ids.group.clone()) }
+    for g in ids.groups { if !all.contains(g.clone()) { all.push(g.clone()) } }
+    let code: u8 = 0
+    let line: str = ""
+    if only == 1 {
+        let wanted: Vec<str> = if a.user {
+            [(if a.real { ids.real_user.clone() } else { ids.user.clone() })]
+        } else if a.group {
+            [(if a.real { ids.real_group.clone() } else { ids.group.clone() })]
+        } else {
+            all.clone()
+        }
+        let words: Vec<str> = []
+        for id in wanted {
+            if !a.name {
+                words.push(id.clone())
+                continue
+            }
+            match who.name_in(if a.user { users } else { groups }, id) {
+                .Some(n) => words.push(n),
+                .None => {
+                    std.sys.Stdio.eprintln("bid: cannot find name for ID $id")
+                    words.push(id.clone())
+                    code = 1
+                },
+            }
+        }
+        line = std.text.join(words, " ")
+    } else {
+        let words: Vec<str> = []
+        for g in all { words.push(label(groups, g)) }
+        line = "uid=${label(users, ids.real_user)} gid=${label(groups, ids.real_group)}"
+        if ids.user != ids.real_user { line = "$line euid=${label(users, ids.user)}" }
+        if ids.group != ids.real_group { line = "$line egid=${label(groups, ids.group)}" }
+        line = "$line groups=${std.text.join(words, ",")}"
+    }
+    std.sys.Stdio.write_out(std.bytes.of_str("$line\n"))?
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bid", "bid 0.1.0") { a => kit.exit("bid", try run(a)) }
+    }
+}

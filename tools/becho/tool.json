@@ -1,0 +1,11 @@
+{
+  "about": "Prints its arguments",
+  "group": "text",
+  "like": [
+    "echo"
+  ],
+  "alias": "echo",
+  "systems": [
+    "linux"
+  ]
+}

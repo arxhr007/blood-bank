@@ -1,0 +1,39 @@
+/// `bpwd`: the current folder, by the path you took there, as the shell's own `pwd` does.
+namespace bpwd
+
+@derive(cli.Command, Copy)
+@cli.Command(name: "bpwd", about: "Print the folder you are in")
+priv struct Args {
+    @cli.Command(short: "L", help: "keep the links in the path you took (default)") priv logical: bool,
+    @cli.Command(short: "P", help: "resolve every link") priv physical: bool,
+}
+
+/// Whether `$PWD` can be trusted to name this folder.
+pub fn plain(path: str) -> bool {
+    if !path.starts_with("/") { return false }
+    for part in path.split("/") { if part == "." || part == ".." { return false } }
+    true
+}
+
+priv fn here(physical: bool) -> str needs { files.Sys, std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    if !physical {
+        if std.sys.Env.var("PWD") is .Some(p) {
+            if plain(p) && files.meta_if(p, true)? is .Some(m) {
+                if files.same(m, files.meta(".", true)?) { return p }
+            }
+        }
+    }
+    std.sys.Fs.resolve(".")?
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let path: str = here(a.physical && !a.logical)?
+    std.sys.Stdio.write_out(std.bytes.of_str("$path\n"))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bpwd", "bpwd 0.1.0") { a => kit.exit("bpwd", try run(a)) }
+    }
+}

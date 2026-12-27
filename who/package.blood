@@ -1,0 +1,7 @@
+/// `who`: the user and groups of this process, by number and by name.
+Package {
+    name: "who"
+    src: "."
+    version: "0.1.0"
+    caps: [.Fs]
+}

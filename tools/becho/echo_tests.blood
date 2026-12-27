@@ -1,0 +1,12 @@
+namespace becho
+
+test "options and escapes" {
+    assert option("-n")
+    assert option("-neE")
+    assert !option("-")
+    assert !option("-x")
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    assert push_escaped(mut out, "a\\tb")
+    assert out.len() == 3
+    assert !push_escaped(mut out, "x\\cy")
+}

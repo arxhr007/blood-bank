@@ -1,0 +1,11 @@
+{
+  "about": "Prints the folder you are in",
+  "group": "files",
+  "like": [
+    "pwd"
+  ],
+  "alias": "pwd",
+  "systems": [
+    "linux"
+  ]
+}

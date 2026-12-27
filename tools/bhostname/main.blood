@@ -1,0 +1,22 @@
+/// `bhostname`: the name of this computer. It cannot set it.
+namespace bhostname
+
+@derive(cli.Command, Copy)
+@cli.Command(name: "bhostname", about: "Print the name of this computer")
+priv struct Args {
+    @cli.Command(short: "s", help: "only up to the first dot") priv short: bool,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let text: str = try { std.sys.Fs.read_text("/proc/sys/kernel/hostname")? } catch { std.Malformed { .. } => fail std.sys.io(.Invalid, "hostname"), _ => ? }
+    let name: str = text.trim().clone()
+    if a.short { name = name.split(".")[0].clone() }
+    std.sys.Stdio.write_out(std.bytes.of_str("$name\n"))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bhostname", "bhostname 0.1.0") { a => kit.exit("bhostname", try run(a)) }
+    }
+}

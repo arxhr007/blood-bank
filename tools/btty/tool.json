@@ -1,0 +1,11 @@
+{
+  "about": "Prints the name of your terminal",
+  "group": "system",
+  "like": [
+    "tty"
+  ],
+  "alias": "tty",
+  "systems": [
+    "linux"
+  ]
+}

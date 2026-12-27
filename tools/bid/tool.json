@@ -1,0 +1,11 @@
+{
+  "about": "Prints your user and group numbers",
+  "group": "system",
+  "like": [
+    "id"
+  ],
+  "alias": "id",
+  "systems": [
+    "linux"
+  ]
+}

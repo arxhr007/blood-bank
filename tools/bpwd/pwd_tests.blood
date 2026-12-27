@@ -1,0 +1,8 @@
+namespace bpwd
+
+test "only full paths without dots are trusted" {
+    assert plain("/a/b")
+    assert !plain("a/b")
+    assert !plain("/a/../b")
+    assert !plain("/a/.")
+}

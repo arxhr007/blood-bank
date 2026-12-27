@@ -1,0 +1,97 @@
+/// `becho`: prints what it is given, as the `echo` of bash does.
+namespace becho
+
+/// Whether `a` is made of option letters only, so that it is not printed.
+pub fn option(a: str) -> bool {
+    if a.len() < 2 || a.byte(0) != '-' { return false }
+    for i in 1..a.len() {
+        let b: u8 = a.byte(i)
+        if b != 'n' && b != 'e' && b != 'E' { return false }
+    }
+    true
+}
+
+priv fn hex(b: u8) -> Option<u8> {
+    if b >= '0' && b <= '9' { .Some(b - '0') }
+    else if b >= 'a' && b <= 'f' { .Some(b - 'a' + 10u8) }
+    else if b >= 'A' && b <= 'F' { .Some(b - 'A' + 10u8) }
+    else { .None }
+}
+
+/// Appends `a` with its backslash escapes read; `false` when `\\c` says to stop printing.
+pub fn push_escaped(mut out: std.bytes.Bytes, a: str) -> bool {
+    let i: u64 = 0
+    while i < a.len() {
+        let b: u8 = a.byte(i)
+        i += 1
+        if b != '\\' || i == a.len() {
+            out.push_byte(b)
+            continue
+        }
+        let c: u8 = a.byte(i)
+        i += 1
+        if c == 'c' { return false }
+        if c == '0' {
+            let v: u32 = 0
+            let n: u64 = 0
+            while n < 3 && i < a.len() && a.byte(i) >= '0' && a.byte(i) <= '7' {
+                v = v * 8 + (a.byte(i) - '0').to_u32()
+                i += 1
+                n += 1
+            }
+            out.push_byte((v & 255u32).to_u8())
+        } else if c == 'x' && i < a.len() && hex(a.byte(i)).is_some() {
+            let v: u8 = hex(a.byte(i)) ?? 0u8
+            i += 1
+            if i < a.len() && hex(a.byte(i)).is_some() {
+                v = v * 16u8 + (hex(a.byte(i)) ?? 0u8)
+                i += 1
+            }
+            out.push_byte(v)
+        } else if c == '\\' { out.push_byte('\\') }
+        else if c == 'a' { out.push_byte(7u8) }
+        else if c == 'b' { out.push_byte(8u8) }
+        else if c == 'e' || c == 'E' { out.push_byte(27u8) }
+        else if c == 'f' { out.push_byte(12u8) }
+        else if c == 'n' { out.push_byte('\n') }
+        else if c == 'r' { out.push_byte('\r') }
+        else if c == 't' { out.push_byte('\t') }
+        else if c == 'v' { out.push_byte(11u8) }
+        else {
+            out.push_byte('\\')
+            out.push_byte(c)
+        }
+    }
+    true
+}
+
+priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let args: Vec<str> = std.os.args()
+    let newline: bool = true
+    let escapes: bool = false
+    let first: u64 = 0
+    while first < args.len() && option(args[first]) {
+        for i in 1..args[first].len() {
+            let b: u8 = args[first].byte(i)
+            if b == 'n' { newline = false } else { escapes = b == 'e' }
+        }
+        first += 1
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in first..args.len() {
+        if i > first { out.push_byte(' ') }
+        if !escapes {
+            out.push_str(args[i])
+        } else if !push_escaped(mut out, args[i]) {
+            newline = false
+            break
+        }
+    }
+    if newline { out.push_byte('\n') }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } { kit.exit("becho", try run()) }
+}

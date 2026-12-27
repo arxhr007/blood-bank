@@ -1,0 +1,11 @@
+{
+  "about": "Prints the name of this computer",
+  "group": "system",
+  "like": [
+    "hostname"
+  ],
+  "alias": "hostname",
+  "systems": [
+    "linux"
+  ]
+}

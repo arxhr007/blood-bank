@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs each tool beside the original it follows, on the same random input, and compares the bytes
 printed and whether both succeeded. Usage: tests/compare.py [BIN_DIR] [SEED]"""
-import os, random, subprocess, sys, tempfile
+import os, random, subprocess, sys, tempfile, shlex
 from concurrent.futures import ThreadPoolExecutor
 
 BIN = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "bin")
@@ -135,6 +135,20 @@ def cases(files):
         yield "bwhich", "which", a, None, dict(C, PATH="/usr/local/bin:/usr/bin:/bin:sub:")
     for f in [f"pairs{i}" for i in range(12)] + ["odd", "empty", "newline", "loop"]:
         yield "btsort", "tsort", [f], None, C
+    # `echo` and `pwd` are compared with the ones built into bash, which is what people type.
+    for a in ([], ["a"], ["a", "b c", ""], ["-n", "a"], ["-e", "a\\tb\\n"], ["-e", "x\\cy", "z"], ["-ne", "\\x41\\0101\\q\\\\"], ["-E", "a\\n"],
+              ["-en", "\\a\\b\\e\\f\\r\\v"], ["--help"], ["--", "a"], ["-x"], ["-"], ["-n"], ["-e", "\\x"], ["-e", "\\"], ["-e", "-n", "a"], ["a", "-n"], ["日本 é"]):
+        yield "becho", "bash -c 'echo \"$@\"' x", a, None, C
+    for a in ([], ["-L"], ["-P"]):
+        yield "bpwd", "bash -c 'pwd \"$@\"' x", a, None, C
+    for a in ([], ["-x"]):
+        yield "bclear", "clear", a, None, dict(C, TERM="xterm-256color")
+    for a in ([], ["-s"]):
+        yield "btty", "tty", a, None, C
+        yield "bhostname", "hostname", a, None, C
+    yield "bwhoami", "whoami", [], None, C
+    for a in ([], ["-u"], ["-g"], ["-G"], ["-un"], ["-gn"], ["-Gn"], ["-ur"], ["-gr"], ["-n"], ["-ug"]):
+        yield "bid", "id", a, None, C
     yield from each("btac", "tac", [[]])
     yield from each("brev", "rev", [[]], [f for f in texts if f not in ("raw", "nul")], UTF8)
     for o in ([], ["-s"], ["-d", ","], ["-d", ",;"], ["-d", "\\n"], ["-d", "\\0"], ["-s", "-d", "ab"]):
@@ -183,7 +197,7 @@ def main():
             todo += official()
         def one(c):
             tool, gnu, args, stdin, env = c
-            return run([f"{BIN}/{tool}"] + args, dir, stdin, env), run(gnu.split() + args, dir, stdin, env)
+            return run([f"{BIN}/{tool}"] + args, dir, stdin, env), run(shlex.split(gnu) + args, dir, stdin, env)
         total, bad = {}, {}
         with ThreadPoolExecutor(8) as pool:
             for c, (ours, theirs) in zip(todo, pool.map(one, todo)):

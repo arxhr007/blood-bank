@@ -1,0 +1,11 @@
+{
+  "about": "Clears the screen",
+  "group": "system",
+  "like": [
+    "clear"
+  ],
+  "alias": "clear",
+  "systems": [
+    "linux"
+  ]
+}

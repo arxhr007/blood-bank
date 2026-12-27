@@ -22,6 +22,9 @@ They cover the common options, not all of them.
 - Text is compared and cut as bytes, like GNU tools under `LC_ALL=C`. `brev` keeps UTF-8 characters whole.
 - `bxargs -P` keeps the output of each command together and in input order, so it appears in batches.
   Commands get no keyboard input.
+- `bpwd` acts like the shell's own `pwd`, which keeps links in the path; `/usr/bin/pwd` resolves them.
+- `bwhoami` and `bid` find names in `/etc/passwd` and `/etc/group` only, not in network directories. `bid` cannot ask about another user.
+- `bhostname` only reads the name, with `-s` to shorten it.
 - `btsort` stops with a message when the pairs go in a circle; GNU `tsort` also prints an order.
 - `bsha1sum -c`, `bsha512sum -c` and `bsha256sum -c` read `CHECKSUM  NAME` lines, not the `SHA256 (NAME) = CHECKSUM` form.
 - `bsleep` takes plain numbers with `s`, `m`, `h` or `d`, not exponents or hexadecimal.

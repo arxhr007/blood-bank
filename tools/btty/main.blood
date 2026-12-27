@@ -1,0 +1,23 @@
+/// `btty`: which terminal standard input is.
+namespace btty
+
+@derive(cli.Command, Copy)
+@cli.Command(name: "btty", about: "Print the name of the terminal you are typing in")
+priv struct Args {
+    @cli.Command(short: "s", help: "print nothing: the exit status tells") priv silent: bool,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let is: bool = std.sys.Stdio.is_tty(0)
+    if !a.silent {
+        let text: str = if is { std.sys.Fs.read_link("/proc/self/fd/0")? } else { "not a tty" }
+        std.sys.Stdio.write_out(std.bytes.of_str("$text\n"))?
+    }
+    if is { 0 } else { 1 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("btty", "btty 0.1.0") { a => kit.exit("btty", try run(a)) }
+    }
+}

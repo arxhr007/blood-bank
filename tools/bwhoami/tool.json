@@ -1,0 +1,11 @@
+{
+  "about": "Prints your user name",
+  "group": "system",
+  "like": [
+    "whoami"
+  ],
+  "alias": "whoami",
+  "systems": [
+    "linux"
+  ]
+}

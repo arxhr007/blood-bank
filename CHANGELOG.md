@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+New tools: `bpwd`, `becho`, `bclear`, `btty`, `bwhoami`, `bid` and `bhostname`.
+
 ## 0.6.0
 
 New tools: `bsha1sum`, `bsha512sum`, `breadlink`, `bwhich`, `btsort`, `btruncate` and `bunlink`.
