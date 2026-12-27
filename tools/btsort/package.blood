@@ -1,0 +1,9 @@
+/// `btsort`: orders items so that each comes before what needs it, like `tsort`.
+Package {
+    name: "btsort"
+    src: "."
+    entry: "btsort.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

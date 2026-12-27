@@ -1,0 +1,11 @@
+{
+  "about": "Shrinks or grows a file to a size",
+  "group": "files",
+  "like": [
+    "truncate"
+  ],
+  "ask_first": "truncate",
+  "systems": [
+    "linux"
+  ]
+}

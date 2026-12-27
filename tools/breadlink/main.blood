@@ -1,0 +1,42 @@
+/// `breadlink`: the target of a link, or with `-f` the full path.
+namespace breadlink
+
+@derive(cli.Command)
+@cli.Command(name: "breadlink", about: "Print what each link points to")
+priv struct Args {
+    @cli.Command(short: "f", help: "resolve every link; only the last part may be missing") priv canonicalize: bool,
+    @cli.Command(short: "e", help: "resolve every link; every part must exist") priv canonicalize_existing: bool,
+    @cli.Command(short: "m", help: "resolve every link; any part may be missing") priv canonicalize_missing: bool,
+    @cli.Command(short: "n", help: "no newline after a single result") priv no_newline: bool,
+    @cli.Command(short: "z", help: "end each result with NUL, not a newline") priv zero: bool,
+    @cli.Command(positional: true, value_name: "PATH", help: "links, or paths with -f, -e or -m") priv paths: Vec<str>,
+}
+
+priv fn read(path: str, a: Args) -> str needs { files.Sys, std.sys.Fs } fails { std.sys.IoError } {
+    if path.is_empty() { fail std.sys.io(.NotFound, path) }
+    if a.canonicalize_missing { return files.loose(path)? }
+    if !a.canonicalize && !a.canonicalize_existing { return std.sys.Fs.read_link(path)? }
+    let r: str = std.sys.Fs.resolve(path)?
+    if a.canonicalize_existing || files.leaf(path) == "." { let _ = files.meta(r, true)? } else if !files.is_dir(files.parent(r))? { fail std.sys.io(.NotFound, path) }
+    r
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.paths.len() == 0 { return kit.usage("breadlink", "expected a path") }
+    let end: str = if a.no_newline && a.paths.len() == 1 { "" } else if a.zero { "\0" } else { "\n" }
+    let code: u8 = 0
+    // Like `readlink`, a path that is not a link fails without a word.
+    for p in a.paths {
+        try {
+            let r: str = read(p, a)?
+            std.sys.Stdio.write_out(std.bytes.of_str("$r$end"))?
+        } catch { std.sys.IoError { .. } => code = 1 }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("breadlink", "breadlink 0.1.0") { a => kit.exit("breadlink", try run(a)) }
+    }
+}

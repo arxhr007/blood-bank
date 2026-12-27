@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+New tools: `bsha1sum`, `bsha512sum`, `breadlink`, `bwhich`, `btsort`, `btruncate` and `bunlink`.
+`truncate` and `unlink` are turned on only by name.
+
 ## 0.5.0
 
 New tools: `bbasename`, `bdirname`, `bprintenv`, `bsleep`, `brmdir`, `bnproc` and `bsha256sum`.

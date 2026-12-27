@@ -5,5 +5,5 @@ Package {
     entry: "bsha256sum.main"
     version: "0.1.0"
     caps: [.Env, .Fs, .Stdio]
-    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "sums", caps: [.Fs, .Stdio] }]
 }

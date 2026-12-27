@@ -1,0 +1,79 @@
+/// `btsort`: a topological sort of pairs, in the order GNU `tsort` gives.
+namespace btsort
+
+@derive(cli.Command)
+@cli.Command(name: "btsort", about: "Sort items given as pairs: the first of a pair comes before the second")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "file of pairs, or - for standard input") priv files: Vec<str>,
+}
+
+/// The items in order. `.None` when the pairs go in a circle.
+pub fn order(words: Vec<str>) -> Option<Vec<str>> {
+    let names: Vec<str> = []
+    let known: Set<str> = Set.new<str>()
+    for word in words { if known.insert(word.clone()) { names.push(word.clone()) } }
+    names.sort()
+    let id: Map<str, u64> = Map.new<str, u64>()
+    for i in 0..names.len() { id.insert(names[i].clone(), i) }
+    let after: Vec<Vec<u64>> = []
+    let waiting: Vec<u64> = Vec.filled<u64>(names.len(), 0)
+    for _ in names { after.push([]) }
+    for k in 0..words.len() / 2 {
+        let from: u64 = try { id.get(words[2 * k])? } catch { std.NotFound { .. } => return .None }
+        let to: u64 = try { id.get(words[2 * k + 1])? } catch { std.NotFound { .. } => return .None }
+        if from != to {
+            after[from].push(to)
+            waiting[to] = waiting[to] + 1
+        }
+    }
+    let queue: Vec<u64> = []
+    for i in 0..names.len() { if waiting[i] == 0 { queue.push(i) } }
+    let next: u64 = 0
+    while next < queue.len() {
+        let n: u64 = queue[next]
+        next += 1
+        // Newest pair first, as GNU keeps its lists.
+        let j: u64 = after[n].len()
+        while j > 0 {
+            j -= 1
+            let m: u64 = after[n][j]
+            waiting[m] = waiting[m] - 1
+            if waiting[m] == 0 { queue.push(m) }
+        }
+    }
+    if queue.len() < names.len() { return .None }
+    let out: Vec<str> = []
+    for n in queue { out.push(names[n].clone()) }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.files.len() > 1 { return kit.usage("btsort", "expected one file") }
+    let path: str = kit.inputs(a.files)[0].clone()
+    let text: str = try { kit.read_all(path)?.to_str()? } catch { std.Malformed { .. } => fail std.sys.io(.Invalid, path), _ => ? }
+    let words: Vec<str> = []
+    for line in text.lines() {
+        for part in line.replace("\t", " ").replace("\r", " ").split(" ") { if !part.is_empty() { words.push(part.clone()) } }
+    }
+    if words.len() % 2 == 1 {
+        std.sys.Stdio.eprintln("btsort: $path: the input has an odd number of items")
+        return 1
+    }
+    let .Some(sorted) = order(words) else {
+        std.sys.Stdio.eprintln("btsort: $path: the input contains a loop")
+        return 1
+    }
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    for name in sorted {
+        out.write_str(name)?
+        out.write_byte('\n')?
+    }
+    out.finish()?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("btsort", "btsort 0.1.0") { a => kit.exit("btsort", try run(a)) }
+    }
+}

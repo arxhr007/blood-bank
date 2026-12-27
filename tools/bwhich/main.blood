@@ -1,0 +1,43 @@
+/// `bwhich`: the file a command name runs.
+namespace bwhich
+
+@derive(cli.Command)
+@cli.Command(name: "bwhich", about: "Print the file that each COMMAND runs")
+priv struct Args {
+    @cli.Command(short: "a", help: "print every match in PATH") priv all: bool,
+    @cli.Command(positional: true, value_name: "COMMAND", help: "names to look up") priv names: Vec<str>,
+}
+
+priv fn runs(path: str) -> bool needs { files.Sys } {
+    let file: bool = try { !(files.kind(files.meta(path, true)?) is .Dir) } catch { std.sys.IoError { .. } => false }
+    file && files.executable(path)
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let dirs: Vec<str> = (std.sys.Env.var("PATH") ?? "").split(":")
+    let code: u8 = if a.names.len() == 0 { 1u8 } else { 0u8 }
+    for name in a.names {
+        let tries: Vec<str> = []
+        if name.contains("/") {
+            tries.push(name.clone())
+        } else if !name.is_empty() {
+            for d in dirs { tries.push("${if d.is_empty() { "." } else { d.clone() }}/$name") }
+        }
+        let found: bool = false
+        for t in tries {
+            if runs(t) {
+                std.sys.Stdio.write_out(std.bytes.of_str("$t\n"))?
+                found = true
+                if !a.all { break }
+            }
+        }
+        if !found { code = 1 }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bwhich", "bwhich 0.1.0") { a => kit.exit("bwhich", try run(a)) }
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "about": "Removes one file or link",
+  "group": "files",
+  "like": [
+    "unlink"
+  ],
+  "ask_first": "unlink",
+  "systems": [
+    "linux"
+  ]
+}

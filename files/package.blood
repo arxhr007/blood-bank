@@ -5,5 +5,5 @@ Package {
     version: "0.1.0"
     caps: [.Fs, .Stdio]
     // `statx`, `lchown`, `access`, `chmod`, `mkfifo` and `rmdir` have no counterpart in `std.sys.Fs`.
-    ffi: Ffi { symbols: ["access", "chmod", "lchown", "mkfifo", "rmdir", "statx"] }
+    ffi: Ffi { symbols: ["access", "chmod", "lchown", "mkfifo", "rmdir", "statx", "unlink"] }
 }

@@ -1,0 +1,161 @@
+/// Checksum tools: `HEX  NAME` lines, written and checked as GNU coreutils does.
+namespace sums
+
+@derive(Copy, Eq)
+pub enum Algo { Sha1, Sha256, Sha512 }
+
+/// What a tool was asked to do.
+pub struct Opts { pub tool: str, pub algo: Algo, pub check: bool, pub binary: bool, pub quiet: bool, pub status: bool, pub ignore_missing: bool }
+
+priv const HEX: str = "0123456789abcdef"
+
+priv fn hex(bytes: [u8]) -> str {
+    let out: str = ""
+    for b in bytes {
+        let hi: u64 = (b >> 4).to_u64()
+        let lo: u64 = (b & 15u8).to_u64()
+        out.push(HEX[hi..hi + 1])
+        out.push(HEX[lo..lo + 1])
+    }
+    out
+}
+
+/// The checksum of one input, in small hex letters.
+pub fn digest(algo: Algo, path: str) -> str needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let i: kit.Input = kit.Input.open(path)?
+    defer kit.Input.close(move i)
+    match algo {
+        .Sha1 => {
+            let h: std.crypto.Sha1 = std.crypto.Sha1.new()
+            while i.block()? is .Some(s) { h.update(i.at(s)) }
+            let d: [u8; 20] = h.finish()
+            hex(d)
+        },
+        .Sha256 => {
+            let h: std.crypto.Sha256 = std.crypto.Sha256.new()
+            while i.block()? is .Some(s) { h.update(i.at(s)) }
+            let d: [u8; 32] = h.finish()
+            hex(d)
+        },
+        .Sha512 => {
+            let h: std.crypto.Sha512 = std.crypto.Sha512.new()
+            while i.block()? is .Some(s) { h.update(i.at(s)) }
+            let d: [u8; 64] = h.finish()
+            hex(d)
+        },
+    }
+}
+
+/// How many hex letters a checksum has.
+pub fn width(algo: Algo) -> u64 {
+    match algo { .Sha1 => 40, .Sha256 => 64, .Sha512 => 128 }
+}
+
+/// A name with a newline, return or backslash is written escaped, on a line starting with `\`.
+pub fn escape(name: str) -> str { name.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r") }
+
+pub fn unescape(name: str) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < name.len() {
+        let b: u8 = name.byte(i)
+        if b == '\\' && i + 1 < name.len() {
+            i += 1
+            let next: u8 = name.byte(i)
+            out.push_byte(if next == 'n' { '\n' } else if next == 'r' { '\r' } else { next })
+        } else {
+            out.push_byte(b)
+        }
+        i += 1
+    }
+    try { out.to_str()? } catch { std.Malformed { .. } => name.clone() }
+}
+
+priv fn odd_name(name: str) -> bool { name.contains("\\") || name.contains("\n") || name.contains("\r") }
+
+/// The checksum and file name of a line such as `HEX  NAME` or `HEX *NAME`, `n` letters of checksum.
+pub fn entry(line: str, n: u64) -> Option<(str, str)> {
+    let escaped: bool = line.starts_with("\\")
+    let t: str = if escaped { line[1..line.len()].clone() } else { line.clone() }
+    if t.len() < n + 3 || t.byte(n) != ' ' || (t.byte(n + 1) != ' ' && t.byte(n + 1) != '*') { return .None }
+    for i in 0..n {
+        let b: u8 = t.byte(i)
+        if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')) { return .None }
+    }
+    let name: str = t[n + 2..t.len()].clone()
+    .Some((t[0..n].clone(), if escaped { unescape(name) } else { name }))
+}
+
+priv fn lower(hex: str) -> str {
+    hex.replace("A", "a").replace("B", "b").replace("C", "c").replace("D", "d").replace("E", "e").replace("F", "f")
+}
+
+priv fn say(text: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(std.bytes.of_str(text))?
+}
+
+/// Checks every line of one list; `true` when all is well.
+priv fn verify(list: str, o: Opts) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let text: str = try { kit.read_all(list)?.to_str()? } catch { std.Malformed { .. } => fail std.sys.io(.Invalid, list), _ => ? }
+    let good: u64 = 0
+    let wrong: u64 = 0
+    let unread: u64 = 0
+    let odd: u64 = 0
+    let seen: u64 = 0
+    for line in text.lines() {
+        if line.starts_with("#") { continue }
+        let .Some((want, name)) = entry(line, width(o.algo)) else {
+            odd += 1
+            continue
+        }
+        seen += 1
+        let shown: str = if odd_name(name) { "\\${escape(name)}" } else { name.clone() }
+        try {
+            if digest(o.algo, name)? == lower(want) {
+                good += 1
+                if !o.quiet && !o.status { say("$shown: OK\n")? }
+            } else {
+                wrong += 1
+                if !o.status { say("$shown: FAILED\n")? }
+            }
+        } catch {
+            e => if !(o.ignore_missing && e.kind is .NotFound) {
+                unread += 1
+                std.sys.Stdio.eprintln("${o.tool}: $e")
+                if !o.status { say("$shown: FAILED open or read\n")? }
+            },
+        }
+    }
+    if seen == 0 {
+        std.sys.Stdio.eprintln("${o.tool}: $list: no properly formatted checksum lines found")
+        return false
+    }
+    if !o.status {
+        if odd > 0 { std.sys.Stdio.eprintln("${o.tool}: WARNING: lines that are improperly formatted: $odd") }
+        if unread > 0 { std.sys.Stdio.eprintln("${o.tool}: WARNING: listed files that could not be read: $unread") }
+        if wrong > 0 { std.sys.Stdio.eprintln("${o.tool}: WARNING: computed checksums that did NOT match: $wrong") }
+    }
+    if o.ignore_missing && good == 0 && wrong == 0 && unread == 0 {
+        if !o.status { std.sys.Stdio.eprintln("${o.tool}: $list: no file was verified") }
+        return false
+    }
+    wrong == 0 && unread == 0
+}
+
+pub fn run(o: Opts, files: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if !o.check && (o.quiet || o.status || o.ignore_missing) { return kit.usage(o.tool, "--quiet, --status and --ignore-missing need -c") }
+    let code: u8 = 0
+    for f in kit.inputs(files) {
+        try {
+            if o.check {
+                if !verify(f, o)? { code = 1 }
+            } else {
+                let sum: str = digest(o.algo, f)?
+                let mark: str = if odd_name(f) { "\\" } else { "" }
+                let mode: str = if o.binary { "*" } else { " " }
+                say("$mark$sum $mode${escape(f)}\n")?
+            }
+        } catch { e => { kit.report(o.tool, e)?; code = 1 } }
+    }
+    code
+}

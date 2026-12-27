@@ -1,0 +1,12 @@
+{
+  "about": "Orders items so that each comes before what needs it",
+  "group": "text",
+  "like": [
+    "tsort"
+  ],
+  "alias": "tsort",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

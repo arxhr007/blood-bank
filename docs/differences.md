@@ -22,7 +22,8 @@ They cover the common options, not all of them.
 - Text is compared and cut as bytes, like GNU tools under `LC_ALL=C`. `brev` keeps UTF-8 characters whole.
 - `bxargs -P` keeps the output of each command together and in input order, so it appears in batches.
   Commands get no keyboard input.
-- `bsha256sum -c` reads `CHECKSUM  NAME` lines, not the `SHA256 (NAME) = CHECKSUM` form.
+- `btsort` stops with a message when the pairs go in a circle; GNU `tsort` also prints an order.
+- `bsha1sum -c`, `bsha512sum -c` and `bsha256sum -c` read `CHECKSUM  NAME` lines, not the `SHA256 (NAME) = CHECKSUM` form.
 - `bsleep` takes plain numbers with `s`, `m`, `h` or `d`, not exponents or hexadecimal.
 - `btac`, `bpaste`, `bcomm`, `bbase64` and `bxargs` read their whole input into memory.
 - `bless` searches for plain text, not patterns, and keeps what it has read in memory. It shows control

@@ -64,12 +64,15 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bls` | Lists folders | `ls` |  |
 | `bmkdir` | Makes folders | `mkdir` |  |
 | `bmv` | Moves and renames | `mv` |  |
+| `breadlink` | Shows where a link points | `readlink` |  |
 | `brealpath` | Prints full paths with links resolved | `realpath` |  |
 | `brm` | Removes files and folders | `rm` |  |
 | `brmdir` | Removes empty folders | `rmdir` |  |
 | `bstat` | Shows everything recorded about a file | `stat` |  |
 | `btouch` | Makes empty files and sets times | `touch` |  |
 | `btree` | Draws a folder as a tree | `tree` | yes |
+| `btruncate` | Shrinks or grows a file to a size | `truncate` |  |
+| `bunlink` | Removes one file or link | `unlink` |  |
 
 **Text**
 
@@ -96,6 +99,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `btail` | Last lines or bytes, and what is added later | `tail` | yes |
 | `btee` | Copies input to files and to the screen | `tee` | yes |
 | `btr` | Translates, squeezes or deletes bytes | `tr` | yes |
+| `btsort` | Orders items so that each comes before what needs it | `tsort` | yes |
 | `buniq` | Drops or counts repeated neighbouring lines | `uniq` | yes |
 | `bwc` * | Counts lines, words and bytes | `wc` | yes |
 
@@ -107,7 +111,9 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bcsv` * | Counts, selects and filters CSV |  | yes |
 | `bhex` | Shows a file as hex, or where two files differ | `xxd` | yes |
 | `bjq` * | Queries JSON | `jq` | yes |
+| `bsha1sum` | Prints and checks SHA-1 checksums | `sha1sum` | yes |
 | `bsha256sum` | Prints and checks SHA-256 checksums | `sha256sum` | yes |
+| `bsha512sum` | Prints and checks SHA-512 checksums | `sha512sum` | yes |
 | `bstrings` | Finds readable text in binary files | `strings` | yes |
 | `btoml` * | Queries and edits TOML |  | yes |
 
@@ -122,9 +128,10 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bprintenv` | Prints environment variables | `printenv` | yes |
 | `bsleep` | Waits for a length of time | `sleep` | yes |
 | `bwatch` | Runs a command again when files change | `watchexec`, `entr` | yes |
+| `bwhich` | Finds where a command lives | `which` |  |
 | `bxargs` | Runs commands built from input, several at once | `xargs` | yes |
 
-55 tools: 36 written here, and 19 marked * made by
+62 tools: 43 written here, and 19 marked * made by
 [Anomaly](https://github.com/anomalyco/blood), the authors of Blood, and included unchanged.
 <!-- /tools -->
 

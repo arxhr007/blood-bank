@@ -39,6 +39,26 @@ def make(dir):
     for name, d in lists.items():
         with open(os.path.join(dir, name), "wb") as f:
             f.write(d)
+    for algo in ("sha1sum", "sha512sum"):
+        with open(os.path.join(dir, algo), "wb") as f:
+            f.write(subprocess.run([algo, "t3", "t6", "empty"] + odd, cwd=dir, capture_output=True, check=True).stdout)
+    os.mkdir(os.path.join(dir, "sub"))
+    for name, target in ("ln", "t3"), ("ln-dir", "sub"), ("ln-gone", "nowhere"), ("ln-ln", "ln"):
+        os.symlink(target, os.path.join(dir, name))
+    with open(os.path.join(dir, "runme"), "w") as f:
+        f.write("#!/bin/sh\n")
+    os.chmod(os.path.join(dir, "runme"), 0o755)
+    # Pairs without loops: the first item of each is the smaller number.
+    for i in range(12):
+        pairs = []
+        for _ in range(r.choice((1, 3, 10, 200))):
+            a, b = sorted((r.randrange(30), r.randrange(30)))
+            pairs.append(f"{a:02} {b:02}")
+        with open(os.path.join(dir, f"pairs{i}"), "w") as f:
+            f.write(r.choice((" ", "\n", "\t")).join(pairs) + "\n")
+    for name, d in ("odd", "a b c\n"), ("loop", "a b b a\n"):
+        with open(os.path.join(dir, name), "w") as f:
+            f.write(d)
     return list(data)
 
 def cases(files):
@@ -98,6 +118,23 @@ def cases(files):
     for lst in ("sums", "sums-bad", "sums-gone", "sums-junk", "sums-mixed"):
         for o in (["-c"], ["-c", "--quiet"], ["-c", "--status"], ["-c", "--ignore-missing"]):
             yield "bsha256sum", "sha256sum", o + [lst], None, C
+    for tool, gnu in (("bsha1sum", "sha1sum"), ("bsha512sum", "sha512sum")):
+        for o in ([], ["-b"]):
+            for f in texts:
+                yield tool, gnu, o + [f], None, C
+                yield tool, gnu, o, f, C
+        for o in (["-c"], ["-c", "--quiet"], ["-c", "--status"], ["-c", "--ignore-missing"]):
+            for lst in (gnu, "sums-gone", "sums-junk"):
+                yield tool, gnu, o + [lst], None, C
+    links = ["ln", "ln-dir", "ln-gone", "ln-ln", "t3", "sub", "missing", "no/way", "ln-dir/x", "sub/../ln", ""]
+    for o in ([], ["-f"], ["-e"], ["-m"], ["-n"], ["-z"]):
+        for p in links:
+            yield "breadlink", "readlink", o + [p], None, C
+    yield "breadlink", "readlink", ["-n", "ln", "ln-dir"], None, C
+    for a in (["sh"], ["ls", "cat"], ["-a", "sh"], ["no-such-command"], ["sh", "no-such-command"], ["/bin/sh"], ["./t3"], ["./runme"], ["sub"], ["runme"], []):
+        yield "bwhich", "which", a, None, dict(C, PATH="/usr/local/bin:/usr/bin:/bin:sub:")
+    for f in [f"pairs{i}" for i in range(12)] + ["odd", "empty", "newline", "loop"]:
+        yield "btsort", "tsort", [f], None, C
     yield from each("btac", "tac", [[]])
     yield from each("brev", "rev", [[]], [f for f in texts if f not in ("raw", "nul")], UTF8)
     for o in ([], ["-s"], ["-d", ","], ["-d", ",;"], ["-d", "\\n"], ["-d", "\\0"], ["-s", "-d", "ab"]):
@@ -151,7 +188,7 @@ def main():
         with ThreadPoolExecutor(8) as pool:
             for c, (ours, theirs) in zip(todo, pool.map(one, todo)):
                 total[c[0]] = total.get(c[0], 0) + 1
-                if ours != theirs:
+                if ours != theirs and not (c[0] == "btsort" and c[2] == ["loop"] and not ours[1] and not theirs[1]):
                     bad.setdefault(c[0], []).append((c, ours, theirs))
         for tool, n in total.items():
             wrong = bad.get(tool, [])

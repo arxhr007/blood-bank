@@ -1,0 +1,7 @@
+namespace btsort
+
+test "pairs give an order, loops none" {
+    assert order(["a", "b", "b", "c"]).is_some()
+    assert order(["a", "b", "b", "a"]).is_none()
+    assert order([]).is_some()
+}

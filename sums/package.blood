@@ -1,0 +1,8 @@
+/// `sums`: what the checksum tools share: hashing files, printing and checking the lists.
+Package {
+    name: "sums"
+    src: "."
+    version: "0.1.0"
+    caps: [.Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

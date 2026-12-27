@@ -8,6 +8,7 @@ pub shareable extern service Sys {
     fn lchown(path: std.ffi.CStr, uid: u32, gid: u32) -> i32 fails { std.os.Errno } = "lchown";
     fn mkfifo(path: std.ffi.CStr, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
     fn rmdir(path: std.ffi.CStr) -> i32 fails { std.os.Errno } = "rmdir";
+    fn unlink(path: std.ffi.CStr) -> i32 fails { std.os.Errno } = "unlink";
     fn statx(dir: i32, path: std.ffi.CStr, flags: i32, mask: u32, mut out: std.os.StatxBuf) -> i32 fails { std.os.Errno } = "statx";
 }
 
@@ -16,6 +17,7 @@ priv const AT_SYMLINK_NOFOLLOW: i32 = 256
 /// The basic fields and the creation time.
 priv const MASK: u32 = 4095u32
 priv const W_OK: i32 = 2
+priv const X_OK: i32 = 1
 
 @derive(Copy, Eq)
 pub enum Kind { File, Dir, Link, Fifo, Socket, Char, Block }
@@ -220,4 +222,25 @@ pub fn remove_dir(path: str) needs { files.Sys } fails { std.sys.IoError } {
         std.os.Errno { code } => fail std.sys.io_of(code, path),
         std.Malformed { .. } => fail std.sys.io(.Invalid, path),
     }
+}
+
+/// Removes the file or link at `path`. Never removes a folder.
+pub fn remove_file(path: str) needs { files.Sys } fails { std.sys.IoError } {
+    try {
+        provide { std.mem.Arena } {
+            let _ = Sys.unlink(std.ffi.CStr.from_str(path)?)?
+        }
+    } catch {
+        std.os.Errno { code } => fail std.sys.io_of(code, path),
+        std.Malformed { .. } => fail std.sys.io(.Invalid, path),
+    }
+}
+
+/// Whether this user may run `path`.
+pub fn executable(path: str) -> bool needs { files.Sys } {
+    try {
+        provide { std.mem.Arena } {
+            Sys.access(std.ffi.CStr.from_str(path)?, X_OK) == 0
+        }
+    } catch { std.Malformed { .. } => false }
 }

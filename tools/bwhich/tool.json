@@ -1,0 +1,11 @@
+{
+  "about": "Finds where a command lives",
+  "group": "system",
+  "like": [
+    "which"
+  ],
+  "alias": "which",
+  "systems": [
+    "linux"
+  ]
+}

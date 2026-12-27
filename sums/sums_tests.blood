@@ -1,4 +1,4 @@
-namespace bsha256sum
+namespace sums
 
 test "names are escaped and read back" {
     assert escape("a\\b\nc") == "a\\\\b\\nc"
@@ -6,6 +6,6 @@ test "names are escaped and read back" {
 }
 
 test "only checksum lines are entries" {
-    assert entry("hello").is_none()
-    assert entry("").is_none()
+    assert entry("hello", 64).is_none()
+    assert entry("", 64).is_none()
 }

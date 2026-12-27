@@ -1,0 +1,9 @@
+/// `bwhich`: finds where a command lives, like `which`.
+Package {
+    name: "bwhich"
+    src: "."
+    entry: "bwhich.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "files", caps: [.Fs, .Stdio], allow_ffi: true }, Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

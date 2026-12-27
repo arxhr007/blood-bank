@@ -152,7 +152,26 @@ def sleep():
     for args in [], ["x"], ["-1"], ["1x"], [""]:
         check(f"sleep refuses {args}", b("bsleep", *args)[1] != 0 and sh(["sleep", *args])[1] != 0)
 
-for t in xargs, sleep, rmdir, columns, tee, tree, follow, dupes, watch:
+def resize(d):
+    def fresh(root):
+        with open(f"{root}/f", "wb") as f:
+            f.write(b"0123456789")
+        os.mkdir(f"{root}/dir"); os.symlink("f", f"{root}/link")
+    def state(root):
+        return sorted((n, os.path.islink(f"{root}/{n}"), read(f"{root}/{n}") if os.path.isfile(f"{root}/{n}") else None) for n in os.listdir(root))
+    cases = [("truncate", a) for a in (["-s", "0", "f"], ["-s", "4", "f"], ["-s", "20", "f"], ["-s", "+3", "f"], ["-s", "-3", "f"], ["-s", "-30", "f"],
+             ["-s", "1K", "new"], ["-c", "-s", "5", "new"], ["-s", "3", "link"], ["-s", "3", "dir"], ["-s", "x", "f"], ["f"], ["-s", "1"])]
+    cases += [("unlink", a) for a in (["f"], ["link"], ["dir"], ["missing"], ["f", "link"], [])]
+    for i, (tool, args) in enumerate(cases):
+        got = []
+        for who, cmd in ("ours", [f"{BIN}/b{tool}"]), ("theirs", [tool]):
+            root = f"{d}/{i}-{who}"
+            os.mkdir(root); fresh(root)
+            code = sh(cmd + args, cwd=root)[1]
+            got.append((code == 0, state(root)))
+        check(f"{tool} {args}", got[0] == got[1], got)
+
+for t in xargs, sleep, rmdir, resize, columns, tee, tree, follow, dupes, watch:
     if t in (xargs, sleep):
         t()
     else:
