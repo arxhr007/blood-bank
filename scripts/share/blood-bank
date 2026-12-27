@@ -74,7 +74,7 @@ case $cmd in
         for f in "$HOME/.bashrc" "${ZDOTDIR:-$HOME}/.zshrc"; do
             # Written in place, so that links and permissions stay as they are.
             if grep -q '# blood-bank$' "$f" 2> /dev/null; then
-                rest=$(grep -v '# blood-bank$' "$f"; echo .)
+                rest=$(grep -v '# blood-bank$' "$f" || true; echo .)
                 printf '%s' "${rest%.}" > "$f"
                 echo "Removed a line from $f"
             fi

@@ -47,7 +47,10 @@ switch ($command) {
         if (-not (Test-Path "$root\VERSION") -or (Split-Path $root -Leaf) -ne 'blood-bank') { Exit-With "$root does not look like an installation; not removing it" }
         $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
         $path = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
-        $key.SetValue('Path', (($path -split ';' | Where-Object { $_ -and $_ -ne "$root\bin" -and $_ -ne $old }) -join ';'), 'ExpandString')
+        # The same folder can be written in more than one way, such as with a short name (USERNA~1).
+        function Get-Long($p) { try { [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($p)).TrimEnd('\') } catch { $p } }
+        $mine = (Get-Long "$root\bin"), (Get-Long $old)
+        $key.SetValue('Path', (($path -split ';' | Where-Object { $_ -and $mine -notcontains (Get-Long $_) }) -join ';'), 'ExpandString')
         $key.Close()
         Set-Location $env:TEMP
         # Windows complains when the .cmd file that started this goes away, so that one goes a moment later.

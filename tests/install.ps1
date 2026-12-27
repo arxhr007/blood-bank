@@ -8,6 +8,8 @@ $kind = if ($key.GetValueNames() -contains 'Path') { $key.GetValueKind('Path') }
 $real = $env:LOCALAPPDATA
 $env:LOCALAPPDATA = Join-Path $env:TEMP ('bank ' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory $env:LOCALAPPDATA | Out-Null
+# The short form (BANK12~1), where the disk has them: the same folder must be recognised either way.
+$env:LOCALAPPDATA = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:LOCALAPPDATA).ShortPath
 $port = Get-Random -Minimum 20000 -Maximum 40000
 $server = Start-Process python -ArgumentList '-m', 'http.server', $port, '--bind', '127.0.0.1', '--directory', 'dist' -PassThru -WindowStyle Hidden
 $env:BLOOD_BANK_FROM = "http://127.0.0.1:$port"

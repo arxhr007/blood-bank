@@ -39,11 +39,12 @@ if command -v fish > /dev/null; then check "fish" 'fish -ic "functions head" | g
 if command -v zsh > /dev/null; then
     check "zsh" 'SHELL=/bin/zsh sh install.sh && env -i HOME="$HOME" PATH=/usr/bin:/bin TERM=dumb zsh -ic "alias head" | grep -q bhead'
 fi
+check "zsh with nothing else set up" 'touch "$HOME/.zshrc" && sh install.sh && grep -q blood-bank "$HOME/.zshrc"'
 mkdir "$HOME/bad" && cp dist/* "$HOME/bad/" 2> /dev/null
 for f in "$HOME"/bad/*.tar.gz; do printf x >> "$f"; done
 check "a damaged download is refused" '! BLOOD_BANK_FROM="file://$HOME/bad" sh install.sh && "$b/bin/bhead" --version'
-check "nothing is left behind" '[ -z "$(ls -A "$HOME/.local/share" | grep -v "^blood-bank$")" ]'
-check "uninstall" '"$b/bin/blood-bank" uninstall && [ ! -e "$b" ] && [ ! -e "$HOME/.config/fish/conf.d/blood-bank.fish" ]'
+check "nothing is left behind" '[ -z "$(ls -A "$HOME/.local/share" | grep blood-bank | grep -v "^blood-bank$")" ]'
+check "uninstall" '"$b/bin/blood-bank" uninstall && [ ! -e "$b" ] && [ ! -e "$HOME/.config/fish/conf.d/blood-bank.fish" ] && ! grep -q blood-bank "$HOME/.zshrc"'
 check "the start-up file is as before" '[ "$(cat "$HOME/.bashrc")" = "$(cat "$HOME/before")" ]'
 check "a folder it did not make is refused" 'mkdir "$b" && echo mine > "$b/x" && ! sh install.sh && [ "$(cat "$b/x")" = mine ]'
 exit $failed

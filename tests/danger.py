@@ -2,7 +2,7 @@
 """Tries to make the file tools lose data. Everything happens in temporary folders; the tests that
 name the root folder run inside a user namespace with a throwaway root.
 Usage: tests/danger.py [BIN_DIR]"""
-import os, shutil, socket, stat, subprocess, sys, tempfile
+import re, os, shutil, socket, stat, subprocess, sys, tempfile
 
 BIN = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "bin")
 failed = 0
@@ -61,7 +61,9 @@ def remove(d):
 def root(d):
     """`brm -rf /` and friends against a throwaway root."""
     put(f"{d}/r/dir/file")
-    for lib in "/lib/x86_64-linux-gnu/libc.so.6", "/lib64/ld-linux-x86-64.so.2":
+    # The libraries brm needs, wherever this system keeps them.
+    needs = subprocess.run(["ldd", f"{BIN}/brm"], capture_output=True, text=True, check=True).stdout
+    for lib in re.findall(r"(/\S+) \(0x", needs):
         os.makedirs(os.path.dirname(f"{d}/r{lib}"), exist_ok=True); shutil.copy(lib, f"{d}/r{lib}")
     shutil.copy(f"{BIN}/brm", f"{d}/r/brm")
     os.symlink("/", f"{d}/r/dir/top")
