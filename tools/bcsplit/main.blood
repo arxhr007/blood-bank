@@ -1,0 +1,67 @@
+/// `bcsplit`: cuts a file at line numbers or at lines holding a text.
+namespace bcsplit
+
+@derive(cli.Command)
+@cli.Command(name: "bcsplit", about: "Cuts a file at line numbers or at lines holding a text")
+priv struct Args {
+    @cli.Command(short: "f", value_name: "PREFIX", help: "start of the names (xx)") priv prefix: Option<str>,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "FILE PLACE", help: "a file, then line numbers or /text/") priv values: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() < 2 { return kit.usage("bcsplit", "expected FILE and places to cut") }
+    let text: str = more.text([a.values[0].clone()])?
+    let lines: Vec<str> = []
+    let from: u64 = 0
+    for i in 0..text.len() {
+        if text.byte(i) == 10u8 {
+            lines.push(text[from..i + 1].clone())
+            from = i + 1
+        }
+    }
+    if from < text.len() { lines.push(text[from..text.len()].clone()) }
+    // All the cuts are found before anything is written.
+    let cuts: Vec<u64> = []
+    let at: u64 = 0
+    for k in 1..a.values.len() {
+        let place: str = a.values[k].clone()
+        let next: u64 = lines.len()
+        if place.len() > 2 && place.starts_with("/") && place.ends_with("/") {
+            let wanted: str = place[1..place.len() - 1].clone()
+            let start: u64 = if cuts.len() == 0 { 0 } else { at + 1 }
+            for i in start..lines.len() {
+                if lines[i].contains(wanted) {
+                    next = i
+                    break
+                }
+            }
+            if next == lines.len() { return kit.usage("bcsplit", "'$place' is not found") }
+        } else {
+            let n: u64 = more.num(place.clone()) ?? return kit.usage("bcsplit", "expected a line number or /text/, not '$place'")
+            if n == 0 || n > lines.len() || n - 1 < at { return kit.usage("bcsplit", "line '$place' is out of range") }
+            next = n - 1
+        }
+        cuts.push(next)
+        at = next
+    }
+    cuts.push(lines.len())
+    let prefix: str = a.prefix ?? "xx"
+    let start: u64 = 0
+    for k in 0..cuts.len() {
+        let part: str = ""
+        for i in start..cuts[k] { part.push(lines[i]) }
+        start = cuts[k]
+        let fd: std.os.Fd = std.sys.Fs.open("$prefix${if k < 10 { "0" } else { "" }}$k", .CreateNew)?
+        defer std.sys.Fs.close_quiet(move fd)
+        std.sys.Fs.write_all(fd, std.bytes.of_str(part).view_of())?
+        more.line("${part.len()}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcsplit", "bcsplit 0.1.0") { a => kit.exit("bcsplit", try run(a)) }
+    }
+}

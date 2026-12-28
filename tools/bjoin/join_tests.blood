@@ -1,0 +1,5 @@
+namespace bjoin
+
+test "bjoin compares bytes" {
+    assert compare("a", "b") < 0i64 && compare("ab", "a") > 0i64 && compare("x", "x") == 0i64
+}

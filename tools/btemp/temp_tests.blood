@@ -1,0 +1,7 @@
+namespace btemp
+
+test "btemp converts" {
+    assert (convert("100C") ?? "") == "212.0F"
+    assert (convert("-40F") ?? "") == "-40.0C"
+    assert (convert("100F") ?? "") == "37.8C"
+}

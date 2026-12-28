@@ -1,0 +1,11 @@
+{
+  "about": "Shows how full each disk is",
+  "group": "system",
+  "like": [
+    "df"
+  ],
+  "ask_first": "df",
+  "systems": [
+    "linux"
+  ]
+}

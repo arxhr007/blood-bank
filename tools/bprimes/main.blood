@@ -1,0 +1,81 @@
+/// `bprimes`: lists the prime numbers in a range.
+namespace bprimes
+
+@derive(cli.Command)
+@cli.Command(name: "bprimes", about: "Lists the prime numbers in a range")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "LOW", help: "smallest number") priv low: u64,
+    @cli.Command(positional: true, value_name: "HIGH", help: "largest (LOW + 100)") priv high: Option<u64>,
+}
+
+priv fn addm(a: u64, b: u64, m: u64) -> u64 { if a >= m - b { a - (m - b) } else { a + b } }
+
+/// `a * b` modulo `m` without overflow: by doubling once the numbers are large.
+priv fn mulm(a: u64, b: u64, m: u64) -> u64 {
+    if m <= 4294967295 { return a * b % m }
+    let sum: u64 = 0
+    let x: u64 = a
+    let y: u64 = b
+    while y > 0 {
+        if y & 1u64 == 1u64 { sum = addm(sum, x, m) }
+        x = addm(x, x, m)
+        y = y >> 1u64
+    }
+    sum
+}
+
+/// Miller and Rabin's test; these bases are enough for every `u64`.
+pub fn prime(n: u64) -> bool {
+    let bases: [u64; 12] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37]
+    if n < 2 { return false }
+    for p in bases {
+        if n % p == 0 { return n == p }
+    }
+    let d: u64 = n - 1
+    let twos: u64 = 0
+    while d % 2 == 0 {
+        d = d / 2
+        twos += 1
+    }
+    for p in bases {
+        let x: u64 = 1
+        let base: u64 = p
+        let e: u64 = d
+        while e > 0 {
+            if e & 1u64 == 1u64 { x = mulm(x, base, n) }
+            base = mulm(base, base, n)
+            e = e >> 1u64
+        }
+        if x == 1 || x == n - 1 { continue }
+        let passed: bool = false
+        for _ in 1..twos {
+            x = mulm(x, x, n)
+            if x == n - 1 {
+                passed = true
+                break
+            }
+        }
+        if !passed { return false }
+    }
+    true
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let low: u64 = a.low
+    let high: u64 = a.high ?? low.saturating_add(100)
+    if high < low || high - low > 10000000 { return kit.usage("bprimes", "expected LOW HIGH, at most ten million apart") }
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    for n in low..high {
+        if prime(n) { out.write_str("$n\n")? }
+    }
+    if prime(high) { out.write_str("$high\n")? }
+    out.finish()?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bprimes", "bprimes 0.1.0") { a => kit.exit("bprimes", try run(a)) }
+    }
+}

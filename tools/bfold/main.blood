@@ -1,0 +1,73 @@
+/// `bfold`: wraps long lines to a width.
+namespace bfold
+
+@derive(cli.Command)
+@cli.Command(name: "bfold", about: "Wraps long lines to a width")
+priv struct Args {
+    @cli.Command(short: "w", value_name: "N", help: "width (80)") priv width: Option<u64>,
+    @cli.Command(short: "s", help: "break after a blank where possible") priv words: bool,
+    @cli.Command(short: "b", help: "count bytes, not screen columns") priv bytes: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+priv fn advance(column: u64, c: u8, bytes: bool) -> u64 {
+    if bytes { return column + 1 }
+    if c == 8u8 { column.saturating_sub(1) }
+    else if c == '\r' { 0 }
+    else if c == '\t' { column + 8 - column % 8 }
+    else { column + 1 }
+}
+
+/// Done as GNU `fold` does it: a byte that does not fit starts the next line, and with `words` the
+/// line is cut after its last blank.
+pub fn convert(d: [u8], width: u64, words: bool, bytes: bool) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let row: Vec<u8> = []
+    let column: u64 = 0
+    for c in d {
+        if c == '\n' {
+            out.push_bytes(row.view_of())
+            out.push_byte('\n')
+            row = []
+            column = 0
+            continue
+        }
+        while true {
+            column = advance(column, c, bytes)
+            if column <= width || row.len() == 0 && !words { break }
+            let cut: u64 = 0
+            if words {
+                for i in 0..row.len() {
+                    if row[i] == ' ' || row[i] == '\t' { cut = i + 1 }
+                }
+            }
+            if cut == 0 && row.len() == 0 { break }
+            if cut == 0 { cut = row.len() }
+            out.push_bytes(row.view_of()[0..cut])
+            out.push_byte('\n')
+            let rest: Vec<u8> = []
+            column = 0
+            for i in cut..row.len() {
+                rest.push(row[i])
+                column = advance(column, row[i], bytes)
+            }
+            row = rest
+        }
+        row.push(c)
+    }
+    out.push_bytes(row.view_of())
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of(), std.num.max(a.width ?? 80, 1), a.words, a.bytes)
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bfold", "bfold 0.1.0") { a => kit.exit("bfold", try run(a)) }
+    }
+}

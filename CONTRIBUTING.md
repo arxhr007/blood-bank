@@ -18,8 +18,7 @@ git clone https://github.com/YOU/blood-bank && cd blood-bank      # your fork
 
 ## Add a tool
 
-1. Pick one from the [new tool issues](https://github.com/arxhr007/blood-bank/labels/new%20tool), or open
-   one, and comment that you are on it.
+1. Open an issue that says which tool you mean to write, so that two people do not write the same one.
 2. Run `./new.sh NAME "What it does"`. Names are the usual name with a `b` in front.
 3. Fill in `tools/NAME/tool.json`:
 

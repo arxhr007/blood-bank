@@ -1,0 +1,121 @@
+/// `btimeout`: stops a command after a time limit.
+namespace btimeout
+
+@derive(cli.Command)
+@cli.Command(name: "btimeout", about: "Stops a command after a time limit")
+priv struct Args {
+    @cli.Command(short: "s", long: "signal", value_name: "SIGNAL", help: "what to send (TERM)") priv signal: Option<str>,
+    @cli.Command(short: "k", long: "kill-after", value_name: "TIME", help: "send KILL if it is still running this long after") priv kill_after: Option<str>,
+    @cli.Command(long: "preserve-status", help: "answer the command's own status") priv preserve: bool,
+    @cli.Command(positional: true, trailing_var_arg: true, allow_hyphen_values: true, value_name: "DURATION COMMAND", help: "such as 10s or 2m, then the command") priv command: Vec<str>,
+}
+
+@target(os: "linux")
+shareable extern service Sys {
+    fn kill(pid: i32, signal: i32) -> i32 fails { std.os.Errno } = "kill";
+}
+
+priv const NAMES: str = "HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM"
+
+pub fn number(spec: str) -> Option<u64> {
+    if more.num(spec.clone()) is .Some(n) { return if n <= 64 { .Some(n) } else { .None } }
+    let bare: str = if spec.starts_with("SIG") { spec[3..spec.len()].clone() } else { spec.clone() }
+    let names: Vec<str> = NAMES.split(" ")
+    for i in 0..names.len() {
+        if names[i] == bare { return .Some(i + 1) }
+    }
+    .None
+}
+
+/// A number with `s`, `m`, `h` or `d`, up to nine digits either side of the point.
+pub fn nanos(text: str) -> Option<u64> {
+    if text.is_empty() { return .None }
+    let last: u8 = text.byte(text.len() - 1)
+    let each: u64 = if last == 'm' { 60u64 } else if last == 'h' { 3600u64 } else if last == 'd' { 86400u64 } else { 1u64 }
+    let marked: bool = last == 's' || last == 'm' || last == 'h' || last == 'd'
+    let body: str = if marked { text[0..text.len() - 1].clone() } else { text.clone() }
+    let parts: Vec<str> = body.split(".")
+    if parts.len() > 2 || (parts[0].is_empty() && parts.len() == 1) { return .None }
+    let whole: u64 = if parts[0].is_empty() { 0 } else { more.num(parts[0].clone()) ?? return .None }
+    let part: u64 = 0
+    if parts.len() == 2 {
+        let frac: str = parts[1].clone()
+        if frac.len() > 9 { return .None }
+        if !frac.is_empty() {
+            part = more.num(frac.clone()) ?? return .None
+            for _ in frac.len()..9 { part *= 10 }
+        }
+    }
+    if whole > 100000000 { return .Some(0) }
+    .Some(whole * each * 1000000000 + part * each)
+}
+
+priv fn send(pid: u32, signal: u64) needs { btimeout.Sys, std.sys.Stdio } {
+    // It may have ended just now; there is nothing to do about that.
+    try { let _ = Sys.kill(pid.to_i32(), signal.to_i32())? } catch {
+        std.os.Errno { code } => if code != std.os.ESRCH { std.sys.Stdio.eprintln("btimeout: ${std.sys.io_of(code, "kill")}") },
+    }
+}
+
+priv fn status(e: std.sys.Exit) -> u8 {
+    match e {
+        .Code { code } => code,
+        .Signal { number } => 128u8 + number,
+        .Unknown => 125u8,
+    }
+}
+
+/// Only the command itself is signalled, not programs it has started.
+priv fn limited(argv: Vec<str>, limit: u64, signal: u64, grace: u64, preserve: bool) -> u8 needs { btimeout.Sys, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let cmd: std.sys.Command = std.sys.argv_command(argv)
+    cmd.stdout = .Inherit
+    cmd.stderr = .Inherit
+    let opts: std.sys.SpawnOptions = std.sys.SpawnOptions { stdin: .Inherit, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: true }
+    let child: std.sys.IoChild = std.sys.spawn_io(cmd, opts)?
+    // A limit of zero means none.
+    if limit == 0 { return status(child.wait()?) }
+    // A failure to wait is met again by the `wait` that ends every path.
+    let early: Option<std.sys.Exit> = try { child.wait_within(limit)? } catch { std.sys.IoError { .. } => .None }
+    if early is .Some(done) {
+        let _ = child.wait()?
+        return status(done)
+    }
+    let pid: u32 = child.pid()
+    send(pid, signal)
+    let killed: bool = signal == 9
+    let late: Option<std.sys.Exit> = if grace == 0 { .None } else { try { child.wait_within(grace)? } catch { std.sys.IoError { .. } => .None } }
+    if grace > 0 && late.is_none() {
+        send(pid, 9)
+        killed = true
+    }
+    let done: std.sys.Exit = child.wait()?
+    if killed { 137u8 } else if preserve { status(done) } else { 124u8 }
+}
+
+priv fn run(a: Args) -> u8 needs { btimeout.Sys, std.sys.Process, std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+
+    if a.command.len() < 2 { return kit.usage("btimeout", "expected DURATION COMMAND") }
+    let .Some(limit) = nanos(a.command[0].clone()) else { return kit.usage("btimeout", "invalid time '${a.command[0]}'") }
+    let signal: u64 = 15
+    if a.signal is .Some(s) {
+        signal = number(s.clone()) ?? return kit.usage("btimeout", "unknown signal '$s'")
+    }
+    let grace: u64 = 0
+    if a.kill_after is .Some(s) {
+        grace = nanos(s.clone()) ?? return kit.usage("btimeout", "invalid time '$s'")
+    }
+    let argv: Vec<str> = []
+    for i in 1..a.command.len() { argv.push(a.command[i].clone()) }
+    try { limited(argv, limit, signal, grace, a.preserve)? } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("btimeout: cannot run '${argv[0]}'")
+            127
+        },
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, btimeout.Sys } {
+        cli.run_as<Args>("btimeout", "btimeout 0.1.0") { a => kit.exit("btimeout", try run(a)) }
+    }
+}

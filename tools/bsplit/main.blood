@@ -1,0 +1,104 @@
+/// `bsplit`: cuts a file into pieces, never writing over a file that exists.
+namespace bsplit
+
+@derive(cli.Command)
+@cli.Command(name: "bsplit", about: "Cuts a file into pieces, never writing over a file that exists")
+priv struct Args {
+    @cli.Command(short: "l", value_name: "N", help: "lines in each piece (1000)") priv lines: Option<u64>,
+    @cli.Command(short: "b", value_name: "SIZE", help: "bytes in each piece, such as 10K or 5M") priv bytes: Option<str>,
+    @cli.Command(short: "n", value_name: "N", help: "this many pieces") priv number: Option<u64>,
+    @cli.Command(short: "d", help: "number the pieces instead of lettering them") priv numeric: bool,
+    @cli.Command(short: "a", value_name: "N", help: "length of the ending (2)") priv width: Option<u64>,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "FILE PREFIX", help: "input and the start of the names") priv values: Vec<str>,
+}
+
+/// The name of piece `n`: `xaa`, `xab`, or `x00`. `None` when the endings have run out.
+pub fn piece(prefix: str, n: u64, width: u64, numeric: bool) -> Option<str> {
+    let set: str = if numeric { "0123456789" } else { "abcdefghijklmnopqrstuvwxyz" }
+    let end: str = ""
+    let left: u64 = n
+    for _ in 0..width {
+        let d: u64 = left % set.len()
+        end = "${set[d..d + 1]}$end"
+        left = left / set.len()
+    }
+    if left > 0 { return .None }
+    .Some("$prefix$end")
+}
+
+pub fn bytes_of(s: str) -> Option<u64> {
+    if s.ends_with("B") && s.len() > 2 {
+        let body: str = s[0..s.len() - 2].clone()
+        let mark: u8 = s.byte(s.len() - 2)
+        let unit: u64 = if mark == 'K' { 1000u64 } else if mark == 'M' { 1000000u64 } else if mark == 'G' { 1000000000u64 } else { return .None }
+        let n: u64 = more.num(body) ?? return .None
+        return .Some(n.saturating_mul(unit))
+    }
+    kit.count(s)
+}
+
+priv fn save(path: str, data: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd: std.os.Fd = std.sys.Fs.open(path, .CreateNew)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, data)?
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() > 2 { return kit.usage("bsplit", "expected FILE and PREFIX") }
+    let file: str = if a.values.len() > 0 { a.values[0].clone() } else { "-" }
+    let prefix: str = if a.values.len() > 1 { a.values[1].clone() } else { "x" }
+    let width: u64 = a.width ?? 2
+    if width < 1 || width > 10 { return kit.usage("bsplit", "-a takes 1 to 10") }
+    let ways: u64 = (if a.lines.is_some() { 1u64 } else { 0u64 }) + (if a.bytes.is_some() { 1u64 } else { 0u64 }) + (if a.number.is_some() { 1u64 } else { 0u64 })
+    if ways > 1 { return kit.usage("bsplit", "choose one of -l, -b and -n") }
+    let made: u64 = 0
+    let held: std.bytes.Bytes = std.bytes.Bytes.new()
+    if a.number is .Some(parts) {
+        if parts == 0 || parts > 100000 { return kit.usage("bsplit", "-n takes 1 to 100000") }
+        let all: std.bytes.Bytes = kit.read_all(file)?
+        let size: u64 = all.len() / parts
+        let extra: u64 = all.len() % parts
+        let from: u64 = 0
+        for k in 0..parts {
+            let end: u64 = from + size + if k < extra { 1u64 } else { 0u64 }
+            let .Some(name) = piece(prefix, made, width, a.numeric) else { return kit.usage("bsplit", "out of suffixes; use a longer -a") }
+            save(name, all.view_range(from, end))?
+            made += 1
+            from = end
+        }
+        return 0
+    }
+    let size: u64 = 0
+    if a.bytes is .Some(text) {
+        size = bytes_of(text.clone()) ?? return kit.usage("bsplit", "invalid size '$text'")
+    }
+    let lines: u64 = a.lines ?? 1000
+    if lines == 0 || (a.bytes.is_some() && size == 0) { return kit.usage("bsplit", "a piece cannot be empty") }
+    let i: kit.Input = kit.Input.open(file)?
+    defer kit.Input.close(move i)
+    let count: u64 = 0
+    while true {
+        let got: Option<kit.Span> = if size > 0 { i.block_max(size - held.len())? } else { i.next('\n')? }
+        if got is .Some(s) {
+            held.push_bytes(i.at(s))
+            count += 1
+        }
+        let full: bool = if size > 0 { held.len() == size } else { count == lines }
+        if (full || got.is_none()) && held.len() > 0 {
+            let .Some(name) = piece(prefix, made, width, a.numeric) else { return kit.usage("bsplit", "out of suffixes; use a longer -a") }
+            save(name, held.view_of())?
+            made += 1
+            held.clear()
+            count = 0
+        }
+        if got.is_none() { break }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bsplit", "bsplit 0.1.0") { a => kit.exit("bsplit", try run(a)) }
+    }
+}

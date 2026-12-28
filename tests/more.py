@@ -238,8 +238,94 @@ def changes(dir):
     got = b("bchown", "no-such-user-here", "kept", cwd=dir)
     check("bchown unknown user", got[0] != 0, got)
 
+def later(dir):
+    r = random.Random(SEED)
+    pool = [b"a", b"bb", b" ", b" ", b"\t", b"\n", b"\n", b"ccccccccccc", b"-", b"  ", b"        "]
+    texts = [b"".join(r.choice(pool) for _ in range(n)) for n in (0, 1, 7, 40, 400, 3000)]
+    texts += [b"abcdefg h\n", b"abcdefg  h\n", b"       x\n", b"a\bb\tc\rd\n", b"x" * 200]
+    for data in texts:
+        for args in ([], ["-w", "7"], ["-w", "7", "-s"], ["-w", "1"], ["-w", "9", "-b"]):
+            like("bfold", "fold", args, data)
+        for args in ([], ["-t", "4"], ["-t", "3,9,12"], ["-i"]):
+            like("bexpand", "expand", args, data)
+        for args in ([], ["-a"], ["-t", "4"]):
+            like("bunexpand", "unexpand", args, data)
+    numbers = ["0", "1", "2", "97", "360", "65536", "1000000007", "4294967291", "600851475143",
+               "999999999999999989", "18446744073709551615", "3825123056546413051"]
+    numbers += [str(r.randrange(10**15)) for _ in range(20)]
+    like("bfactor", "factor", numbers)
+    like("bfactor", "factor", stdin=b"12 15\n+7\n")
+    like("bfactor", "factor", ["abc", "6"])
+    like("bnologin", "nologin")
+
+    for name, keys in (("j1", "aabcdeg"), ("j2", "abbdfg")):
+        with open(f"{dir}/{name}", "w") as f:
+            f.writelines(f"{k} {name}{i}  x{i}\n" for i, k in enumerate(keys))
+    for args in ([], ["-a", "1"], ["-a", "2"], ["-a", "1", "-a", "2"], ["-v", "1"], ["-v", "2"],
+                 ["-o", "0,1.2,2.2"], ["-a", "1", "-o", "0,2.3"], ["-1", "1", "-2", "1"], ["-j", "1"]):
+        like("bjoin", "join", args + ["j1", "j2"], cwd=dir)
+    for name, data in (("c1", "a:1:x\nb:2:y\n"), ("c2", "1:one\n2:two\n")):
+        with open(f"{dir}/{name}", "w") as f:
+            f.write(data)
+    like("bjoin", "join", ["-t", ":", "-1", "2", "-2", "1", "c1", "c2"], cwd=dir)
+
+    data = bytes(r.choice(b"ab\n") for _ in range(5000))
+    with open(f"{dir}/big", "wb") as f:
+        f.write(data)
+    for args in (["-l", "100"], [], ["-b", "700"], ["-b", "1K"], ["-n", "7"], ["-n", "3", "-d"], ["-l", "50", "-a", "3"]):
+        sides = []
+        for tool in (f"{BIN}/bsplit", "split"):
+            with tempfile.TemporaryDirectory() as out:
+                code = run([tool, *args, f"{dir}/big"], cwd=out)[0]
+                sides.append((code == 0, {n: open(f"{out}/{n}", "rb").read() for n in sorted(os.listdir(out))}))
+        check(f"bsplit {' '.join(args)} like split", sides[0] == sides[1],
+              [(c, [(n, len(v)) for n, v in files.items()][:5]) for c, files in sides])
+    with open(f"{dir}/xab", "wb") as f:
+        f.write(b"mine")
+    got = b("bsplit", "-b", "1000", "big", cwd=dir)
+    check("bsplit never writes over a file", got[0] != 0 and open(f"{dir}/xab", "rb").read() == b"mine", got)
+
+    with open(f"{dir}/doc", "w") as f:
+        f.write("one\ntwo\n== part\nthree\n")
+    says("bcsplit", b"4\n4\n14\n", ["doc", "2", "/== /"], cwd=dir)
+    check("bcsplit pieces", [open(f"{dir}/xx0{i}").read() for i in range(3)] == ["one\n", "two\n", "== part\nthree\n"])
+    check("bcsplit never writes over a file", b("bcsplit", "doc", "2", cwd=dir)[0] != 0)
+
+    head = run(["sh", "-c", f"timeout 5 '{BIN}/byes' | head -3; timeout 5 '{BIN}/byes' a b | head -2"])
+    check("byes stops with its reader", head[:2] == (0, b"y\ny\ny\na b\na b\n") and not head[2], head)
+
+    lines = b"".join(b"%d\n" % i for i in range(50))
+    got = b("bshuf", stdin=lines)[1]
+    check("bshuf keeps every line once", sorted(got.split()) == sorted(lines.split()) and got != lines, got[:60])
+    got = b("bshuf", "-i", "3-9", "-n", "4")[1].split()
+    check("bshuf -i -n", len(set(got)) == 4 and all(3 <= int(x) <= 9 for x in got), got)
+    got = b("bshuf", "-e", "-r", "-n", "30", "a", "b")[1].split()
+    check("bshuf -e -r", len(got) == 30 and set(got) == {b"a", b"b"}, got)
+
+    got = b("bdf")
+    check("bdf lists disks", got[0] == 0 and got[1].startswith(b"Filesystem") and b" /\n" in got[1], got)
+    if shutil.which("df"):
+        # Sizes of a disk do not change while the two are read; what is used on it may.
+        ours, theirs = b("bdf", "/")[1].split(b"\n")[1].split(), run(["df", "/"])[1].split(b"\n")[1].split()
+        check("bdf / like df", [ours[0], ours[1], ours[-1]] == [theirs[0], theirs[1], theirs[-1]], (ours, theirs))
+        ours, theirs = b("bdf", "-h", "/")[1].split(b"\n")[1].split(), run(["df", "-h", "/"])[1].split(b"\n")[1].split()
+        check("bdf -h size like df", ours[1] == theirs[1], (ours, theirs))
+
+    for args in (["5", "true"], ["5", "sh", "-c", "exit 7"], ["0.2", "sleep", "5"], ["--preserve-status", "0.2", "sleep", "5"],
+                 ["-s", "KILL", "0.2", "sleep", "5"], ["-k", "0.2", "0.2", "sh", "-c", "trap '' TERM; exec sleep 5"],
+                 ["0", "true"], ["5", "no-such-program-here"]):
+        like("btimeout", "timeout", args)
+
+    says("btsv", b"a\tb,c\td\"e\n", stdin=b'a,"b,c","d""e"\n')
+    says("btsv", b'a,"b,c","d""e"\n', ["-r"], b'a\tb,c\td"e\n')
+    says("bjsonstr", b'"a\\"b\\n\\u0001"\n', stdin=b'a"b\n\x01')
+    says("bprimes", b"2\n3\n5\n7\n", ["1", "10"])
+    says("btemp", b"212.0F\n-40.0C\n", ["100C", "-40F"])
+    got = b("blorem", "-n", "5")[1]
+    check("blorem counts words", len(got.split()) == 5, got)
+
 def main():
-    for group in (compare, text, system, changes):
+    for group in (compare, text, system, changes, later):
         with tempfile.TemporaryDirectory() as dir:
             try:
                 group(dir)

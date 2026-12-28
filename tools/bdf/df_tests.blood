@@ -1,0 +1,7 @@
+namespace bdf
+
+test "bdf rounds up" {
+    assert shown(1025, false) == "2"
+    assert shown(1536, true) == "1.5K"
+    assert shown(1073741825, true) == "1.1G"
+}

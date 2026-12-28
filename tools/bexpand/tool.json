@@ -1,0 +1,12 @@
+{
+  "about": "Turns tabs into spaces",
+  "group": "text",
+  "like": [
+    "expand"
+  ],
+  "alias": "expand",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

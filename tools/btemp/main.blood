@@ -1,0 +1,45 @@
+/// `btemp`: converts temperatures between Celsius and Fahrenheit.
+namespace btemp
+
+@derive(cli.Command)
+@cli.Command(name: "btemp", about: "Converts temperatures between Celsius and Fahrenheit")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "TEMPERATURE", help: "such as 100C or -40F") priv values: Vec<str>,
+}
+
+pub fn convert(s: str) -> Option<str> {
+    if s.len() < 2 { return .None }
+    let mark: u8 = s.byte(s.len() - 1)
+    let neg: bool = s.starts_with("-")
+    let size: u64 = more.num(s[if neg { 1u64 } else { 0u64 }..s.len() - 1].clone()) ?? return .None
+    if size > 1000000000 { return .None }
+    let n: i64 = if neg { -(size.to_i64()) } else { size.to_i64() }
+    // In tenths, rounded to the nearest.
+    if mark == 'C' || mark == 'c' { .Some("${tenths(n * 18 + 320)}F") }
+    else if mark == 'F' || mark == 'f' {
+        let ninths: i64 = (n - 32) * 100
+        .Some("${tenths((ninths + if ninths < 0 { -9i64 } else { 9i64 }) / 18)}C")
+    } else { .None }
+}
+
+priv fn tenths(v: i64) -> str {
+    let size: u64 = if v < 0 { (-v).to_u64() } else { v.to_u64() }
+    let sign: str = if v < 0 { "-" } else { "" }
+    "$sign${size / 10}.${size % 10}"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() == 0 { return kit.usage("btemp", "expected a temperature such as 100C or 212F") }
+    for v in a.values {
+        let .Some(out) = convert(v.clone()) else { return kit.usage("btemp", "expected a whole number then C or F, not '$v'") }
+        more.line(out)?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("btemp", "btemp 0.1.0") { a => kit.exit("btemp", try run(a)) }
+    }
+}

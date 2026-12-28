@@ -1,0 +1,21 @@
+/// `bnologin`: politely refuses a login.
+namespace bnologin
+
+@derive(cli.Command)
+@cli.Command(name: "bnologin", about: "Politely refuses a login")
+priv struct Args {
+
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+
+    more.line("This account is currently not available.")?
+    1
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bnologin", "bnologin 0.1.0") { a => kit.exit("bnologin", try run(a)) }
+    }
+}

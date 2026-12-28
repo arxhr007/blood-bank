@@ -1,0 +1,5 @@
+namespace bprimes
+
+test "bprimes knows primes" {
+    assert prime(2) && prime(97) && !prime(1) && !prime(91)
+}

@@ -1,0 +1,12 @@
+{
+  "about": "Cuts a file at line numbers or at lines holding a text",
+  "group": "files",
+  "like": [
+    "csplit"
+  ],
+  "ask_first": "csplit",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

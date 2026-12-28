@@ -1,0 +1,12 @@
+{
+  "about": "Prints the prime factors of numbers",
+  "group": "data",
+  "like": [
+    "factor"
+  ],
+  "alias": "factor",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

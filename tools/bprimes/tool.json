@@ -1,0 +1,11 @@
+{
+  "about": "Lists the prime numbers in a range",
+  "group": "data",
+  "like": [
+    "primes"
+  ],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

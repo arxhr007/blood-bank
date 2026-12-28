@@ -1,0 +1,34 @@
+/// `blorem`: prints placeholder text.
+namespace blorem
+
+@derive(cli.Command)
+@cli.Command(name: "blorem", about: "Prints placeholder text")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", help: "how many words (50)") priv count: Option<u64>,
+}
+
+priv const TEXT: str = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat."
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let left: u64 = std.num.min(a.count ?? 50, 100000)
+    let words: Vec<str> = TEXT.split(" ")
+    let line: str = ""
+    for i in 0..left {
+        let w: str = words[i % words.len()].clone()
+        if !line.is_empty() && line.len() + 1 + w.len() > 72 {
+            more.line(line)?
+            line = ""
+        }
+        if !line.is_empty() { line.push(" ") }
+        line.push(w)
+    }
+    if !line.is_empty() { more.line(line)? }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("blorem", "blorem 0.1.0") { a => kit.exit("blorem", try run(a)) }
+    }
+}

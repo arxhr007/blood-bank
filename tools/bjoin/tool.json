@@ -1,0 +1,12 @@
+{
+  "about": "Joins two sorted files on a field they share",
+  "group": "data",
+  "like": [
+    "join"
+  ],
+  "ask_first": "join",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

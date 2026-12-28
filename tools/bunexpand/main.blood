@@ -1,0 +1,90 @@
+/// `bunexpand`: turns runs of spaces into tabs.
+namespace bunexpand
+
+@derive(cli.Command)
+@cli.Command(name: "bunexpand", about: "Turns runs of spaces into tabs")
+priv struct Args {
+    @cli.Command(short: "t", value_name: "N", help: "tab width (8), or a list of stops such as 4,8") priv tabs: Option<str>,
+    @cli.Command(short: "a", help: "everywhere, not only at the start of a line") priv all: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+/// The next tab stop after `column`, or `None` past the last of a list.
+pub fn next_stop(stops: Vec<u64>, column: u64) -> Option<u64> {
+    if stops.len() == 1 { return .Some(column + stops[0] - column % stops[0]) }
+    for s in stops {
+        if s > column { return .Some(s) }
+    }
+    .None
+}
+
+pub fn parse_stops(s: str) -> Option<Vec<u64>> {
+    let out: Vec<u64> = []
+    for part in s.replace(",", " ").split(" ") {
+        if part.is_empty() { continue }
+        let n: u64 = more.num(part.clone()) ?? return .None
+        if n == 0 || n > 100000 || (out.len() > 0 && n <= out[out.len() - 1]) { return .None }
+        out.push(n)
+    }
+    if out.len() == 0 { return .None }
+    .Some(out)
+}
+
+pub fn convert(d: [u8], stops: Vec<u64>, all: bool) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let column: u64 = 0
+    let leading: bool = true
+    let i: u64 = 0
+    while i < d.len {
+        let c: u8 = d[i]
+        if (c == ' ' || c == '\t') && (leading || all) {
+            let end: u64 = column
+            let j: u64 = i
+            while j < d.len && (d[j] == ' ' || d[j] == '\t') {
+                end = if d[j] == '\t' { next_stop(stops, end) ?? end + 1 } else { end + 1 }
+                j += 1
+            }
+            // A lone space stays a space, even when it happens to reach a tab stop.
+            if j == i + 1 && c == ' ' {
+                out.push_byte(' ')
+            } else {
+                let at: u64 = column
+                while true {
+                    let stop: u64 = next_stop(stops, at) ?? break
+                    if stop > end { break }
+                    out.push_byte('\t')
+                    at = stop
+                }
+                for _ in at..end { out.push_byte(' ') }
+            }
+            column = end
+            i = j
+            continue
+        }
+        out.push_byte(c)
+        if c == '\n' {
+            column = 0
+            leading = true
+        } else {
+            column = if c == 8u8 { column.saturating_sub(1) } else { column + 1 }
+            leading = false
+        }
+        i += 1
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let .Some(stops) = parse_stops(a.tabs ?? "8") else { return kit.usage("bunexpand", "invalid tab stops") }
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of(), stops, a.all || a.tabs.is_some())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bunexpand", "bunexpand 0.1.0") { a => kit.exit("bunexpand", try run(a)) }
+    }
+}

@@ -1,0 +1,12 @@
+{
+  "about": "Wraps long lines to a width",
+  "group": "text",
+  "like": [
+    "fold"
+  ],
+  "alias": "fold",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

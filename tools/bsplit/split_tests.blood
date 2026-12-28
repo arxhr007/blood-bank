@@ -1,0 +1,9 @@
+namespace bsplit
+
+test "bsplit names its pieces" {
+    assert (piece("x", 0, 2, false) ?? "") == "xaa"
+    assert (piece("x", 27, 2, false) ?? "") == "xbb"
+    assert (piece("p", 7, 3, true) ?? "") == "p007"
+    assert piece("x", 100, 2, true).is_none()
+    assert (bytes_of("2KB") ?? 0u64) == 2000u64 && (bytes_of("2K") ?? 0u64) == 2048u64
+}

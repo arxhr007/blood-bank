@@ -1,0 +1,12 @@
+{
+  "about": "Cuts a file into pieces, never writing over a file that exists",
+  "group": "files",
+  "like": [
+    "split"
+  ],
+  "ask_first": "split",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

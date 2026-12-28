@@ -1,0 +1,8 @@
+namespace btimeout
+
+test "btimeout reads times" {
+    assert (nanos("1.5") ?? 0u64) == 1500000000u64
+    assert (nanos("2m") ?? 0u64) == 120000000000u64
+    assert nanos("x").is_none() && nanos("").is_none()
+    assert (number("SIGKILL") ?? 0u64) == 9u64
+}

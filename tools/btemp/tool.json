@@ -1,0 +1,9 @@
+{
+  "about": "Converts temperatures between Celsius and Fahrenheit",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

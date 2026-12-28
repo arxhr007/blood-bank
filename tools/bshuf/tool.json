@@ -1,0 +1,11 @@
+{
+  "about": "Puts lines in random order",
+  "group": "text",
+  "like": [
+    "shuf"
+  ],
+  "ask_first": "shuf",
+  "systems": [
+    "linux"
+  ]
+}

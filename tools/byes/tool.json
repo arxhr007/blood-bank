@@ -1,0 +1,12 @@
+{
+  "about": "Prints the same line until stopped",
+  "group": "system",
+  "like": [
+    "yes"
+  ],
+  "alias": "yes",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

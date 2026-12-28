@@ -58,6 +58,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bchmod` | Changes who may read, write and run files | `chmod` |  |
 | `bchown` | Changes the owner of files | `chown` |  |
 | `bcp` | Copies files and folders | `cp` |  |
+| `bcsplit` | Cuts a file at line numbers or at lines holding a text | `csplit` | yes |
 | `bdirname` | Prints the folder part of a path | `dirname` |  |
 | `bdu` * | Shows what uses disk space | `du` | yes |
 | `bdupes` | Finds duplicate files and moves the extras aside, with undo | `fdupes` | yes |
@@ -82,6 +83,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `brename` | Renames many files by replacing part of their names | `rename` |  |
 | `brm` | Removes files and folders | `rm` |  |
 | `brmdir` | Removes empty folders | `rmdir` |  |
+| `bsplit` | Cuts a file into pieces, never writing over a file that exists | `split` | yes |
 | `bsponge` | Reads all the input before writing it, so a file can feed itself | `sponge` |  |
 | `bstat` | Shows everything recorded about a file | `stat` |  |
 | `btouch` | Makes empty files and sets times | `touch` |  |
@@ -110,7 +112,9 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bdos2unix` | Turns Windows line endings into Linux ones |  | yes |
 | `becho` | Prints its arguments | `echo` |  |
 | `bemails` | Lists the e-mail addresses in text |  | yes |
+| `bexpand` | Turns tabs into spaces | `expand` | yes |
 | `bfmt` | Refills paragraphs to an even width | `fmt` | yes |
+| `bfold` | Wraps long lines to a width | `fold` | yes |
 | `bfzf` * | Filters lines by fuzzy match (not interactive) | `fzf` | yes |
 | `bgrep` * | Searches files recursively | `rg`, `grep` | yes |
 | `bhead` | First lines or bytes of a file | `head` | yes |
@@ -120,6 +124,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `blinks` | Lists the web addresses in text |  | yes |
 | `blood-sd` * | Finds and replaces text | `sd` | yes |
 | `blook` | Shows the lines that start with a word | `look` | yes |
+| `blorem` | Prints placeholder text |  | yes |
 | `blower` | Writes text in small letters |  | yes |
 | `bmd` * | Shows Markdown in the terminal |  | yes |
 | `bnl` | Numbers lines | `nl` | yes |
@@ -130,6 +135,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `brot13` | Turns letters thirteen places round the alphabet | `rot13` | yes |
 | `bsed` * | Edits text with sed scripts | `sed` | yes |
 | `bseq` | Prints number sequences, with exact decimals | `seq` | yes |
+| `bshuf` | Puts lines in random order | `shuf` |  |
 | `bslug` | Makes each line safe to use in a web address |  | yes |
 | `bsort` * | Sorts lines | `sort` | yes |
 | `bsqueeze` | Turns runs of blank lines into one |  | yes |
@@ -140,6 +146,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `btr` | Translates, squeezes or deletes bytes | `tr` | yes |
 | `btrim` | Removes spaces at both ends of each line |  | yes |
 | `btsort` | Orders items so that each comes before what needs it | `tsort` | yes |
+| `bunexpand` | Turns runs of spaces into tabs | `unexpand` | yes |
 | `buniq` | Drops or counts repeated neighbouring lines | `uniq` | yes |
 | `bunix2dos` | Turns Linux line endings into Windows ones |  | yes |
 | `bupper` | Writes text in capital letters |  | yes |
@@ -166,6 +173,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bentropy` | Measures how random bytes are, from 0 to 8 bits each |  | yes |
 | `bepoch` | Turns Unix time into a date, and a date into Unix time |  | yes |
 | `bexpr` | Works out an expression | `expr` | yes |
+| `bfactor` | Prints the prime factors of numbers | `factor` | yes |
 | `bfreq` | Counts how often each character appears |  | yes |
 | `bhd` | Shows bytes in hex and as text | `hd` | yes |
 | `bhex` | Shows a file as hex, or where two files differ | `xxd` | yes |
@@ -173,12 +181,15 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bhtmlescape` | Escapes text so it can be put in HTML |  | yes |
 | `bhtmlunescape` | Turns HTML escapes back into characters |  | yes |
 | `bipcalc` | Shows the network, mask and host range of an IPv4 block |  | yes |
+| `bjoin` | Joins two sorted files on a field they share | `join` | yes |
 | `bjq` * | Queries JSON | `jq` | yes |
+| `bjsonstr` | Writes text as a JSON string |  | yes |
 | `bmcookie` | Prints 32 random hex digits, for a cookie or a key | `mcookie` |  |
 | `bmd5sum` | Prints MD5 checksums, to spot damage and not to prove who made a file | `md5sum` | yes |
 | `bmorse` | Writes text in Morse code, or reads it with -d |  | yes |
 | `bnumfmt` | Writes numbers with K, M and G, and reads them back | `numfmt` | yes |
 | `bod` | Dumps files in octal, hex or as characters | `od` | yes |
+| `bprimes` | Lists the prime numbers in a range | `primes` | yes |
 | `bpwgen` | Makes random passwords | `pwgen` |  |
 | `brandom` | Prints random whole numbers in a range |  |  |
 | `broman` | Writes numbers as Roman numerals, and reads them back |  | yes |
@@ -191,7 +202,9 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bstats` | Counts, adds up and averages the numbers in a list |  | yes |
 | `bstrings` | Finds readable text in binary files | `strings` | yes |
 | `bsum` | Prints a small checksum and block count | `sum` | yes |
+| `btemp` | Converts temperatures between Celsius and Fahrenheit |  | yes |
 | `btoml` * | Queries and edits TOML |  | yes |
+| `btsv` | Turns CSV into tab-separated text, and back with -r |  | yes |
 | `burldecode` | Decodes text taken from a web address |  | yes |
 | `burlencode` | Encodes text for use in a web address |  | yes |
 | `buuidgen` | Makes random UUIDs | `uuidgen` |  |
@@ -208,6 +221,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bchronic` | Runs a program and shows its output only if it fails | `chronic` |  |
 | `bclear` | Clears the screen | `clear` |  |
 | `bdate` | Prints the date and time | `date` | yes |
+| `bdf` | Shows how full each disk is | `df` |  |
 | `benv` | Runs a program with changed environment variables, or lists them | `env` |  |
 | `benvsubst` | Fills in environment variables in text | `envsubst` | yes |
 | `berrno` | Looks up a system error by number or name | `errno` |  |
@@ -229,6 +243,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `blsmod` | Lists the loaded kernel modules | `lsmod` |  |
 | `bnice` | Runs a program at a lower priority | `nice` |  |
 | `bnohup` | Runs a program that goes on after you log out | `nohup` |  |
+| `bnologin` | Politely refuses a login | `nologin` |  |
 | `bnproc` | Counts the processors you can use | `nproc` |  |
 | `bpath` | Lists the folders in PATH and marks the ones that are missing |  |  |
 | `bpee` | Gives the same input to several commands | `pee` |  |
@@ -246,6 +261,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bsysctl` | Reads kernel settings; it never changes them | `sysctl` |  |
 | `btest` | Checks files and compares values, for use in scripts |  |  |
 | `btime` | Runs a program and says how long it took |  |  |
+| `btimeout` | Stops a command after a time limit | `timeout` |  |
 | `btrue` | Does nothing, successfully | `true` |  |
 | `bts` | Puts the time in front of every line | `ts` |  |
 | `btty` | Prints the name of your terminal | `tty` |  |
@@ -256,8 +272,9 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bwhich` | Finds where a command lives | `which` |  |
 | `bwhoami` | Prints your user name | `whoami` |  |
 | `bxargs` | Runs commands built from input, several at once | `xargs` | yes |
+| `byes` | Prints the same line until stopped | `yes` | yes |
 
-188 tools: 169 written here, and 19 marked * made by
+205 tools: 186 written here, and 19 marked * made by
 [Anomaly](https://github.com/anomalyco/blood), the authors of Blood, and included unchanged.
 <!-- /tools -->
 
@@ -288,11 +305,11 @@ Every change runs these on GitHub:
 ## Add a tool
 
 ```sh
-./new.sh brot13 "Shifts letters by thirteen places"
+./new.sh bvowels "Counts the vowels in text"
 ```
 
 That makes a tool that already builds. [CONTRIBUTING.md](CONTRIBUTING.md) takes you from there to a pull request,
-and [open issues](https://github.com/arxhr007/blood-bank/labels/new%20tool) list tools nobody has written yet.
+An issue is the place to propose a tool, or to report where one differs from its original.
 New tools appear on the website with the next release. If you work with a coding agent, it will find what it needs in
 [AGENTS.md](AGENTS.md).
 

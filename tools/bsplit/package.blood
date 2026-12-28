@@ -1,0 +1,9 @@
+/// `bsplit`: cuts a file into pieces, never writing over a file that exists.
+Package {
+    name: "bsplit"
+    src: "."
+    entry: "bsplit.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

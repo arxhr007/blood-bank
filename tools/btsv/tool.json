@@ -1,0 +1,9 @@
+{
+  "about": "Turns CSV into tab-separated text, and back with -r",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

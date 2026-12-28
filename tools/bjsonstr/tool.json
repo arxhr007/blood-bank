@@ -1,0 +1,9 @@
+{
+  "about": "Writes text as a JSON string",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

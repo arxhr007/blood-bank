@@ -1,0 +1,8 @@
+namespace bfactor
+
+test "bfactor factors large numbers" {
+    let f: Vec<u64> = factors(18446744073709551615)
+    assert f.len() == 7 && f[0] == 3 && f[6] == 6700417
+    assert factors(1).len() == 0
+    assert prime(18446744073709551557) && !prime(3215031751)
+}

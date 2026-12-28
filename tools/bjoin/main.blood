@@ -1,0 +1,126 @@
+/// `bjoin`: joins two sorted files on a field they share.
+namespace bjoin
+
+@derive(cli.Command)
+@cli.Command(name: "bjoin", about: "Joins two sorted files on a field they share")
+priv struct Args {
+    @cli.Command(short: "1", value_name: "N", help: "join field of the first file") priv first: Option<u64>,
+    @cli.Command(short: "2", value_name: "N", help: "join field of the second file") priv second: Option<u64>,
+    @cli.Command(short: "j", value_name: "N", help: "join field of both") priv both: Option<u64>,
+    @cli.Command(short: "t", value_name: "CHAR", help: "field separator (runs of blanks)") priv sep: Option<str>,
+    @cli.Command(short: "a", value_name: "F", help: "also print unpaired lines of file F") priv unpaired: Vec<u64>,
+    @cli.Command(short: "v", value_name: "F", help: "print only unpaired lines of file F") priv only: Vec<u64>,
+    @cli.Command(short: "o", value_name: "LIST", help: "fields to print, such as 0,1.2,2.2") priv format: Option<str>,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "FILE1 FILE2", help: "sorted files; - for standard input") priv values: Vec<str>,
+}
+
+priv struct Shape { sep: str, first: u64, second: u64, picks: Vec<str> }
+
+priv fn lines(path: str) -> Vec<str> needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: Vec<str> = more.text([path.clone()])?.split("\n")
+    if out.len() > 0 && out[out.len() - 1].is_empty() { return out.slice(0, out.len() - 1) }
+    out
+}
+
+priv fn fields(line: str, sep: str) -> Vec<str> { if sep.is_empty() { more.words(line) } else { line.split(sep) } }
+
+priv fn at(f: Vec<str>, i: u64) -> str { if i < f.len() { f[i].clone() } else { "" } }
+
+/// Byte order, as `sort` gives with `LC_ALL=C`.
+pub fn compare(a: str, b: str) -> i64 {
+    for i in 0..std.num.min(a.len(), b.len()) {
+        if a.byte(i) != b.byte(i) { return if a.byte(i) < b.byte(i) { -1i64 } else { 1i64 } }
+    }
+    if a.len() == b.len() { 0i64 } else if a.len() < b.len() { -1i64 } else { 1i64 }
+}
+
+priv fn row(shape: Shape, x: Vec<str>, has_x: bool, y: Vec<str>, has_y: bool) -> str {
+    let key: str = if has_x { at(x, shape.first) } else { at(y, shape.second) }
+    let out: Vec<str> = []
+    if shape.picks.len() > 0 {
+        for p in shape.picks {
+            if p == "0" {
+                out.push(key.clone())
+                continue
+            }
+            let n: u64 = more.num(p[2..p.len()].clone()) ?? 0
+            let value: str = if n == 0 { "" } else if p.starts_with("1.") { at(x, n - 1) } else { at(y, n - 1) }
+            out.push(value.clone())
+        }
+    } else {
+        out.push(key.clone())
+        for i in 0..x.len() {
+            if i != shape.first { out.push(x[i].clone()) }
+        }
+        for i in 0..y.len() {
+            if i != shape.second { out.push(y[i].clone()) }
+        }
+    }
+    std.text.join(out, if shape.sep.is_empty() { " " } else { shape.sep.clone() })
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() != 2 { return kit.usage("bjoin", "expected two files") }
+    let sep: str = a.sep ?? ""
+    if a.sep.is_some() && sep.len() != 1 { return kit.usage("bjoin", "-t takes one character") }
+    let first: u64 = a.first ?? a.both ?? 1
+    let second: u64 = a.second ?? a.both ?? 1
+    if first == 0 || second == 0 { return kit.usage("bjoin", "fields are counted from 1") }
+    let picks: Vec<str> = []
+    if a.format is .Some(list) {
+        for p in list.replace(",", " ").split(" ") {
+            if p.is_empty() { continue }
+            if !(p == "0" || p.starts_with("1.") || p.starts_with("2.")) { return kit.usage("bjoin", "-o takes 0, 1.N and 2.N") }
+            picks.push(p.clone())
+        }
+    }
+    for n in a.unpaired {
+        if n != 1 && n != 2 { return kit.usage("bjoin", "-a and -v take 1 or 2") }
+    }
+    for n in a.only {
+        if n != 1 && n != 2 { return kit.usage("bjoin", "-a and -v take 1 or 2") }
+    }
+    let one: Vec<str> = lines(a.values[0].clone())?
+    let two: Vec<str> = lines(a.values[1].clone())?
+    let shape: Shape = Shape { sep: sep.clone(), first: first - 1, second: second - 1, picks }
+    let show_one: bool = a.unpaired.contains(1) || a.only.contains(1)
+    let show_two: bool = a.unpaired.contains(2) || a.only.contains(2)
+    let paired: bool = a.only.len() == 0
+    let i: u64 = 0
+    let j: u64 = 0
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    while i < one.len() || j < two.len() {
+        let x: Vec<str> = if i < one.len() { fields(one[i].clone(), sep) } else { [] }
+        let y: Vec<str> = if j < two.len() { fields(two[j].clone(), sep) } else { [] }
+        let order: i64 = if i >= one.len() { 1i64 } else if j >= two.len() { -1i64 } else { compare(at(x, shape.first), at(y, shape.second)) }
+        if order < 0 {
+            if show_one { out.write_str("${row(shape, x, true, [], false)}\n")? }
+            i += 1
+        } else if order > 0 {
+            if show_two { out.write_str("${row(shape, [], false, y, true)}\n")? }
+            j += 1
+        } else {
+            let key: str = at(x, shape.first)
+            let end: u64 = j
+            while end < two.len() && at(fields(two[end].clone(), sep), shape.second) == key { end += 1 }
+            while i < one.len() {
+                let left: Vec<str> = fields(one[i].clone(), sep)
+                if at(left, shape.first) != key { break }
+                if paired {
+                    for k in j..end { out.write_str("${row(shape, left, true, fields(two[k].clone(), sep), true)}\n")? }
+                }
+                i += 1
+            }
+            j = end
+        }
+    }
+    out.finish()?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bjoin", "bjoin 0.1.0") { a => kit.exit("bjoin", try run(a)) }
+    }
+}

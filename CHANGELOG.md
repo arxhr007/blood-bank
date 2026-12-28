@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Seventeen new tools, among them the nine that were asked for in the issues.
+
+- `bfold`, `bexpand`, `bunexpand`, `bfactor` and `byes` follow their originals.
+- `bshuf`, `bjoin`, `bsplit`, `bcsplit`, `bdf` and `btimeout` cover the common options, and take over an old name
+  only when asked for by it. `bsplit` and `bcsplit` never write over a file that exists.
+- Also `bprimes`, `btsv`, `bjsonstr`, `blorem`, `btemp` and `bnologin`.
+
 ## 0.10.0
 
 Ninety-eight new tools. None of those that change or delete files takes over an old name unless you ask for it by name.

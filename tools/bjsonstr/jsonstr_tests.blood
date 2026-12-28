@@ -1,0 +1,5 @@
+namespace bjsonstr
+
+test "bjsonstr converts" {
+    assert convert(std.bytes.of_str("a\"b\n")).view_of() == std.bytes.of_str("\"a\\\"b\\n\"\n")
+}

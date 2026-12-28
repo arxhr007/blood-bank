@@ -1,0 +1,11 @@
+{
+  "about": "Stops a command after a time limit",
+  "group": "system",
+  "like": [
+    "timeout"
+  ],
+  "ask_first": "timeout",
+  "systems": [
+    "linux"
+  ]
+}

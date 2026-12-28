@@ -19,6 +19,11 @@ They cover the common options, not all of them.
 
 **Text and the rest**
 
+- `bjoin` does not check that its files are sorted, and has no `-e` or `-i`. `bsplit` stops when two-letter endings
+  run out, so give `-a` for more, and it keeps each piece in memory while writing it. `bcsplit` takes line numbers and
+  plain `/text/`, not patterns. `btimeout` signals only the command itself, not programs it started. `bfactor` reads
+  numbers up to 18446744073709551615. `bshuf` reads all its input first.
+
 - The tools added after 0.9.0 cover the common use of their originals only. `bmd5sum` and `bsha224sum` have no `-c`.
   `btest` takes one condition, without `-a`, `-o` or brackets. `bpgrep` matches plain text, not patterns. `bkill`
   signals single processes, never groups. `bsysctl` only reads. `bdate` prints and cannot set the clock, and knows

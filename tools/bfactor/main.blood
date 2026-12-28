@@ -1,0 +1,145 @@
+/// `bfactor`: prints the prime factors of numbers.
+namespace bfactor
+
+@derive(cli.Command)
+@cli.Command(name: "bfactor", about: "Prints the prime factors of numbers")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "NUMBER", help: "numbers; standard input when there are none") priv values: Vec<str>,
+}
+
+priv fn addm(a: u64, b: u64, m: u64) -> u64 { if a >= m - b { a - (m - b) } else { a + b } }
+
+/// `a * b` modulo `m` without overflow: by doubling once the numbers are large.
+priv fn mulm(a: u64, b: u64, m: u64) -> u64 {
+    if m <= 4294967295 { return a * b % m }
+    let sum: u64 = 0
+    let x: u64 = a
+    let y: u64 = b
+    while y > 0 {
+        if y & 1u64 == 1u64 { sum = addm(sum, x, m) }
+        x = addm(x, x, m)
+        y = y >> 1u64
+    }
+    sum
+}
+
+/// Miller and Rabin's test; these bases are enough for every `u64`.
+pub fn prime(n: u64) -> bool {
+    let bases: [u64; 12] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37]
+    if n < 2 { return false }
+    for p in bases {
+        if n % p == 0 { return n == p }
+    }
+    let d: u64 = n - 1
+    let twos: u64 = 0
+    while d % 2 == 0 {
+        d = d / 2
+        twos += 1
+    }
+    for p in bases {
+        let x: u64 = 1
+        let base: u64 = p
+        let e: u64 = d
+        while e > 0 {
+            if e & 1u64 == 1u64 { x = mulm(x, base, n) }
+            base = mulm(base, base, n)
+            e = e >> 1u64
+        }
+        if x == 1 || x == n - 1 { continue }
+        let passed: bool = false
+        for _ in 1..twos {
+            x = mulm(x, x, n)
+            if x == n - 1 {
+                passed = true
+                break
+            }
+        }
+        if !passed { return false }
+    }
+    true
+}
+
+pub fn read(s: str) -> Option<u64> {
+    let body: str = if s.starts_with("+") { s[1..s.len()].clone() } else { s.clone() }
+    if !kit.digits(body.clone()) { return .None }
+    try { .Some(std.num.parse_u64(body)?) } catch { std.Malformed { .. } | std.Overflow { .. } => .None }
+}
+
+priv fn gcd(a: u64, b: u64) -> u64 {
+    let x: u64 = a
+    let y: u64 = b
+    while y > 0 {
+        let r: u64 = x % y
+        x = y
+        y = r
+    }
+    x
+}
+
+/// Pollard's rho: a divisor of the odd composite `n`.
+priv fn divisor(n: u64) -> u64 {
+    let c: u64 = 1
+    while true {
+        let slow: u64 = 2
+        let fast: u64 = 2
+        let found: u64 = 1
+        while found == 1 {
+            slow = addm(mulm(slow, slow, n), c, n)
+            fast = addm(mulm(fast, fast, n), c, n)
+            fast = addm(mulm(fast, fast, n), c, n)
+            found = gcd(if slow > fast { slow - fast } else { fast - slow }, n)
+        }
+        if found != n { return found }
+        c += 1
+    }
+    n
+}
+
+/// Smallest first.
+pub fn factors(n: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let left: u64 = n
+    while left > 1 && left % 2 == 0 {
+        out.push(2)
+        left = left / 2
+    }
+    let waiting: Vec<u64> = []
+    if left > 1 { waiting.push(left) }
+    let i: u64 = 0
+    while i < waiting.len() {
+        let m: u64 = waiting[i]
+        i += 1
+        if prime(m) {
+            out.push(m)
+        } else {
+            let d: u64 = divisor(m)
+            waiting.push(d)
+            waiting.push(m / d)
+        }
+    }
+    out.sort()
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let words: Vec<str> = if a.values.len() > 0 { a.values.clone() } else { more.words(more.text([])?) }
+    let code: u8 = 0
+    for w in words {
+        let .Some(n) = read(w.clone()) else {
+            std.sys.Stdio.eprintln("bfactor: '$w' is not a number up to 18446744073709551615")
+            code = 1
+            continue
+        }
+        let out: str = "$n:"
+        for f in factors(n) { out.push(" $f") }
+        more.line(out)?
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bfactor", "bfactor 0.1.0") { a => kit.exit("bfactor", try run(a)) }
+    }
+}

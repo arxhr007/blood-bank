@@ -1,0 +1,10 @@
+/// `bdf`: shows how full each disk is.
+Package {
+    name: "bdf"
+    src: "."
+    entry: "bdf.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    ffi: Ffi { symbols: ["statvfs"] }
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

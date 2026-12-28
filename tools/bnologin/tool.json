@@ -1,0 +1,10 @@
+{
+  "about": "Politely refuses a login",
+  "group": "system",
+  "like": [
+    "nologin"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

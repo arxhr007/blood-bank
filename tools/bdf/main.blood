@@ -1,0 +1,111 @@
+/// `bdf`: shows how full each disk is.
+namespace bdf
+
+@derive(cli.Command)
+@cli.Command(name: "bdf", about: "Shows how full each disk is")
+priv struct Args {
+    @cli.Command(short: "h", long: "human-readable", help: "in K, M and G") priv human: bool,
+    @cli.Command(short: "T", help: "show the kind of file system") priv kind: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "PATH", help: "show the disks holding these") priv values: Vec<str>,
+}
+
+@target(os: "linux")
+shareable extern service Sys {
+    fn statvfs(path: std.ffi.CStr, @ptr mut out: [u64]) -> i32 fails { std.os.Errno } = "statvfs";
+}
+
+priv struct Mount { source: str, target: str, kind: str }
+
+/// KiB rounded up; with `human`, one decimal below ten, rounded up as `df -h` does.
+pub fn shown(bytes: u64, human: bool) -> str {
+    if !human { return "${(bytes + 1023) / 1024}" }
+    if bytes < 1024 { return "$bytes" }
+    let units: str = "KMGTPE"
+    let under: u64 = 1024
+    let k: u64 = 0
+    while bytes / under >= 1024 && k < 5 {
+        under *= 1024
+        k += 1
+    }
+    let tenths: u64 = bytes / under * 10 + ((bytes % under) * 10 + under - 1) / under
+    if tenths < 100 { return "${tenths / 10}.${tenths % 10}${units[k..k + 1]}" }
+    "${bytes / under + if bytes % under > 0 { 1u64 } else { 0u64 }}${units[k..k + 1]}"
+}
+
+priv fn run(a: Args) -> u8 needs { bdf.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let mounts: Vec<Mount> = []
+    for line in more.peek("/proc/self/mounts").lines() {
+        let w: Vec<str> = more.words(line.clone())
+        if w.len() > 2 { mounts.push(Mount { source: w[0].clone(), target: w[1].replace("\\040", " "), kind: w[2].clone() }) }
+    }
+    let wanted: Vec<u64> = []
+    let code: u8 = 0
+    if a.values.len() == 0 {
+        let seen: Vec<str> = []
+        for i in 0..mounts.len() {
+            if !seen.contains(mounts[i].source.clone()) || mounts[i].source == "none" {
+                wanted.push(i)
+                seen.push(mounts[i].source.clone())
+            }
+        }
+    } else {
+        for path in a.values {
+            let full: str = try { std.sys.Fs.resolve(path)? } catch {
+                e => {
+                    kit.report("bdf", e)?
+                    code = 1
+                    continue
+                },
+            }
+            // The mount that holds a path is the longest one that leads to it.
+            let best: u64 = 0
+            let length: u64 = 0
+            for i in 0..mounts.len() {
+                let t: str = mounts[i].target.clone()
+                if (full == t || t == "/" || full.starts_with("$t/")) && t.len() >= length {
+                    best = i
+                    length = t.len()
+                }
+            }
+            wanted.push(best)
+        }
+    }
+    let rows: Vec<Vec<str>> = []
+    let size_name: str = if a.human { "Size" } else { "1K-blocks" }
+    rows.push(["Filesystem", "Type", size_name.clone(), "Used", if a.human { "Avail" } else { "Available" }, "Use%", "Mounted on"])
+    for i in wanted {
+        let s: [u64; 16] = [0u64; 16]
+        try {
+            provide { std.mem.Arena } { let _ = Sys.statvfs(std.ffi.CStr.from_str(mounts[i].target)?, mut s)? }
+        } catch {
+            std.os.Errno { .. } | std.Malformed { .. } => continue,
+        }
+        let unit: u64 = s[1]
+        let total: u64 = s[2] * unit
+        // A file system without blocks, such as `proc`, is only shown when it was asked for.
+        if total == 0 && a.values.len() == 0 { continue }
+        let used: u64 = (s[2] - s[3]) * unit
+        let free: u64 = s[4] * unit
+        let share: str = if used + free == 0 { "-" } else { "${(used * 100 + used + free - 1) / (used + free)}%" }
+        rows.push([mounts[i].source.clone(), mounts[i].kind.clone(), shown(total, a.human), shown(used, a.human), shown(free, a.human), share.clone(), mounts[i].target.clone()])
+    }
+    let wide: [u64; 6] = [14, 4, 5, 5, 5, 4]
+    for r in rows {
+        for c in 0..6u64 { wide[c] = std.num.max(wide[c], r[c].len()) }
+    }
+    for r in rows {
+        let out: str = more.left(r[0].clone(), wide[0])
+        if a.kind { out.push(" ${more.left(r[1].clone(), wide[1])}") }
+        for c in 2..6u64 { out.push(" ${more.right(r[c].clone(), wide[c])}") }
+        out.push(" ${r[6]}")
+        more.line(out)?
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bdf.Sys } {
+        cli.run_as<Args>("bdf", "bdf 0.1.0") { a => kit.exit("bdf", try run(a)) }
+    }
+}
