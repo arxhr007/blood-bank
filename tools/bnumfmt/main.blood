@@ -17,7 +17,9 @@ pub fn read(text: str, unit: str) -> Option<i64> {
     let body: str = if neg { text[1..text.len()].clone() } else { text.clone() }
     let factor: u64 = 1
     if !unit.is_empty() {
-        if unit == "iec-i" && body.ends_with("i") { body = body[0..body.len() - 1].clone() }
+        // With iec-i a suffix is two letters, such as `Ki`; a number without one stays as it is.
+        let pair: bool = unit == "iec-i" && body.ends_with("i")
+        if pair { body = body[0..body.len() - 1].clone() }
         if body.len() > 0 {
             let last: u8 = body.byte(body.len() - 1)
             let step: u64 = if unit == "si" { 1000u64 } else { 1024u64 }
@@ -31,6 +33,7 @@ pub fn read(text: str, unit: str) -> Option<i64> {
                 }
             }
         }
+        if unit == "iec-i" && pair != (factor > 1) { return .None }
     }
     let parts: Vec<str> = body.split(".")
     if parts.len() > 2 || parts[0].is_empty() || !kit.digits(parts[0].clone()) || parts[0].len() > 15 { return .None }
@@ -59,12 +62,14 @@ pub fn scale(n: u64, unit: str) -> str {
         k += 1
     }
     let end: str = if unit == "iec-i" { "i" } else { "" }
+    // Only the SI thousand is written in lower case, as in coreutils 9.5 and later.
+    let letter: str = if unit == "si" && k == 0 { "k" } else { UNITS[k..k + 1].clone() }
     let rest: u64 = n % under
     let tenths: u64 = n / under * 10 + (rest * 10 + under - 1) / under
-    if tenths < 100 { return "${tenths / 10}.${tenths % 10}${UNITS[k..k + 1]}$end" }
+    if tenths < 100 { return "${tenths / 10}.${tenths % 10}$letter$end" }
     let whole: u64 = n / under + (if rest > 0 { 1u64 } else { 0u64 })
     if whole >= step && k + 1 < UNITS.len() { return "1.0${UNITS[k + 1..k + 2]}$end" }
-    "$whole${UNITS[k..k + 1]}$end"
+    "$whole$letter$end"
 }
 
 priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {

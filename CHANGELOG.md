@@ -4,6 +4,8 @@
 
 New tool: `bcmp`, contributed by @troytsv. It does not stand in for `cmp`: run it as `bcmp`.
 
+`bnumfmt` now does as coreutils 9.5 and later: `--to=si` writes the thousand as `k`, and `--from=iec-i` wants `Ki` rather than `K`.
+
 ## 0.8.0
 
 Twenty new tools: `bbase32`, `bsha384sum`, `bcksum`, `bsum`, `bcolrm`, `bhd`, `bod`, `bgroups`, `blink`, `bmkfifo`,

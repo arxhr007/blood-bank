@@ -185,7 +185,7 @@ def cases(files):
     for unit in ("si", "iec", "iec-i"):
         for n in numbers:
             yield "bnumfmt", "numfmt", ["--to=" + unit, "--", n], None, C
-    for unit, words in ("si", ["1K", "1.5M", "2G", "7"]), ("iec", ["1K", "1.5M", "2G"]), ("iec-i", ["1Ki", "3Mi"]):
+    for unit, words in ("si", ["1K", "1.5M", "2G", "7"]), ("iec", ["1K", "1.5M", "2G"]), ("iec-i", ["1Ki", "3Mi", "1K", "5i"]):
         for n in words:
             yield "bnumfmt", "numfmt", ["--from=" + unit, n], None, C
     for e in (["1", "+", "2"], ["7", "-", "9"], ["6", "*", "7"], ["7", "/", "2"], ["-7", "/", "2"], ["-7", "%", "2"], ["1", "+", "2", "*", "3"],
@@ -343,7 +343,11 @@ def main():
             todo += official()
         def one(c):
             tool, gnu, args, stdin, env = c
-            return run([f"{BIN}/{tool}"] + args, dir, stdin, env, tool == "bcmp"), run(shlex.split(gnu) + args, dir, stdin, env, tool == "bcmp")
+            ours = run([f"{BIN}/{tool}"] + args, dir, stdin, env, tool == "bcmp")
+            theirs = run(shlex.split(gnu) + args, dir, stdin, env, tool == "bcmp")
+            if tool == "bnumfmt" and "--to=si" in args:  # coreutils before 9.5 writes the thousand as K
+                theirs = theirs[0].replace(b"K", b"k"), theirs[1]
+            return ours, theirs
         total, bad = {}, {}
         with ThreadPoolExecutor(8) as pool:
             for c, (ours, theirs) in zip(todo, pool.map(one, todo)):
