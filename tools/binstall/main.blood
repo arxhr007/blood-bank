@@ -1,0 +1,73 @@
+/// `binstall`: copies programs into place and sets their permissions.
+namespace binstall
+
+@derive(cli.Command)
+@cli.Command(name: "binstall", about: "Copies programs into place and sets their permissions")
+priv struct Args {
+    @cli.Command(short: "m", value_name: "MODE", help: "permission bits in octal (755)") priv mode: Option<str>,
+    @cli.Command(short: "d", help: "make the named folders") priv folders: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "FILE", help: "sources, then where to put them") priv values: Vec<str>,
+}
+
+pub fn octal(text: str) -> Option<u32> {
+    if text.len() == 0 || text.len() > 4 { return .None }
+    let v: u32 = 0
+    for i in 0..text.len() {
+        let b: u8 = text.byte(i)
+        if b < '0' || b > '7' { return .None }
+        v = v * 8u32 + (b - '0').to_u32()
+    }
+    .Some(v)
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let mode: u32 = 493u32
+    if a.mode is .Some(text) {
+        let .Some(m) = octal(text.clone()) else { return kit.usage("binstall", "the mode is octal, such as 644") }
+        mode = m
+    }
+    if a.folders {
+        for d in a.values {
+            std.sys.Fs.make_dir_all(d)?
+            files.set_perm(d, mode)?
+        }
+        return 0
+    }
+    if a.values.len() < 2 { return kit.usage("binstall", "expected files and where to put them") }
+    let dest: str = a.values[a.values.len() - 1].clone()
+    let into: bool = files.is_dir(dest)?
+    if a.values.len() > 2 && !into { return kit.usage("binstall", "'$dest' is not a folder") }
+    let code: u8 = 0
+    for i in 0..a.values.len() - 1 {
+        let from: str = a.values[i].clone()
+        let to: str = files.goal(from, dest, into)
+        try {
+            let source: std.os.StatxBuf = files.meta(from, true)?
+            if !(files.kind(source) is .File) { fail std.sys.io(.Invalid, from) }
+            if files.meta_if(to, false)? is .Some(old) {
+                // Removing what is there first would destroy the source when both are one file.
+                if files.same(old, source) {
+                    std.sys.Stdio.eprintln("binstall: '$from' and '$to' are the same file")
+                    code = 1
+                    continue
+                }
+                files.remove_file(to)?
+            }
+            let _ = std.sys.Fs.copy_file(from, to)?
+            files.set_perm(to, mode)?
+        } catch {
+            e => {
+                kit.report("binstall", e)?
+                code = 1
+            },
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("binstall", "binstall 0.1.0") { a => kit.exit("binstall", try run(a)) }
+    }
+}

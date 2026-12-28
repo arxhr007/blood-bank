@@ -1,0 +1,5 @@
+namespace bhtmlunescape
+
+test "bhtmlunescape converts" {
+    assert convert(std.bytes.of_str("&lt;p&gt; &amp;lt; &nope;")).view_of() == std.bytes.of_str("<p> &lt; &nope;")
+}

@@ -1,0 +1,49 @@
+/// `bports`: lists the network ports that are being listened on.
+namespace bports
+
+@derive(cli.Command)
+@cli.Command(name: "bports", about: "Lists the network ports that are being listened on")
+priv struct Args {
+
+}
+
+pub fn hex(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() {
+        let c: u8 = s.byte(i)
+        let d: u64 = if c >= '0' && c <= '9' { (c - '0').to_u64() } else if c >= 'A' && c <= 'F' { (c - 'A').to_u64() + 10 } else { 0 }
+        n = n * 16 + d
+    }
+    n
+}
+
+/// `0100007F:0050` is 127.0.0.1 port 80: the address is stored back to front.
+pub fn decode(s: str) -> Option<(str, u64)> {
+    let parts: Vec<str> = s.split(":")
+    if parts.len() != 2 || parts[0].len() != 8 { return .None }
+    let n: u64 = hex(parts[0].clone())
+    .Some(("${n & 255u64}.${(n >> 8u64) & 255u64}.${(n >> 16u64) & 255u64}.${n >> 24u64}", hex(parts[1].clone())))
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+
+    more.line("PROTO  ADDRESS          PORT")?
+    for (file, proto) in [("tcp", "tcp"), ("udp", "udp")] {
+        let rows: Vec<str> = more.peek("/proc/net/$file").lines()
+        for i in 1..rows.len() {
+            let w: Vec<str> = more.words(rows[i].clone())
+            // 0A is a listening TCP socket, 07 an unconnected UDP one.
+            if w.len() < 4 || w[3] != (if proto == "tcp" { "0A" } else { "07" }) { continue }
+            let .Some((address, port)) = decode(w[1].clone()) else { continue }
+            more.line("${more.left(proto, 6)} ${more.left(address, 16)} $port")?
+        }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bports", "bports 0.1.0") { a => kit.exit("bports", try run(a)) }
+    }
+}

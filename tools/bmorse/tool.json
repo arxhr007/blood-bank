@@ -1,0 +1,9 @@
+{
+  "about": "Writes text in Morse code, or reads it with -d",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

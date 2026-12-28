@@ -1,0 +1,11 @@
+{
+  "about": "Shows the folder each process is working in",
+  "group": "system",
+  "like": [
+    "pwdx"
+  ],
+  "alias": "pwdx",
+  "systems": [
+    "linux"
+  ]
+}

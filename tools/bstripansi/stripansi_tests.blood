@@ -1,0 +1,5 @@
+namespace bstripansi
+
+test "bstripansi converts" {
+    assert convert(std.bytes.of_str("\u{1b}[31mred\u{1b}[0m.")).view_of() == std.bytes.of_str("red.")
+}

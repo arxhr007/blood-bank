@@ -1,0 +1,6 @@
+namespace bports
+
+test "bports decodes an address" {
+    let .Some((a, p)) = decode("0100007F:0050") else { assert false; return }
+    assert a == "127.0.0.1" && p == 80
+}

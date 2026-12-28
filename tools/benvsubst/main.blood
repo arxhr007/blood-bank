@@ -1,0 +1,56 @@
+/// `benvsubst`: fills in environment variables in text.
+namespace benvsubst
+
+@derive(cli.Command)
+@cli.Command(name: "benvsubst", about: "Fills in environment variables in text")
+priv struct Args {
+
+}
+
+priv fn letter(c: u8, first: bool) -> bool { c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (!first && c >= '0' && c <= '9') }
+
+/// Replaces `$NAME` and `${NAME}`; an unset one becomes empty, anything else stays.
+pub fn fill(text: str, names: std.Map<str, str>) -> str {
+    let out: str = ""
+    let i: u64 = 0
+    let kept: u64 = 0
+    while i < text.len() {
+        if text.byte(i) != 36u8 {
+            i += 1
+            continue
+        }
+        let braced: bool = i + 1 < text.len() && text.byte(i + 1) == 123u8
+        let from: u64 = i + if braced { 2u64 } else { 1u64 }
+        let end: u64 = from
+        while end < text.len() && letter(text.byte(end), end == from) { end += 1 }
+        if end == from || (braced && !(end < text.len() && text.byte(end) == 125u8)) {
+            i += 1
+            continue
+        }
+        out.push(text[kept..i].clone())
+        out.push(names.lookup(text[from..end].clone()) ?? "")
+        i = end + if braced { 1u64 } else { 0u64 }
+        kept = i
+    }
+    out.push(text[kept..text.len()].clone())
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let _ = a
+
+    let text: str = more.text([])?
+    let names: std.Map<str, str> = std.Map.new<str, str>()
+    for pair in std.sys.Env.vars() {
+        let (k, v) = pair
+        names.insert(k.clone(), v.clone())
+    }
+    more.put(fill(text, names))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("benvsubst", "benvsubst 0.1.0") { a => kit.exit("benvsubst", try run(a)) }
+    }
+}

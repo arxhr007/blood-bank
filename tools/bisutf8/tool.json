@@ -1,0 +1,12 @@
+{
+  "about": "Checks that files are valid UTF-8",
+  "group": "files",
+  "like": [
+    "isutf8"
+  ],
+  "alias": "isutf8",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

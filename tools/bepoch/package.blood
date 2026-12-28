@@ -1,0 +1,9 @@
+/// `bepoch`: turns Unix time into a date, and a date into Unix time.
+Package {
+    name: "bepoch"
+    src: "."
+    entry: "bepoch.main"
+    version: "0.1.0"
+    caps: [.Clock, .Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Turns runs of blank lines into one",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,39 @@
+/// `bhistogram`: draws a bar for how often each line appears.
+namespace bhistogram
+
+@derive(cli.Command)
+@cli.Command(name: "bhistogram", about: "Draws a bar for how often each line appears")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let seen: std.Map<str, u64> = std.Map.new<str, u64>()
+    let order: Vec<str> = []
+    for line in more.text(a.files)?.lines() {
+        let key: str = line.clone()
+        let n: u64 = seen.lookup(key.clone()) ?? 0
+        if n == 0 { order.push(key.clone()) }
+        seen.insert(key.clone(), n + 1)
+    }
+    let most: u64 = 1
+    let wide: u64 = 0
+    for key in order {
+        most = std.num.max(most, seen.lookup(key.clone()) ?? 0)
+        wide = std.num.max(wide, std.num.min(key.len(), 40))
+    }
+    for key in order {
+        let n: u64 = seen.lookup(key.clone()) ?? 0
+        let bar: str = ""
+        for _ in 0..std.num.max(n * 40 / most, 1) { bar.push("#") }
+        more.line("${more.left(key.clone(), wide)} ${more.right("$n", 6)} $bar")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bhistogram", "bhistogram 0.1.0") { a => kit.exit("bhistogram", try run(a)) }
+    }
+}

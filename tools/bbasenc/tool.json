@@ -1,0 +1,12 @@
+{
+  "about": "Encodes or decodes base16, base32 or base64",
+  "group": "data",
+  "like": [
+    "basenc"
+  ],
+  "ask_first": "basenc",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

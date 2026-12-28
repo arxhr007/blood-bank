@@ -1,0 +1,9 @@
+/// `bmcookie`: prints 32 random hex digits, for a cookie or a key.
+Package {
+    name: "bmcookie"
+    src: "."
+    entry: "bmcookie.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

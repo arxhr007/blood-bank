@@ -1,0 +1,46 @@
+/// `bhtmlunescape`: turns HTML escapes back into characters.
+namespace bhtmlunescape
+
+@derive(cli.Command)
+@cli.Command(name: "bhtmlunescape", about: "Turns HTML escapes back into characters")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let names: [(str, str); 6] = [("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'")]
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < d.len {
+        let found: bool = false
+        if d[i] == '&' {
+            for pair in names {
+                let (name, ch) = pair
+                if i + name.len() <= d.len && d[i..i + name.len()] == std.bytes.of_str(name.clone()).view_of() {
+                    out.push_str(ch.clone())
+                    i += name.len()
+                    found = true
+                    break
+                }
+            }
+        }
+        if !found {
+            out.push_byte(d[i])
+            i += 1
+        }
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bhtmlunescape", "bhtmlunescape 0.1.0") { a => kit.exit("bhtmlunescape", try run(a)) }
+    }
+}

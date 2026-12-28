@@ -1,0 +1,89 @@
+/// `bbase58`: encodes or decodes base58, without look-alike characters.
+namespace bbase58
+
+@derive(cli.Command)
+@cli.Command(name: "bbase58", about: "Encodes or decodes base58, without look-alike characters")
+priv struct Args {
+    @cli.Command(short: "d", help: "decode instead of encoding") priv decode: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+priv const LETTERS: str = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+/// Rewrites a number held as digits of base `from` in base `to`, most significant first.
+priv fn rebase(input: [u8], from: u64, to: u64) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for d in input {
+        let carry: u64 = d.to_u64()
+        for i in 0..out.len() {
+            carry += out[i].to_u64() * from
+            out[i] = (carry % to).to_u8()
+            carry = carry / to
+        }
+        while carry > 0 {
+            out.push((carry % to).to_u8())
+            carry = carry / to
+        }
+    }
+    out
+}
+
+pub fn encode(d: [u8]) -> str {
+    let zeros: u64 = 0
+    while zeros < d.len && d[zeros] == 0u8 { zeros += 1 }
+    let digits: Vec<u8> = rebase(d[zeros..d.len], 256, 58)
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for _ in 0..zeros { out.push_byte('1') }
+    let i: u64 = digits.len()
+    while i > 0 {
+        i -= 1
+        out.push_byte(LETTERS.byte(digits[i].to_u64()))
+    }
+    try { out.to_str()? } catch { std.Malformed { .. } => "?" }
+}
+
+pub fn decode(text: str) -> Option<std.bytes.Bytes> {
+    let values: Vec<u8> = []
+    for i in 0..text.len() {
+        let found: u64 = 58
+        for j in 0..58u64 {
+            if LETTERS.byte(j) == text.byte(i) { found = j }
+        }
+        if found == 58 { return .None }
+        values.push(found.to_u8())
+    }
+    let zeros: u64 = 0
+    while zeros < values.len() && values[zeros] == 0u8 { zeros += 1 }
+    let plain: Vec<u8> = rebase(values.view_of()[zeros..values.len()], 58, 256)
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for _ in 0..zeros { out.push_byte(0u8) }
+    let i: u64 = plain.len()
+    while i > 0 {
+        i -= 1
+        out.push_byte(plain[i])
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let d: std.bytes.Bytes = kit.read_all(kit.inputs(a.files)[0])?
+    if d.len() > 4096 { return kit.usage("bbase58", "input is over 4096 bytes") }
+    if a.decode {
+        let text: str = try { d.to_str()? } catch { std.Malformed { .. } => "?" }
+        let .Some(plain) = decode(text.trim().clone()) else {
+            std.sys.Stdio.eprintln("bbase58: invalid input")
+            return 1
+        }
+        std.sys.Stdio.write_out(plain.view_of())?
+        return 0
+    }
+    more.line(encode(d.view_of()))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bbase58", "bbase58 0.1.0") { a => kit.exit("bbase58", try run(a)) }
+    }
+}

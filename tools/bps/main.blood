@@ -1,0 +1,41 @@
+/// `bps`: lists the running processes.
+namespace bps
+
+@derive(cli.Command)
+@cli.Command(name: "bps", about: "Lists the running processes")
+priv struct Args {
+
+}
+
+/// The name in `stat` is in brackets and may itself hold spaces and brackets.
+pub fn state(stat: str) -> str {
+    let parts: Vec<str> = stat.split(") ")
+    if parts.len() < 2 { return "?" }
+    let last: str = parts[parts.len() - 1].clone()
+    if last.is_empty() { "?" } else { last[0..1].clone() }
+}
+
+/// The command line, or the name in brackets when there is none.
+priv fn command(pid: u64) -> str needs { std.sys.Fs } {
+    let line: str = more.peek("/proc/$pid/cmdline").replace("\0", " ").trim().clone()
+    if !line.is_empty() { return line }
+    "[${more.peek("/proc/$pid/comm").trim()}]"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+
+    more.line("    PID STAT COMMAND")?
+    for pid in more.pids()? {
+        let stat: str = more.peek("/proc/$pid/stat")
+        if stat.is_empty() { continue }
+        more.line("${more.right("$pid", 7)} ${more.left(state(stat), 4)} ${command(pid)}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bps", "bps 0.1.0") { a => kit.exit("bps", try run(a)) }
+    }
+}

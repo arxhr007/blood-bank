@@ -1,0 +1,37 @@
+/// `bsize`: writes byte counts in KiB, MiB and GiB.
+namespace bsize
+
+@derive(cli.Command)
+@cli.Command(name: "bsize", about: "Writes byte counts in KiB, MiB and GiB")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "BYTES", help: "numbers of bytes") priv values: Vec<str>,
+}
+
+pub fn human(n: u64) -> str {
+    let units: [str; 6] = ["KiB", "MiB", "GiB", "TiB", "PiB", "EiB"]
+    if n < 1024 { return "$n B" }
+    let under: u64 = 1024
+    let k: u64 = 0
+    while k < 5 && n / under >= 1024 {
+        under *= 1024
+        k += 1
+    }
+    let tenth: u64 = (n % under) / (under / 1024) * 10 / 1024
+    "${n / under}.$tenth ${units[k]}"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() == 0 { return kit.usage("bsize", "expected a number of bytes") }
+    for v in a.values {
+        let .Some(n) = more.num(v.clone()) else { return kit.usage("bsize", "invalid number '$v'") }
+        more.line(human(n))?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bsize", "bsize 0.1.0") { a => kit.exit("bsize", try run(a)) }
+    }
+}

@@ -1,0 +1,5 @@
+namespace brot13
+
+test "brot13 converts" {
+    assert convert(std.bytes.of_str("Hello, z!")).view_of() == std.bytes.of_str("Uryyb, m!")
+}

@@ -1,0 +1,5 @@
+namespace bupper
+
+test "bupper converts" {
+    assert convert(std.bytes.of_str("aZ 1")).view_of() == std.bytes.of_str("AZ 1")
+}

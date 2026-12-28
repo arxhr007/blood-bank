@@ -1,0 +1,11 @@
+{
+  "about": "Shows how much memory is free",
+  "group": "system",
+  "like": [
+    "free"
+  ],
+  "ask_first": "free",
+  "systems": [
+    "linux"
+  ]
+}

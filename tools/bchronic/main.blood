@@ -1,0 +1,31 @@
+/// `bchronic`: runs a program and shows its output only if it fails.
+namespace bchronic
+
+@derive(cli.Command)
+@cli.Command(name: "bchronic", about: "Runs a program and shows its output only if it fails")
+priv struct Args {
+    @cli.Command(positional: true, trailing_var_arg: true, allow_hyphen_values: true, value_name: "COMMAND", help: "program and its arguments") priv command: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+
+    if a.command.len() == 0 { return kit.usage("bchronic", "expected a command") }
+    let got: std.sys.BytesOutput = try { spawn.capture(a.command)? } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("bchronic: cannot run '${a.command[0]}'")
+            return 127
+        },
+    }
+    let code: u8 = spawn.code_of(got)
+    if code != 0 {
+        std.sys.Stdio.write_out(got.stdout.view_of())?
+        std.sys.Stdio.write_err_bytes(got.stderr.view_of())?
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bchronic", "bchronic 0.1.0") { a => kit.exit("bchronic", try run(a)) }
+    }
+}

@@ -1,0 +1,12 @@
+{
+  "about": "Prints MD5 checksums, to spot damage and not to prove who made a file",
+  "group": "data",
+  "like": [
+    "md5sum"
+  ],
+  "ask_first": "md5sum",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

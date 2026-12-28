@@ -1,0 +1,31 @@
+/// `bcapitalize`: gives every word a capital letter.
+namespace bcapitalize
+
+@derive(cli.Command)
+@cli.Command(name: "bcapitalize", about: "Gives every word a capital letter")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let start: bool = true
+    for c in d {
+        out.push_byte(if start && c >= 'a' && c <= 'z' { c - 32u8 } else { c })
+        start = c == ' ' || c == '\n' || c == '\t' || c == '-'
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcapitalize", "bcapitalize 0.1.0") { a => kit.exit("bcapitalize", try run(a)) }
+    }
+}

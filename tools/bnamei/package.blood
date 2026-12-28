@@ -1,0 +1,9 @@
+/// `bnamei`: follows a path one part at a time and shows what each is.
+Package {
+    name: "bnamei"
+    src: "."
+    entry: "bnamei.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

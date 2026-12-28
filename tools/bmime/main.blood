@@ -1,0 +1,54 @@
+/// `bmime`: tells what kind of file this is from its first bytes.
+namespace bmime
+
+@derive(cli.Command)
+@cli.Command(name: "bmime", about: "Tells what kind of file this is from its first bytes")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+priv fn starts(d: [u8], mark: str) -> bool { d.len >= mark.len() && d[0..mark.len()] == std.bytes.of_str(mark).view_of() }
+
+pub fn kind_of(d: [u8]) -> str {
+    if d.len == 0 { return "inode/x-empty" }
+    if d.len >= 4 && d[0] == 137u8 && d[1] == 'P' && d[2] == 'N' && d[3] == 'G' { return "image/png" }
+    if d.len >= 3 && d[0] == 255u8 && d[1] == 216u8 && d[2] == 255u8 { return "image/jpeg" }
+    if d.len >= 2 && d[0] == 31u8 && d[1] == 139u8 { return "application/gzip" }
+    if d.len >= 4 && d[0] == 127u8 && d[1] == 'E' && d[2] == 'L' && d[3] == 'F' { return "application/x-executable" }
+    if starts(d, "GIF8") { return "image/gif" }
+    if starts(d, "%PDF-") { return "application/pdf" }
+    if starts(d, "PK\u{3}\u{4}") { return "application/zip" }
+    if starts(d, "MZ") { return "application/x-dosexec" }
+    if starts(d, "#!") { return "text/x-script" }
+    for b in d {
+        if b < 9u8 || (b > 13u8 && b < 32u8 && b != 27u8) { return "application/octet-stream" }
+    }
+    "text/plain"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.files.len() == 0 { return kit.usage("bmime", "expected a file, or - for standard input") }
+    let code: u8 = 0
+    for f in a.files {
+        try {
+            let i: kit.Input = kit.Input.open(f)?
+            defer kit.Input.close(move i)
+            let head: kit.Span = i.block_max(512)? ?? kit.Span { from: 0, to: 0 }
+            let kind: str = kind_of(i.at(head))
+            more.line("$f: $kind")?
+        } catch {
+            e => {
+                kit.report("bmime", e)?
+                code = 1
+            },
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bmime", "bmime 0.1.0") { a => kit.exit("bmime", try run(a)) }
+    }
+}

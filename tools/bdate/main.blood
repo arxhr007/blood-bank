@@ -1,0 +1,73 @@
+/// `bdate`: prints the date and time.
+namespace bdate
+
+@derive(cli.Command)
+@cli.Command(name: "bdate", about: "Prints the date and time")
+priv struct Args {
+    @cli.Command(short: "u", help: "UTC instead of local time") priv utc: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "+FORMAT", help: "such as +%Y-%m-%d") priv values: Vec<str>,
+}
+
+priv fn two(n: i64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+/// `local` is the time on the wall in seconds, `real` the true Unix time.
+pub fn render(format: str, local: i64, real: i64) -> Option<str> {
+    let days: i64 = (local - ((local % 86400 + 86400) % 86400)) / 86400
+    let in_day: i64 = local - days * 86400
+    let date: std.time.Date = std.time.civil_from_days(days)
+    let civil: str = std.time.format_date(date)
+    let parts: Vec<str> = civil.split("-")
+    let week: [str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"]
+    let months: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    let month: u64 = (more.num(parts[1].clone()) ?? more.num(parts[1][1..2].clone()) ?? 1) - 1
+    let day: u64 = more.num(parts[2].clone()) ?? 1
+    let out: str = ""
+    let i: u64 = 0
+    while i < format.len() {
+        let j: u64 = i + 1
+        while j < format.len() && !format.is_char_boundary(j) { j += 1 }
+        if format.byte(i) != '%' || j >= format.len() {
+            out.push(format[i..j].clone())
+            i = j
+            continue
+        }
+        let c: u8 = format.byte(j)
+        let hour: i64 = in_day / 3600
+        if c == 'Y' { out.push(parts[0]) }
+        else if c == 'm' { out.push(parts[1]) }
+        else if c == 'd' { out.push(parts[2]) }
+        else if c == 'e' { out.push(if day < 10 { " $day" } else { "$day" }) }
+        else if c == 'H' { out.push(two(hour)) }
+        else if c == 'M' { out.push(two(in_day / 60 % 60)) }
+        else if c == 'S' { out.push(two(in_day % 60)) }
+        else if c == 'F' { out.push(civil) }
+        else if c == 'T' { out.push("${two(hour)}:${two(in_day / 60 % 60)}:${two(in_day % 60)}") }
+        else if c == 'a' { out.push(week[((days % 7 + 7) % 7).to_u64()]) }
+        else if c == 'b' { out.push(months[month]) }
+        else if c == 's' { out.push("$real") }
+        else if c == '%' { out.push("%") }
+        else { return .None }
+        i = j + 1
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+
+    let now: std.time.Timestamp = std.sys.Clock.wall()
+    let secs: i64 = now.ns / 1000000000
+    let offset: i64 = if a.utc { 0 } else { std.sys.Clock.zone_offset(now)? / 1000000000 }
+    let format: str = "+%a %b %e %T %Y"
+    if a.values.len() > 1 { return kit.usage("bdate", "expected one +FORMAT") }
+    if a.values.len() == 1 { format = a.values[0].clone() }
+    if !format.starts_with("+") { return kit.usage("bdate", "the format starts with +; setting the clock is not supported") }
+    let .Some(text) = render(format[1..format.len()].clone(), secs + offset, secs) else { return kit.usage("bdate", "unsupported format code") }
+    more.line(text)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdate", "bdate 0.1.0") { a => kit.exit("bdate", try run(a)) }
+    }
+}

@@ -1,0 +1,49 @@
+/// `bcolor`: turns a colour between #rrggbb and rgb, and shows it.
+namespace bcolor
+
+@derive(cli.Command)
+@cli.Command(name: "bcolor", about: "Turns a colour between #rrggbb and rgb, and shows it")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "COLOUR", help: "#ff8800 or 255,136,0") priv values: Vec<str>,
+}
+
+priv const HEX: str = "0123456789abcdef"
+
+priv fn pair(n: u64) -> str { "${HEX[n / 16..n / 16 + 1]}${HEX[n % 16..n % 16 + 1]}" }
+
+pub fn read(s: str) -> Option<(u64, u64, u64)> {
+    let parts: Vec<str> = s.split(",")
+    if parts.len() == 3 {
+        let r: u64 = more.num(parts[0].clone()) ?? return .None
+        let g: u64 = more.num(parts[1].clone()) ?? return .None
+        let b: u64 = more.num(parts[2].clone()) ?? return .None
+        if r > 255 || g > 255 || b > 255 { return .None }
+        return .Some((r, g, b))
+    }
+    let body: str = if s.starts_with("#") { s[1..s.len()].clone() } else { s.clone() }
+    if body.len() != 6 { return .None }
+    let n: u64 = 0
+    for i in 0..6u64 {
+        let c: u8 = body.byte(i)
+        let d: u64 = if c >= '0' && c <= '9' { (c - '0').to_u64() } else if c >= 'a' && c <= 'f' { (c - 'a').to_u64() + 10 } else if c >= 'A' && c <= 'F' { (c - 'A').to_u64() + 10 } else { return .None }
+        n = n * 16 + d
+    }
+    .Some((n / 65536, n / 256 % 256, n % 256))
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() == 0 { return kit.usage("bcolor", "expected a colour") }
+    for v in a.values {
+        let .Some((r, g, b)) = read(v.clone()) else { return kit.usage("bcolor", "expected #rrggbb or r,g,b, not '$v'") }
+        let swatch: str = if std.sys.Stdio.is_tty(1) { "\u{1b}[48;2;$r;$g;${b}m    \u{1b}[0m " } else { "" }
+        more.line("$swatch#${pair(r)}${pair(g)}${pair(b)}  rgb($r, $g, $b)")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcolor", "bcolor 0.1.0") { a => kit.exit("bcolor", try run(a)) }
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "about": "Runs a program that goes on after you log out",
+  "group": "system",
+  "like": [
+    "nohup"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

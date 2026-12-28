@@ -1,0 +1,9 @@
+{
+  "about": "Encodes or decodes base58, without look-alike characters",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

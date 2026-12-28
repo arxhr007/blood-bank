@@ -1,0 +1,8 @@
+namespace bbase58
+
+test "bbase58 goes both ways" {
+    assert encode(std.bytes.of_str("hello")) == "Cn8eVZg"
+    let .Some(d) = decode("Cn8eVZg") else { assert false; return }
+    assert d.view_of() == std.bytes.of_str("hello")
+    assert decode("0").is_none()
+}

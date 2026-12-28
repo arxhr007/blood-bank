@@ -1,0 +1,5 @@
+namespace bcol
+
+test "bcol converts" {
+    assert convert(std.bytes.of_str("_\u{8}ab\u{8}bc\n")).view_of() == std.bytes.of_str("abc\n")
+}

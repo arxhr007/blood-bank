@@ -1,0 +1,5 @@
+namespace bts
+
+test "bts writes a stamp" {
+    assert stamp(3661) == "1970-01-01 01:01:01"
+}

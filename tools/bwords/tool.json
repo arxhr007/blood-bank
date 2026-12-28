@@ -1,0 +1,9 @@
+{
+  "about": "Writes every word on a line of its own",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,9 @@
+/// `buptime`: shows how long the system has been running.
+Package {
+    name: "buptime"
+    src: "."
+    entry: "buptime.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

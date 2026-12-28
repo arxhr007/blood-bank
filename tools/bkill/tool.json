@@ -1,0 +1,8 @@
+{
+  "about": "Sends a signal to processes",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Measures how random bytes are, from 0 to 8 bits each",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

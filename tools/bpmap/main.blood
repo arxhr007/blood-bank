@@ -1,0 +1,45 @@
+/// `bpmap`: shows the memory a process has mapped.
+namespace bpmap
+
+@derive(cli.Command)
+@cli.Command(name: "bpmap", about: "Shows the memory a process has mapped")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "PID", help: "process number") priv values: Vec<str>,
+}
+
+/// The value of hex digits; the top addresses keep only their low 52 bits, enough for a size.
+pub fn hex(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() {
+        let c: u8 = s.byte(i)
+        let d: u64 = if c >= '0' && c <= '9' { (c - '0').to_u64() } else if c >= 'a' && c <= 'f' { (c - 'a').to_u64() + 10 } else { 0 }
+        n = (n * 16 + d) & 4503599627370495u64
+    }
+    n
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() != 1 { return kit.usage("bpmap", "expected a process number") }
+    let .Some(pid) = more.num(a.values[0].clone()) else { return kit.usage("bpmap", "invalid process number") }
+    let maps: str = try { std.sys.Fs.read_text("/proc/$pid/maps")? } catch { std.Malformed { .. } => fail std.sys.io(.Invalid, "maps"), _ => ? }
+    let total: u64 = 0
+    for line in maps.lines() {
+        let w: Vec<str> = more.words(line.clone())
+        if w.len() < 5 { continue }
+        let ends: Vec<str> = w[0].split("-")
+        if ends.len() != 2 { continue }
+        let size: u64 = (hex(ends[1].clone()) - hex(ends[0].clone())) / 1024
+        total += size
+        let what: str = if w.len() > 5 { w[5].clone() } else { "[anon]" }
+        more.line("${ends[0]} ${more.right("$size", 8)}K ${w[1]} $what")?
+    }
+    more.line(" total ${total}K")?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpmap", "bpmap 0.1.0") { a => kit.exit("bpmap", try run(a)) }
+    }
+}

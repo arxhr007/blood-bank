@@ -1,0 +1,51 @@
+/// `bpgrep`: finds processes by name.
+namespace bpgrep
+
+@derive(cli.Command)
+@cli.Command(name: "bpgrep", about: "Finds processes by name")
+priv struct Args {
+    @cli.Command(short: "f", help: "look at the whole command line") priv full: bool,
+    @cli.Command(short: "x", help: "the whole name must match") priv exact: bool,
+    @cli.Command(short: "l", help: "show names too") priv list: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "NAME", help: "part of a name; patterns are not supported") priv values: Vec<str>,
+}
+
+/// The name in `stat` is in brackets and may itself hold spaces and brackets.
+pub fn state(stat: str) -> str {
+    let parts: Vec<str> = stat.split(") ")
+    if parts.len() < 2 { return "?" }
+    let last: str = parts[parts.len() - 1].clone()
+    if last.is_empty() { "?" } else { last[0..1].clone() }
+}
+
+/// The command line, or the name in brackets when there is none.
+priv fn command(pid: u64) -> str needs { std.sys.Fs } {
+    let line: str = more.peek("/proc/$pid/cmdline").replace("\0", " ").trim().clone()
+    if !line.is_empty() { return line }
+    "[${more.peek("/proc/$pid/comm").trim()}]"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() != 1 || a.values[0].is_empty() { return kit.usage("bpgrep", "expected a name") }
+    let wanted: str = a.values[0].clone()
+    let own: u64 = more.num(std.sys.Fs.read_link("/proc/self")?) ?? 0
+    let code: u8 = 1
+    for pid in more.pids()? {
+        if pid == own { continue }
+        let name: str = more.peek("/proc/$pid/comm").trim().clone()
+        if name.is_empty() { continue }
+        let text: str = if a.full { command(pid) } else { name.clone() }
+        let hit: bool = if a.exact { text == wanted } else { text.contains(wanted) }
+        if !hit { continue }
+        code = 0
+        more.line(if a.list { "$pid $name" } else { "$pid" })?
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpgrep", "bpgrep 0.1.0") { a => kit.exit("bpgrep", try run(a)) }
+    }
+}

@@ -1,0 +1,83 @@
+/// Running another program.
+namespace spawn
+
+/// Runs a program on this terminal and answers its exit status: 127 when there is no such program.
+pub fn run(argv: Vec<str>) -> u8 needs { std.sys.Process, std.sys.Stdio } {
+    let raw: Vec<std.bytes.Bytes> = []
+    for a in argv {
+        let b: std.bytes.Bytes = std.bytes.Bytes.new()
+        b.push_str(a)
+        raw.push(move b)
+    }
+    let opts: std.sys.SpawnOptions = std.sys.SpawnOptions { stdin: .Inherit, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: true }
+    try {
+        match std.sys.run_raw_inherit(std.sys.RawCommand.new(move raw), opts)? {
+            .Code { code } => code,
+            .Signal { number } => 128u8 + number,
+            .Unknown => 125u8,
+        }
+    } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("cannot run '${argv[0]}'")
+            127
+        },
+    }
+}
+
+priv fn command(argv: Vec<str>) -> std.sys.Command {
+    let cmd: std.sys.Command = std.sys.argv_command(argv.clone())
+    cmd.stderr = .Inherit
+    cmd.stdout = .Inherit
+    cmd
+}
+
+priv fn status(e: std.sys.Exit) -> u8 {
+    match e {
+        .Code { code } => code,
+        .Signal { number } => 128u8 + number,
+        .Unknown => 125u8,
+    }
+}
+
+/// Runs a program with `input` as its standard input.
+pub fn feed(argv: Vec<str>, input: [u8]) -> u8 needs { std.sys.Process, std.sys.Stdio } {
+    try {
+        let opts: std.sys.SpawnOptions = std.sys.SpawnOptions { stdin: .Pipe, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: true }
+        let child: std.sys.IoChild = std.sys.spawn_io(command(argv.clone()), opts)?
+        // A program that stops reading early is not a failure.
+        try { child.write_all(input)? } catch { e => if !(e.kind is .BrokenPipe) { std.sys.Stdio.eprintln("${argv[0]}: $e") } }
+        child.close_stdin()
+        status(child.wait()?)
+    } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("cannot run '${argv[0]}'")
+            127
+        },
+    }
+}
+
+/// Runs a program and keeps what it prints: up to 64 MiB of each stream.
+pub fn capture(argv: Vec<str>) -> std.sys.BytesOutput needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd: std.sys.Command = std.sys.argv_command(argv.clone())
+    cmd.stdout = .Capture
+    cmd.stderr = .Capture
+    std.sys.run_bytes(cmd, 67108864)?
+}
+
+pub fn code_of(o: std.sys.BytesOutput) -> u8 { status(o.status) }
+
+/// As [[run]], with exactly these `NAME=value` variables.
+pub fn run_with(argv: Vec<str>, pairs: Vec<str>) -> u8 needs { std.sys.Process, std.sys.Stdio } {
+    let cmd: std.sys.Command = command(argv.clone())
+    cmd.env = .Some(pairs.clone())
+    try {
+        let opts: std.sys.SpawnOptions = std.sys.SpawnOptions { stdin: .Inherit, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: true }
+        let child: std.sys.IoChild = std.sys.spawn_io(cmd, opts)?
+        status(child.wait()?)
+    } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("cannot run '${argv[0]}'")
+            127
+        },
+    }
+}

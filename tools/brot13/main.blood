@@ -1,0 +1,31 @@
+/// `brot13`: turns letters thirteen places round the alphabet.
+namespace brot13
+
+@derive(cli.Command)
+@cli.Command(name: "brot13", about: "Turns letters thirteen places round the alphabet")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for c in d {
+        if (c >= 'a' && c <= 'm') || (c >= 'A' && c <= 'M') { out.push_byte(c + 13u8) }
+        else if (c >= 'n' && c <= 'z') || (c >= 'N' && c <= 'Z') { out.push_byte(c - 13u8) }
+        else { out.push_byte(c) }
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("brot13", "brot13 0.1.0") { a => kit.exit("brot13", try run(a)) }
+    }
+}

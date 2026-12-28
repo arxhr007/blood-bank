@@ -1,0 +1,51 @@
+/// `broman`: writes numbers as Roman numerals, and reads them back.
+namespace broman
+
+@derive(cli.Command)
+@cli.Command(name: "broman", about: "Writes numbers as Roman numerals, and reads them back")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "numbers or Roman numerals") priv values: Vec<str>,
+}
+
+pub fn write(n: u64) -> str {
+    let steps: [(u64, str); 13] = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+    let out: str = ""
+    let left: u64 = n
+    for step in steps {
+        let (value, sign) = step
+        while left >= value {
+            out.push(sign)
+            left -= value
+        }
+    }
+    out
+}
+
+/// Only the usual spelling is read: `IIII` is not a number.
+pub fn read(s: str) -> Option<u64> {
+    for n in 1..4000u64 {
+        if write(n) == s { return .Some(n) }
+    }
+    .None
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() == 0 { return kit.usage("broman", "expected a number") }
+    for v in a.values {
+        if more.num(v.clone()) is .Some(n) && n >= 1 && n < 4000 {
+            more.line(write(n))?
+        } else if read(v.clone()) is .Some(n) {
+            more.line("$n")?
+        } else {
+            return kit.usage("broman", "expected 1 to 3999 or a Roman numeral, not '$v'")
+        }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("broman", "broman 0.1.0") { a => kit.exit("broman", try run(a)) }
+    }
+}

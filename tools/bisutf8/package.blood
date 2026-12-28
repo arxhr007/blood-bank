@@ -1,0 +1,9 @@
+/// `bisutf8`: checks that files are valid UTF-8.
+Package {
+    name: "bisutf8"
+    src: "."
+    entry: "bisutf8.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

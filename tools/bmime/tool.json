@@ -1,0 +1,9 @@
+{
+  "about": "Tells what kind of file this is from its first bytes",
+  "group": "files",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

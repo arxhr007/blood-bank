@@ -1,0 +1,9 @@
+{
+  "about": "Says which day of the week a date falls on",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

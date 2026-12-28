@@ -1,0 +1,11 @@
+{
+  "about": "Lists the loaded kernel modules",
+  "group": "system",
+  "like": [
+    "lsmod"
+  ],
+  "ask_first": "lsmod",
+  "systems": [
+    "linux"
+  ]
+}

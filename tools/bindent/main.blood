@@ -1,0 +1,33 @@
+/// `bindent`: puts spaces in front of every line.
+namespace bindent
+
+@derive(cli.Command)
+@cli.Command(name: "bindent", about: "Puts spaces in front of every line")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", help: "how many spaces (4)") priv width: Option<u64>,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8], width: u64) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0..d.len {
+        if (i == 0 || d[i - 1] == '\n') && d[i] != '\n' {
+            for _ in 0..width { out.push_byte(' ') }
+        }
+        out.push_byte(d[i])
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of(), std.num.min(a.width ?? 4, 1000))
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bindent", "bindent 0.1.0") { a => kit.exit("bindent", try run(a)) }
+    }
+}

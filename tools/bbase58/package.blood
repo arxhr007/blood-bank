@@ -1,0 +1,9 @@
+/// `bbase58`: encodes or decodes base58, without look-alike characters.
+Package {
+    name: "bbase58"
+    src: "."
+    entry: "bbase58.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

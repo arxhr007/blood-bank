@@ -1,0 +1,12 @@
+{
+  "about": "Prints the calendar of a month",
+  "group": "system",
+  "like": [
+    "cal"
+  ],
+  "alias": "cal",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,40 @@
+/// `bsysctl`: reads kernel settings; it never changes them.
+namespace bsysctl
+
+@derive(cli.Command)
+@cli.Command(name: "bsysctl", about: "Reads kernel settings; it never changes them")
+priv struct Args {
+    @cli.Command(short: "n", help: "values only") priv bare: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "NAME", help: "settings to read") priv values: Vec<str>,
+}
+
+pub fn place(name: str) -> Option<str> {
+    if name.is_empty() || name.contains("..") || name.contains("/") || name.starts_with(".") { return .None }
+    .Some("/proc/sys/${name.replace(".", "/")}")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() == 0 { return kit.usage("bsysctl", "expected a name such as kernel.ostype") }
+    let code: u8 = 0
+    for name in a.values {
+        let .Some(path) = place(name.clone()) else { return kit.usage("bsysctl", "invalid name '$name'") }
+        try {
+            let text: str = try { std.sys.Fs.read_text(path)? } catch { std.Malformed { .. } => fail std.sys.io(.Invalid, path), _ => ? }
+            let value: str = text.trim().clone()
+            more.line(if a.bare { value.clone() } else { "$name = $value" })?
+        } catch {
+            e => {
+                kit.report("bsysctl", e)?
+                code = 1
+            },
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bsysctl", "bsysctl 0.1.0") { a => kit.exit("bsysctl", try run(a)) }
+    }
+}

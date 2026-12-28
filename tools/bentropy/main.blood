@@ -1,0 +1,52 @@
+/// `bentropy`: measures how random bytes are, from 0 to 8 bits each.
+namespace bentropy
+
+@derive(cli.Command)
+@cli.Command(name: "bentropy", about: "Measures how random bytes are, from 0 to 8 bits each")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+/// Base-2 logarithm of `n >= 1`, in 1/65536ths, found one binary digit at a time.
+priv fn log2(n: u64) -> u64 {
+    let whole: u64 = 0
+    while n >> (whole + 1) > 0 { whole += 1 }
+    let x: u64 = if whole > 30 { n >> (whole - 30) } else { n << (30 - whole) }
+    let out: u64 = whole
+    for _ in 0..16 {
+        x = (x * x) >> 30u64
+        out = out << 1u64
+        if x >= 2147483648u64 {
+            x = x >> 1u64
+            out += 1
+        }
+    }
+    out
+}
+
+pub fn milli_bits(d: [u8]) -> u64 {
+    if d.len == 0 { return 0 }
+    let count: [u64; 256] = [0u64; 256]
+    for b in d { count[b.to_u64()] += 1 }
+    let sum: u64 = 0
+    for c in 0..256u64 {
+        if count[c] > 0 { sum += count[c] * (log2(d.len) - log2(count[c])) }
+    }
+    (sum / d.len * 1000 + 32768) / 65536
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    for f in kit.inputs(a.files) {
+        let d: std.bytes.Bytes = kit.read_all(f)?
+        let m: u64 = milli_bits(d.view_of())
+        more.line("${m / 1000}.${more.right("${m % 1000}", 3).replace(" ", "0")}  $f")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bentropy", "bentropy 0.1.0") { a => kit.exit("bentropy", try run(a)) }
+    }
+}

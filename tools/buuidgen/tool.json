@@ -1,0 +1,11 @@
+{
+  "about": "Makes random UUIDs",
+  "group": "data",
+  "like": [
+    "uuidgen"
+  ],
+  "alias": "uuidgen",
+  "systems": [
+    "linux"
+  ]
+}

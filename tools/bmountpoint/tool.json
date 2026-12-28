@@ -1,0 +1,11 @@
+{
+  "about": "Says whether a folder is where something is mounted",
+  "group": "files",
+  "like": [
+    "mountpoint"
+  ],
+  "alias": "mountpoint",
+  "systems": [
+    "linux"
+  ]
+}

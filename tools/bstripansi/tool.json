@@ -1,0 +1,9 @@
+{
+  "about": "Removes terminal colours and cursor codes",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

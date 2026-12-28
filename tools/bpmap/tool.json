@@ -1,0 +1,11 @@
+{
+  "about": "Shows the memory a process has mapped",
+  "group": "system",
+  "like": [
+    "pmap"
+  ],
+  "ask_first": "pmap",
+  "systems": [
+    "linux"
+  ]
+}

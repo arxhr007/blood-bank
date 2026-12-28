@@ -1,0 +1,8 @@
+namespace bcal
+
+test "bcal lays out a month" {
+    let p: str = page(2, 2028)
+    assert p.contains("February 2028")
+    assert p.contains("\n       1  2  3  4  5\n")
+    assert p.contains("27 28 29\n")
+}

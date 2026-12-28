@@ -1,0 +1,12 @@
+{
+  "about": "Refills paragraphs to an even width",
+  "group": "text",
+  "like": [
+    "fmt"
+  ],
+  "ask_first": "fmt",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,6 @@
+namespace bps
+
+test "bps reads the state" {
+    assert state("1 (a) b) S 0 1") == "S"
+    assert state("") == "?"
+}

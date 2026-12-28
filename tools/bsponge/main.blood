@@ -1,0 +1,35 @@
+/// `bsponge`: reads all the input before writing it, so a file can feed itself.
+namespace bsponge
+
+@derive(cli.Command)
+@cli.Command(name: "bsponge", about: "Reads all the input before writing it, so a file can feed itself")
+priv struct Args {
+    @cli.Command(short: "a", help: "add to the end of the file") priv append: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "FILE", help: "file to write") priv values: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() > 1 { return kit.usage("bsponge", "expected one file") }
+    let input: std.bytes.Bytes = kit.read_all("-")?
+    if a.values.len() == 0 {
+        std.sys.Stdio.write_out(input.view_of())?
+        return 0
+    }
+    if a.append { 
+        let out: std.os.Fd = std.sys.Fs.open(a.values[0], .Append)?
+        defer std.sys.Fs.close_quiet(move out)
+        std.sys.Fs.write_all(out, input.view_of())?
+    } else {
+        let out: std.os.Fd = std.sys.Fs.open(a.values[0], .ReadWriteCreateTrunc)?
+        defer std.sys.Fs.close_quiet(move out)
+        std.sys.Fs.write_all(out, input.view_of())?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bsponge", "bsponge 0.1.0") { a => kit.exit("bsponge", try run(a)) }
+    }
+}

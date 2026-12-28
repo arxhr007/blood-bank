@@ -1,0 +1,9 @@
+{
+  "about": "Makes each line safe to use in a web address",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

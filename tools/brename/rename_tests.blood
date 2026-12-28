@@ -1,0 +1,7 @@
+namespace brename
+
+test "brename changes only the name" {
+    assert (renamed("a.d/x.txt", ".txt", ".md") ?? "") == "a.d/x.md"
+    assert renamed("a.txt/x", ".txt", ".md").is_none()
+    assert renamed("x", "x", "..").is_none()
+}

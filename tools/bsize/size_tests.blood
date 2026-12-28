@@ -1,0 +1,7 @@
+namespace bsize
+
+test "bsize rounds down" {
+    assert human(1023) == "1023 B"
+    assert human(1536) == "1.5 KiB"
+    assert human(1048576) == "1.0 MiB"
+}

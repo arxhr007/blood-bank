@@ -1,0 +1,11 @@
+{
+  "about": "Lists shared memory, message queues and semaphores",
+  "group": "system",
+  "like": [
+    "ipcs"
+  ],
+  "ask_first": "ipcs",
+  "systems": [
+    "linux"
+  ]
+}

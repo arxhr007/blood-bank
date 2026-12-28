@@ -1,0 +1,11 @@
+{
+  "about": "Carries out backspaces, so manual pages read cleanly",
+  "group": "text",
+  "like": [
+    "col"
+  ],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

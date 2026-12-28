@@ -1,0 +1,28 @@
+/// `bpath`: lists the folders in PATH and marks the ones that are missing.
+namespace bpath
+
+@derive(cli.Command)
+@cli.Command(name: "bpath", about: "Lists the folders in PATH and marks the ones that are missing")
+priv struct Args {
+
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let _ = a
+
+    let path: str = std.sys.Env.var("PATH") ?? ""
+    let seen: Vec<str> = []
+    for d in path.split(":") {
+        if d.is_empty() { continue }
+        let note: str = if seen.contains(d.clone()) { "  (again)" } else if !std.sys.Fs.exists(d.clone())? { "  (missing)" } else { "" }
+        more.line("$d$note")?
+        seen.push(d.clone())
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpath", "bpath 0.1.0") { a => kit.exit("bpath", try run(a)) }
+    }
+}

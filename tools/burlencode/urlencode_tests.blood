@@ -1,0 +1,5 @@
+namespace burlencode
+
+test "burlencode converts" {
+    assert convert(std.bytes.of_str("a b&c\n")).view_of() == std.bytes.of_str("a%20b%26c\n")
+}

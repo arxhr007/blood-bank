@@ -1,0 +1,12 @@
+{
+  "about": "Prints SHA-224 checksums",
+  "group": "data",
+  "like": [
+    "sha224sum"
+  ],
+  "ask_first": "sha224sum",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

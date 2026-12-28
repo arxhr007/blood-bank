@@ -1,0 +1,49 @@
+/// `bwordfreq`: counts how often each word appears.
+namespace bwordfreq
+
+@derive(cli.Command)
+@cli.Command(name: "bwordfreq", about: "Counts how often each word appears")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", help: "show only the first N") priv top: Option<u64>,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+/// Words in small letters, without the marks around them.
+pub fn keys(text: str) -> Vec<str> {
+    let lower: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0..text.len() {
+        let c: u8 = text.byte(i)
+        if c >= 'A' && c <= 'Z' { lower.push_byte(c + 32u8) }
+        else if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '\'' || c >= 128u8 { lower.push_byte(c) }
+        else { lower.push_byte(' ') }
+    }
+    more.words(try { lower.to_str()? } catch { std.Malformed { .. } => "?" })
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let seen: std.Map<str, u64> = std.Map.new<str, u64>()
+    let order: Vec<str> = []
+    for key in keys(more.text(a.files)?) {
+        let n: u64 = seen.lookup(key.clone()) ?? 0
+        if n == 0 { order.push(key.clone()) }
+        seen.insert(key.clone(), n + 1)
+    }
+    // Most frequent first; ties in alphabetical order.
+    let rows: Vec<str> = []
+    for key in order { rows.push("${1000000000000u64 - (seen.lookup(key.clone()) ?? 0)}\t$key") }
+    rows.sort()
+    let top: u64 = a.top ?? std.u64.MAX
+    for i in 0..std.num.min(rows.len(), top) {
+        let parts: Vec<str> = rows[i].split("\t")
+        let n: u64 = 1000000000000u64 - (more.num(parts[0].clone()) ?? 0)
+        more.line("${more.right("$n", 7)} ${parts[1]}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bwordfreq", "bwordfreq 0.1.0") { a => kit.exit("bwordfreq", try run(a)) }
+    }
+}

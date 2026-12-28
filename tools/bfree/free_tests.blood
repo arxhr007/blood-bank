@@ -1,0 +1,7 @@
+namespace bfree
+
+test "bfree reads meminfo" {
+    assert value("MemTotal:  2048 kB\n", "MemTotal:") == 2048
+    assert shown(1536, true) == "1.5Mi"
+    assert shown(1536, false) == "1536"
+}

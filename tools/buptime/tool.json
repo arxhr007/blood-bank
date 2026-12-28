@@ -1,0 +1,11 @@
+{
+  "about": "Shows how long the system has been running",
+  "group": "system",
+  "like": [
+    "uptime"
+  ],
+  "ask_first": "uptime",
+  "systems": [
+    "linux"
+  ]
+}

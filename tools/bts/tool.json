@@ -1,0 +1,11 @@
+{
+  "about": "Puts the time in front of every line",
+  "group": "system",
+  "like": [
+    "ts"
+  ],
+  "ask_first": "ts",
+  "systems": [
+    "linux"
+  ]
+}

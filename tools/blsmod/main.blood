@@ -1,0 +1,28 @@
+/// `blsmod`: lists the loaded kernel modules.
+namespace blsmod
+
+@derive(cli.Command)
+@cli.Command(name: "blsmod", about: "Lists the loaded kernel modules")
+priv struct Args {
+
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+
+    more.line("Module                  Size  Used by")?
+    for line in more.peek("/proc/modules").lines() {
+        let w: Vec<str> = more.words(line.clone())
+        if w.len() < 4 { continue }
+        let mut_users: str = if w[3] == "-" { "" } else if w[3].ends_with(",") { w[3][0..w[3].len() - 1].clone() } else { w[3].clone() }
+        let row: str = "${more.left(w[0], 19)} ${more.right(w[1], 8)}  ${w[2]} $mut_users"
+        more.line(row.trim())?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("blsmod", "blsmod 0.1.0") { a => kit.exit("blsmod", try run(a)) }
+    }
+}

@@ -1,0 +1,30 @@
+/// `bunix2dos`: turns Linux line endings into Windows ones.
+namespace bunix2dos
+
+@derive(cli.Command)
+@cli.Command(name: "bunix2dos", about: "Turns Linux line endings into Windows ones")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0..d.len {
+        if d[i] == '\n' && (i == 0 || d[i - 1] != '\r') { out.push_byte('\r') }
+        out.push_byte(d[i])
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bunix2dos", "bunix2dos 0.1.0") { a => kit.exit("bunix2dos", try run(a)) }
+    }
+}

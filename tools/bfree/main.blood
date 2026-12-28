@@ -1,0 +1,54 @@
+/// `bfree`: shows how much memory is free.
+namespace bfree
+
+@derive(cli.Command)
+@cli.Command(name: "bfree", about: "Shows how much memory is free")
+priv struct Args {
+    @cli.Command(short: "h", long: "human", help: "in Mi and Gi") priv human: bool,
+}
+
+pub fn value(info: str, key: str) -> u64 {
+    for line in info.lines() {
+        if line.starts_with(key) {
+            let w: Vec<str> = more.words(line.clone())
+            if w.len() > 1 { return more.num(w[1].clone()) ?? 0 }
+        }
+    }
+    0
+}
+
+pub fn shown(kib: u64, human: bool) -> str {
+    if !human { return "$kib" }
+    if kib < 1024 { return "${kib}Ki" }
+    let unit: u64 = if kib < 1048576 { 1024 } else { 1048576 }
+    let mark: str = if unit == 1024 { "Mi" } else { "Gi" }
+    let tenths: u64 = kib * 10 / unit
+    if tenths < 100 { "${tenths / 10}.${tenths % 10}$mark" } else { "${tenths / 10}$mark" }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let info: str = more.peek("/proc/meminfo")
+    let total: u64 = value(info, "MemTotal:")
+    let free: u64 = value(info, "MemFree:")
+    let cache: u64 = value(info, "Buffers:") + value(info, "Cached:") + value(info, "SReclaimable:")
+    let available: u64 = value(info, "MemAvailable:")
+    let swap: u64 = value(info, "SwapTotal:")
+    let swap_free: u64 = value(info, "SwapFree:")
+    more.line("               total        used        free      shared  buff/cache   available")?
+    let mem: Vec<u64> = [total, total.saturating_sub(available), free, value(info, "Shmem:"), cache, available]
+    let row: str = "Mem:   "
+    for i in 0..mem.len() { row.push(more.right(shown(mem[i], a.human), if i == 0 { 13 } else { 12 })) }
+    more.line(row)?
+    let line: str = "Swap:  "
+    let parts: Vec<u64> = [swap, swap - swap_free, swap_free]
+    for i in 0..parts.len() { line.push(more.right(shown(parts[i], a.human), if i == 0 { 13 } else { 12 })) }
+    more.line(line)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bfree", "bfree 0.1.0") { a => kit.exit("bfree", try run(a)) }
+    }
+}

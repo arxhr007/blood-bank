@@ -1,0 +1,9 @@
+/// `bbetween`: prints the lines between a start line and an end line.
+Package {
+    name: "bbetween"
+    src: "."
+    entry: "bbetween.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

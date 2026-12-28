@@ -1,0 +1,12 @@
+{
+  "about": "Prints the CRC-32 checksum used by zip and gzip",
+  "group": "data",
+  "like": [
+    "crc32"
+  ],
+  "alias": "crc32",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

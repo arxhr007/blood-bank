@@ -1,0 +1,11 @@
+{
+  "about": "Lists what is mounted where",
+  "group": "system",
+  "like": [
+    "findmnt"
+  ],
+  "ask_first": "findmnt",
+  "systems": [
+    "linux"
+  ]
+}

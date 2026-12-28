@@ -1,0 +1,8 @@
+{
+  "about": "Lists the running processes",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "about": "Makes random passwords",
+  "group": "data",
+  "like": [
+    "pwgen"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

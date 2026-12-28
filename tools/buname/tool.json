@@ -1,0 +1,11 @@
+{
+  "about": "Prints the name and version of the system",
+  "group": "system",
+  "like": [
+    "uname"
+  ],
+  "alias": "uname",
+  "systems": [
+    "linux"
+  ]
+}

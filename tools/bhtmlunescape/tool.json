@@ -1,0 +1,9 @@
+{
+  "about": "Turns HTML escapes back into characters",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

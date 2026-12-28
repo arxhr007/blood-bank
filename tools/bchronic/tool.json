@@ -1,0 +1,11 @@
+{
+  "about": "Runs a program and shows its output only if it fails",
+  "group": "system",
+  "like": [
+    "chronic"
+  ],
+  "alias": "chronic",
+  "systems": [
+    "linux"
+  ]
+}

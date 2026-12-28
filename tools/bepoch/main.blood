@@ -1,0 +1,41 @@
+/// `bepoch`: turns Unix time into a date, and a date into Unix time.
+namespace bepoch
+
+@derive(cli.Command)
+@cli.Command(name: "bepoch", about: "Turns Unix time into a date, and a date into Unix time")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "seconds, or a date") priv values: Vec<str>,
+}
+
+priv fn day(n: u64) -> str { std.time.format_date(std.time.civil_from_days(n.to_i64())) }
+
+priv fn clock(n: u64) -> str { "${two(n / 3600)}:${two(n / 60 % 60)}:${two(n % 60)}" }
+
+priv fn two(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+pub fn seconds(s: str) -> Option<i64> {
+    try { .Some(std.time.days_from_civil(std.time.parse_date(s)?) * 86400) } catch { std.Malformed { .. } => .None }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+
+    if a.values.len() == 0 {
+        more.line("${std.sys.Clock.wall().ns / 1000000000}")?
+        return 0
+    }
+    for v in a.values {
+        if more.num(v.clone()) is .Some(n) && n < 100000000000 {
+            more.line("${day(n / 86400)} ${clock(n % 86400)} UTC")?
+        } else {
+            let .Some(n) = seconds(v.clone()) else { return kit.usage("bepoch", "expected seconds or YYYY-MM-DD, not '$v'") }
+            more.line("$n")?
+        }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bepoch", "bepoch 0.1.0") { a => kit.exit("bepoch", try run(a)) }
+    }
+}

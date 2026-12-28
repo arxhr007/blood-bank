@@ -1,0 +1,8 @@
+{
+  "about": "Waits until processes have ended",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

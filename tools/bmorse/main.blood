@@ -1,0 +1,59 @@
+/// `bmorse`: writes text in Morse code, or reads it with -d.
+namespace bmorse
+
+@derive(cli.Command)
+@cli.Command(name: "bmorse", about: "Writes text in Morse code, or reads it with -d")
+priv struct Args {
+    @cli.Command(short: "d", help: "read Morse code") priv decode: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+priv const SYMBOLS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,?"
+priv const CODES: str = ".- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. .-.-.- --..-- ..--.."
+
+pub fn convert(d: [u8], back: bool) -> std.bytes.Bytes {
+    let codes: Vec<str> = CODES.split(" ")
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let from: u64 = 0
+    while from < d.len {
+        let end: u64 = std.bytes.find_byte(d, from, d.len, '\n')
+        if back {
+            let text: str = try { std.text.from_utf8_slice(d[from..end])? } catch { std.Malformed { .. } => "?" }
+            for word in text.split(" ") {
+                if word == "/" { out.push_byte(' ') }
+                for i in 0..codes.len() {
+                    if codes[i] == word { out.push_byte(SYMBOLS.byte(i)) }
+                }
+            }
+        } else {
+            let first: bool = true
+            for c in d[from..end] {
+                let up: u8 = if c >= 'a' && c <= 'z' { c - 32u8 } else { c }
+                let code: str = if up == ' ' { "/" } else { "" }
+                for i in 0..SYMBOLS.len() {
+                    if SYMBOLS.byte(i) == up { code = codes[i].clone() }
+                }
+                if code.is_empty() { continue }
+                if !first { out.push_byte(' ') }
+                out.push_str(code)
+                first = false
+            }
+        }
+        out.push_byte('\n')
+        from = end + 1
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of(), a.decode)
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bmorse", "bmorse 0.1.0") { a => kit.exit("bmorse", try run(a)) }
+    }
+}

@@ -1,0 +1,6 @@
+namespace buptime
+
+test "buptime spells the time" {
+    assert spell(59) == "0 min"
+    assert spell(90061) == "1 day, 1:01"
+}

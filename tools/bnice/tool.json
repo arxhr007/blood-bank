@@ -1,0 +1,10 @@
+{
+  "about": "Runs a program at a lower priority",
+  "group": "system",
+  "like": [
+    "nice"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

@@ -1,0 +1,39 @@
+/// `bbox`: draws a box around text.
+namespace bbox
+
+@derive(cli.Command)
+@cli.Command(name: "bbox", about: "Draws a box around text")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+/// The number of characters, not of bytes.
+pub fn chars(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() {
+        if s.is_char_boundary(i) { n += 1 }
+    }
+    n
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let lines: Vec<str> = more.text(a.files)?.lines()
+    let wide: u64 = 0
+    for l in lines { wide = std.num.max(wide, chars(l.clone())) }
+    let rule: str = ""
+    for _ in 0..wide + 2 { rule.push("-") }
+    more.line("+$rule+")?
+    for l in lines {
+        let pad: str = more.right("", wide - chars(l.clone()))
+        more.line("| $l$pad |")?
+    }
+    more.line("+$rule+")?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bbox", "bbox 0.1.0") { a => kit.exit("bbox", try run(a)) }
+    }
+}

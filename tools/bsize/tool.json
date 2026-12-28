@@ -1,0 +1,9 @@
+{
+  "about": "Writes byte counts in KiB, MiB and GiB",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

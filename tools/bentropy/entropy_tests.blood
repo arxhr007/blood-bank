@@ -1,0 +1,7 @@
+namespace bentropy
+
+test "bentropy of simple inputs" {
+    assert milli_bits(std.bytes.of_str("aaaa")) == 0
+    assert milli_bits(std.bytes.of_str("abab")) == 1000
+    assert milli_bits(std.bytes.of_str("abcd")) == 2000
+}

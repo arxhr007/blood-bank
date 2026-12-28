@@ -1,0 +1,9 @@
+{
+  "about": "Escapes text so it can be put in HTML",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

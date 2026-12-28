@@ -1,0 +1,11 @@
+{
+  "about": "Prints 32 random hex digits, for a cookie or a key",
+  "group": "data",
+  "like": [
+    "mcookie"
+  ],
+  "alias": "mcookie",
+  "systems": [
+    "linux"
+  ]
+}

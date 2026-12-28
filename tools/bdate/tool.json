@@ -1,0 +1,12 @@
+{
+  "about": "Prints the date and time",
+  "group": "system",
+  "like": [
+    "date"
+  ],
+  "ask_first": "date",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

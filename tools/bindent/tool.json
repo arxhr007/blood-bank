@@ -1,0 +1,9 @@
+{
+  "about": "Puts spaces in front of every line",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

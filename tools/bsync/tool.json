@@ -1,0 +1,11 @@
+{
+  "about": "Writes what is waiting in memory to the disks",
+  "group": "system",
+  "like": [
+    "sync"
+  ],
+  "alias": "sync",
+  "systems": [
+    "linux"
+  ]
+}

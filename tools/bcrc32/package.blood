@@ -1,0 +1,9 @@
+/// `bcrc32`: prints the CRC-32 checksum used by zip and gzip.
+Package {
+    name: "bcrc32"
+    src: "."
+    entry: "bcrc32.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

@@ -1,0 +1,11 @@
+{
+  "about": "Renames many files by replacing part of their names",
+  "group": "files",
+  "like": [
+    "rename"
+  ],
+  "ask_first": "rename",
+  "systems": [
+    "linux"
+  ]
+}

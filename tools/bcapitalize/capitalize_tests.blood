@@ -1,0 +1,5 @@
+namespace bcapitalize
+
+test "bcapitalize converts" {
+    assert convert(std.bytes.of_str("one two-three")).view_of() == std.bytes.of_str("One Two-Three")
+}

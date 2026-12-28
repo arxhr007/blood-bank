@@ -1,0 +1,7 @@
+namespace bdays
+
+test "bdays counts across leap days" {
+    let a: i64 = days("2028-02-28") ?? 0i64
+    let b: i64 = days("2028-03-01") ?? 0i64
+    assert b - a == 2i64
+}

@@ -1,0 +1,11 @@
+{
+  "about": "Copies programs into place and sets their permissions",
+  "group": "files",
+  "like": [
+    "install"
+  ],
+  "ask_first": "install",
+  "systems": [
+    "linux"
+  ]
+}

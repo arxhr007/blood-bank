@@ -1,0 +1,8 @@
+namespace bipcalc
+
+test "bipcalc finds the network" {
+    let .Some(d) = describe("192.168.1.77/24") else { assert false; return }
+    assert d.contains("network   192.168.1.0/24")
+    assert d.contains("(254)")
+    assert describe("1.2.3.4/33").is_none()
+}

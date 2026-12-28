@@ -1,0 +1,26 @@
+/// `bfindmnt`: lists what is mounted where.
+namespace bfindmnt
+
+@derive(cli.Command)
+@cli.Command(name: "bfindmnt", about: "Lists what is mounted where")
+priv struct Args {
+
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+
+    more.line("TARGET SOURCE FSTYPE OPTIONS")?
+    for line in more.peek("/proc/self/mounts").lines() {
+        let w: Vec<str> = more.words(line.clone())
+        if w.len() < 4 { continue }
+        more.line("${w[1].replace("\\040", " ")} ${w[0]} ${w[2]} ${w[3]}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bfindmnt", "bfindmnt 0.1.0") { a => kit.exit("bfindmnt", try run(a)) }
+    }
+}

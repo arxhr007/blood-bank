@@ -1,0 +1,8 @@
+namespace bstats
+
+test "bstats keeps thousandths" {
+    assert (milli("-2.5") ?? 0i64) == -2500i64
+    assert show(-2500i64) == "-2.5"
+    assert show(3000i64) == "3"
+    assert milli("1.2345").is_none()
+}

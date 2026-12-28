@@ -1,0 +1,29 @@
+/// `bdos2unix`: turns Windows line endings into Linux ones.
+namespace bdos2unix
+
+@derive(cli.Command)
+@cli.Command(name: "bdos2unix", about: "Turns Windows line endings into Linux ones")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0..d.len {
+        if !(d[i] == '\r' && i + 1 < d.len && d[i + 1] == '\n') { out.push_byte(d[i]) }
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdos2unix", "bdos2unix 0.1.0") { a => kit.exit("bdos2unix", try run(a)) }
+    }
+}

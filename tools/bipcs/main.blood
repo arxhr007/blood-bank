@@ -1,0 +1,29 @@
+/// `bipcs`: lists shared memory, message queues and semaphores.
+namespace bipcs
+
+@derive(cli.Command)
+@cli.Command(name: "bipcs", about: "Lists shared memory, message queues and semaphores")
+priv struct Args {
+
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+
+    for (file, title) in [("msg", "Message queues"), ("shm", "Shared memory"), ("sem", "Semaphores")] {
+        more.line("------ $title ------")?
+        let rows: Vec<str> = more.peek("/proc/sysvipc/$file").lines()
+        more.line("key        id         perms")?
+        for i in 1..rows.len() {
+            let w: Vec<str> = more.words(rows[i].clone())
+            if w.len() > 2 { more.line("${more.left(w[0], 10)} ${more.left(w[1], 10)} ${w[2]}")? }
+        }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bipcs", "bipcs 0.1.0") { a => kit.exit("bipcs", try run(a)) }
+    }
+}

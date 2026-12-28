@@ -1,0 +1,6 @@
+namespace bfmt
+
+test "bfmt refills" {
+    assert fill("aa bb\ncc dd\n\nee\n", 5) == "aa bb\ncc dd\n\nee\n"
+    assert fill("a\nb\nc\n", 75) == "a b c\n"
+}

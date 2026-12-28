@@ -1,0 +1,11 @@
+{
+  "about": "Reads kernel settings; it never changes them",
+  "group": "system",
+  "like": [
+    "sysctl"
+  ],
+  "ask_first": "sysctl",
+  "systems": [
+    "linux"
+  ]
+}

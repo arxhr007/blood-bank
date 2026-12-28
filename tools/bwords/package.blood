@@ -1,0 +1,9 @@
+/// `bwords`: writes every word on a line of its own.
+Package {
+    name: "bwords"
+    src: "."
+    entry: "bwords.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

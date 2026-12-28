@@ -1,0 +1,9 @@
+/// `bcolor`: turns a colour between #rrggbb and rgb, and shows it.
+Package {
+    name: "bcolor"
+    src: "."
+    entry: "bcolor.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

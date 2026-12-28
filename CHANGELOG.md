@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+Ninety-eight new tools. None of those that change or delete files takes over an old name unless you ask for it by name.
+
+- Text: `brot13`, `bupper`, `blower`, `bcapitalize`, `btrim`, `bsqueeze`, `bslug`, `bwords`, `bindent`, `bdedent`,
+  `bfmt`, `bcenter`, `bbox`, `bbetween`, `bcombine`, `bcol`, `bstripansi`, `bdos2unix`, `bunix2dos`, `blinks`,
+  `bemails`, `bips`, `bnumbers`
+- Data: `bmd5sum`, `bsha224sum`, `bcrc32`, `bbase58`, `bbasenc`, `burlencode`, `burldecode`, `bhtmlescape`,
+  `bhtmlunescape`, `bmorse`, `bascii`, `bentropy`, `bfreq`, `bwordfreq`, `bhistogram`, `bstats`, `broman`, `bbits`,
+  `bipcalc`, `bweekday`, `bdays`, `bduration`, `bepoch`, `bsize`, `bcolor`, `bpwgen`, `brandom`, `buuidgen`, `bmcookie`
+- Files: `bmime`, `bisutf8`, `bnamei`, `bmountpoint`, `bmktemp`, `binstall`, `bchown`, `brename`, `bsponge`
+- System: `btrue`, `bfalse`, `btest`, `buname`, `blogname`, `bhostid`, `buptime`, `bfree`, `bps`, `bpgrep`, `bpwdx`,
+  `bpmap`, `bpidwait`, `bkill`, `bnice`, `bnohup`, `benv`, `btime`, `bflock`, `bchronic`, `bifne`, `bpee`, `bts`,
+  `bsysctl`, `blsmod`, `blscpu`, `blslocks`, `bfindmnt`, `bipcs`, `bsync`, `bdate`, `bcal`, `bpath`, `bwhereis`,
+  `berrno`, `benvsubst`, `bports`
+
 ## 0.9.0
 
 New tool: `bcmp`, contributed by @troytsv. It does not stand in for `cmp`: run it as `bcmp`.

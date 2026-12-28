@@ -1,0 +1,29 @@
+/// `bpidwait`: waits until processes have ended.
+namespace bpidwait
+
+@derive(cli.Command)
+@cli.Command(name: "bpidwait", about: "Waits until processes have ended")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "PID", help: "process numbers") priv values: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+
+    if a.values.len() == 0 { return kit.usage("bpidwait", "expected a process number") }
+    for v in a.values {
+        let .Some(pid) = more.num(v.clone()) else { return kit.usage("bpidwait", "invalid process number '$v'") }
+        // A finished process stays listed as `Z` until its parent collects it.
+        while true {
+            let stat: str = more.peek("/proc/$pid/stat")
+            if stat.is_empty() || stat.contains(") Z ") { break }
+            std.sys.Clock.sleep(std.time.nanos(100000000))
+        }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpidwait", "bpidwait 0.1.0") { a => kit.exit("bpidwait", try run(a)) }
+    }
+}

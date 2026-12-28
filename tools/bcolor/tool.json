@@ -1,0 +1,9 @@
+{
+  "about": "Turns a colour between #rrggbb and rgb, and shows it",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

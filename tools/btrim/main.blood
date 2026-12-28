@@ -1,0 +1,37 @@
+/// `btrim`: removes spaces at both ends of each line.
+namespace btrim
+
+@derive(cli.Command)
+@cli.Command(name: "btrim", about: "Removes spaces at both ends of each line")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let from: u64 = 0
+    while from < d.len {
+        let end: u64 = std.bytes.find_byte(d, from, d.len, '\n')
+        let a: u64 = from
+        let b: u64 = end
+        while a < b && (d[a] == ' ' || d[a] == '\t' || d[a] == '\r') { a += 1 }
+        while b > a && (d[b - 1] == ' ' || d[b - 1] == '\t' || d[b - 1] == '\r') { b -= 1 }
+        out.push_bytes(d[a..b])
+        if end < d.len { out.push_byte('\n') }
+        from = end + 1
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("btrim", "btrim 0.1.0") { a => kit.exit("btrim", try run(a)) }
+    }
+}

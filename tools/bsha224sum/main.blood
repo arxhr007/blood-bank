@@ -1,0 +1,91 @@
+/// `bsha224sum`: prints SHA-224 checksums.
+namespace bsha224sum
+
+@derive(cli.Command)
+@cli.Command(name: "bsha224sum", about: "Prints SHA-224 checksums")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+priv fn hex(d: [u8]) -> str {
+    let digits: str = "0123456789abcdef"
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for b in d {
+        out.push_byte(digits.byte((b >> 4u8).to_u64()))
+        out.push_byte(digits.byte((b & 15u8).to_u64()))
+    }
+    try { out.to_str()? } catch { std.Malformed { .. } => "?" }
+}
+
+priv fn ror(x: u64, n: u64) -> u64 { ((x >> n) | (x << (32u64 - n))) & 4294967295u64 }
+
+/// SHA-256 with other starting values and the last word left out (FIPS 180-4).
+pub fn digest(d: [u8]) -> std.bytes.Bytes {
+    let k: [u64; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ]
+    let msg: std.bytes.Bytes = std.bytes.Bytes.new()
+    msg.push_bytes(d)
+    msg.push_byte(128u8)
+    while msg.len() % 64 != 56 { msg.push_byte(0u8) }
+    let bits: u64 = d.len * 8
+    for i in 0..8u64 { msg.push_byte(((bits >> (56u64 - i * 8)) & 255u64).to_u8()) }
+    let h: [u64; 8] = [0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939, 0xffc00b31, 0x68581511, 0x64f98fa7, 0xbefa4fa4]
+    let at: u64 = 0
+    while at < msg.len() {
+        let w: [u64; 64] = [0u64; 64]
+        let block: [u8] = msg.view_range(at, at + 64)
+        for i in 0..64u64 { w[i / 4] = (w[i / 4] << 8u64) | block[i].to_u64() }
+        for i in 16..64u64 {
+            let s0: u64 = ror(w[i - 15], 7) ^ ror(w[i - 15], 18) ^ (w[i - 15] >> 3u64)
+            let s1: u64 = ror(w[i - 2], 17) ^ ror(w[i - 2], 19) ^ (w[i - 2] >> 10u64)
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & 4294967295u64
+        }
+        let v: [u64; 8] = h
+        for i in 0..64u64 {
+            let s1: u64 = ror(v[4], 6) ^ ror(v[4], 11) ^ ror(v[4], 25)
+            let ch: u64 = (v[4] & v[5]) ^ ((v[4] ^ 4294967295u64) & v[6])
+            let t1: u64 = (v[7] + s1 + ch + k[i] + w[i]) & 4294967295u64
+            let s0: u64 = ror(v[0], 2) ^ ror(v[0], 13) ^ ror(v[0], 22)
+            let maj: u64 = (v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2])
+            v = [(t1 + s0 + maj) & 4294967295u64, v[0], v[1], v[2], (v[3] + t1) & 4294967295u64, v[4], v[5], v[6]]
+        }
+        for i in 0..8u64 { h[i] = (h[i] + v[i]) & 4294967295u64 }
+        at += 64
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0..7u64 {
+        for j in 0..4u64 { out.push_byte(((h[i] >> (24u64 - j * 8)) & 255u64).to_u8()) }
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try {
+            let d: std.bytes.Bytes = kit.read_all(f)?
+            more.line("${hex(digest(d.view_of()).view_of())}  $f")?
+        } catch {
+            e => {
+                kit.report("bsha224sum", e)?
+                code = 1
+            },
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bsha224sum", "bsha224sum 0.1.0") { a => kit.exit("bsha224sum", try run(a)) }
+    }
+}

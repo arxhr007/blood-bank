@@ -1,0 +1,59 @@
+/// `brename`: renames many files by replacing part of their names.
+namespace brename
+
+@derive(cli.Command)
+@cli.Command(name: "brename", about: "Renames many files by replacing part of their names")
+priv struct Args {
+    @cli.Command(short: "v", help: "show what is renamed") priv verbose: bool,
+    @cli.Command(short: "n", help: "only show what would be renamed") priv dry: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "FROM TO FILE", help: "text to replace, its replacement, files") priv values: Vec<str>,
+}
+
+/// The path with the first `from` in its last part replaced, or `None` when there is nothing to do.
+pub fn renamed(path: str, from: str, to: str) -> Option<str> {
+    let parts: Vec<str> = path.split("/")
+    let name: str = parts[parts.len() - 1].clone()
+    let at: u64 = try { name.find(from)? } catch { std.NotFound { .. } => return .None }
+    let new: str = "${name[0..at]}$to${name[at + from.len()..name.len()]}"
+    if new == name || new.is_empty() || new == "." || new == ".." { return .None }
+    .Some("${path[0..path.len() - name.len()]}$new")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() < 3 { return kit.usage("brename", "expected FROM TO FILE") }
+    let from: str = a.values[0].clone()
+    let to: str = a.values[1].clone()
+    if from.is_empty() || to.contains("/") { return kit.usage("brename", "FROM may not be empty, and TO is part of a name") }
+    let code: u8 = 0
+    for i in 2..a.values.len() {
+        let old: str = a.values[i].clone()
+        let .Some(new) = renamed(old, from, to) else { continue }
+        try {
+            let _ = std.sys.Fs.lstat(old)?
+            let taken: bool = try {
+                let _ = std.sys.Fs.lstat(new)?
+                true
+            } catch { e => if e.kind is .NotFound { false } else { fail e } }
+            if taken {
+                std.sys.Stdio.eprintln("brename: '$new' exists; '$old' is left alone")
+                code = 1
+                continue
+            }
+            if a.verbose || a.dry { more.line("`$old' -> `$new'")? }
+            if !a.dry { std.sys.Fs.rename(old, new)? }
+        } catch {
+            e => {
+                kit.report("brename", e)?
+                code = 1
+            },
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("brename", "brename 0.1.0") { a => kit.exit("brename", try run(a)) }
+    }
+}

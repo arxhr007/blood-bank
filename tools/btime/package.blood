@@ -1,0 +1,9 @@
+/// `btime`: runs a program and says how long it took.
+Package {
+    name: "btime"
+    src: "."
+    entry: "btime.main"
+    version: "0.1.0"
+    caps: [.Clock, .Env, .Fs, .Process, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "spawn", caps: [.Env, .Process, .Stdio] }]
+}

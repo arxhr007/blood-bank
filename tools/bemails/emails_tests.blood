@@ -1,0 +1,5 @@
+namespace bemails
+
+test "bemails converts" {
+    assert convert(std.bytes.of_str("to <a.b+c@ex.org>, not@this or @x.y.")).view_of() == std.bytes.of_str("a.b+c@ex.org\n")
+}

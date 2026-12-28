@@ -1,0 +1,11 @@
+{
+  "about": "Changes the owner of files",
+  "group": "files",
+  "like": [
+    "chown"
+  ],
+  "ask_first": "chown",
+  "systems": [
+    "linux"
+  ]
+}

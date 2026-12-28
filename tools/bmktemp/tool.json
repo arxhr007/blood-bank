@@ -1,0 +1,11 @@
+{
+  "about": "Makes a new file or folder with a name nobody else has",
+  "group": "files",
+  "like": [
+    "mktemp"
+  ],
+  "ask_first": "mktemp",
+  "systems": [
+    "linux"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Writes a number of seconds as days, hours and minutes",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,34 @@
+/// `bweekday`: says which day of the week a date falls on.
+namespace bweekday
+
+@derive(cli.Command)
+@cli.Command(name: "bweekday", about: "Says which day of the week a date falls on")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "a date such as 2026-12-28") priv values: Vec<str>,
+}
+
+/// Days since 1 January 1970 of a date written `YYYY-MM-DD`.
+pub fn days(s: str) -> Option<i64> {
+    try { .Some(std.time.days_from_civil(std.time.parse_date(s)?)) } catch { std.Malformed { .. } => .None }
+}
+
+pub fn name_of(s: str) -> Option<str> {
+    let d: i64 = days(s) ?? return .None
+    let names: [str; 7] = ["Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"]
+    .Some(names[((d % 7 + 7) % 7).to_u64()].clone())
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bweekday", "expected a date such as 2026-12-28") }
+    for v in a.values {
+        let .Some(out) = name_of(v.clone()) else { return kit.usage("bweekday", "invalid value '$v'") }
+        more.line(out)?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bweekday", "bweekday 0.1.0") { a => kit.exit("bweekday", try run(a)) }
+    }
+}

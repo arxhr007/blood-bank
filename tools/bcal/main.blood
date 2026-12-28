@@ -1,0 +1,62 @@
+/// `bcal`: prints the calendar of a month.
+namespace bcal
+
+@derive(cli.Command)
+@cli.Command(name: "bcal", about: "Prints the calendar of a month")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "MONTH", help: "1 to 12; this month by default") priv month: Option<u64>,
+    @cli.Command(positional: true, value_name: "YEAR", help: "1 to 9999; this year by default") priv year: Option<u64>,
+}
+
+priv fn plain(s: str) -> u64 {
+    let at: u64 = 0
+    while at + 1 < s.len() && s.byte(at) == '0' { at += 1 }
+    more.num(s[at..s.len()].clone()) ?? 0
+}
+
+priv fn first(month: u64, year: u64) -> i64 {
+    let y: str = "${10000 + year}"
+    let m: str = if month < 10 { "0$month" } else { "$month" }
+    try { std.time.days_from_civil(std.time.parse_date("${y[1..5]}-$m-01")?) } catch { std.Malformed { .. } => 0 }
+}
+
+pub fn page(month: u64, year: u64) -> str {
+    let names: [str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    let start: i64 = first(month, year)
+    let leap: bool = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    let lengths: [u64; 12] = [31, if leap { 29u64 } else { 28u64 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    let title: str = "${names[month - 1]} $year"
+    let out: str = "${more.right(title.clone(), (20 - title.len()) / 2 + title.len())}\nSu Mo Tu We Th Fr Sa\n"
+    // 1 January 1970 was a Thursday, four places after Sunday.
+    let column: u64 = (((start + 4) % 7 + 7) % 7).to_u64()
+    let row: str = more.right("", column * 3)
+    for day in 1..lengths[month - 1] + 1 {
+        row.push(more.right("$day", 2))
+        column += 1
+        if column == 7 || day == lengths[month - 1] {
+            out.push("$row\n")
+            row = ""
+            column = 0
+        } else {
+            row.push(" ")
+        }
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+
+    let today: std.time.Date = std.time.civil_from_days(std.sys.Clock.wall().ns / 86400000000000)
+    let now: Vec<str> = std.time.format_date(today).split("-")
+    let month: u64 = a.month ?? plain(now[1].clone())
+    let year: u64 = a.year ?? plain(now[0].clone())
+    if month < 1 || month > 12 || year < 1 || year > 9999 { return kit.usage("bcal", "expected MONTH YEAR") }
+    more.put(page(month, year))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcal", "bcal 0.1.0") { a => kit.exit("bcal", try run(a)) }
+    }
+}

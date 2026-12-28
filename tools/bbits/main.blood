@@ -1,0 +1,52 @@
+/// `bbits`: shows a number in decimal, hex, octal and binary.
+namespace bbits
+
+@derive(cli.Command)
+@cli.Command(name: "bbits", about: "Shows a number in decimal, hex, octal and binary")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "numbers; 0x, 0o and 0b are understood") priv values: Vec<str>,
+}
+
+pub fn show(n: u64, base: u64) -> str {
+    let digits: str = "0123456789abcdef"
+    let out: str = ""
+    let left: u64 = n
+    while true {
+        let d: u64 = left % base
+        let one: str = digits[d..d + 1].clone()
+        out = "$one$out"
+        left = left / base
+        if left == 0 { break }
+    }
+    out
+}
+
+pub fn read(s: str) -> Option<u64> {
+    let base: u64 = if s.starts_with("0x") { 16 } else if s.starts_with("0o") { 8 } else if s.starts_with("0b") { 2 } else { 10 }
+    let from: u64 = if base == 10 { 0 } else { 2 }
+    if s.len() == from { return .None }
+    let n: u64 = 0
+    for i in from..s.len() {
+        let c: u8 = s.byte(i)
+        let d: u64 = if c >= '0' && c <= '9' { (c - '0').to_u64() } else if c >= 'a' && c <= 'f' { (c - 'a').to_u64() + 10 } else if c >= 'A' && c <= 'F' { (c - 'A').to_u64() + 10 } else { 99 }
+        if d >= base || n > 1000000000000000 { return .None }
+        n = n * base + d
+    }
+    .Some(n)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() == 0 { return kit.usage("bbits", "expected a number") }
+    for v in a.values {
+        let .Some(n) = read(v.clone()) else { return kit.usage("bbits", "invalid number '$v'") }
+        more.line("dec $n\nhex 0x${show(n, 16)}\noct 0o${show(n, 8)}\nbin 0b${show(n, 2)}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bbits", "bbits 0.1.0") { a => kit.exit("bbits", try run(a)) }
+    }
+}

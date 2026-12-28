@@ -1,0 +1,8 @@
+{
+  "about": "Runs a program and says how long it took",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

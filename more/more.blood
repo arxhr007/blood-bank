@@ -1,0 +1,82 @@
+/// Small things many tools need: reading whole inputs, writing text and random bytes.
+namespace more
+
+pub fn put(s: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(std.bytes.of_str(s))?
+}
+
+pub fn line(s: str) needs { std.sys.Stdio } fails { std.sys.IoError } { put("$s\n")? }
+
+/// Every input, one after the other.
+pub fn bytes(files: Vec<str>) -> std.bytes.Bytes needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let all: std.bytes.Bytes = std.bytes.Bytes.new()
+    for f in kit.inputs(files) {
+        let part: std.bytes.Bytes = kit.read_all(f)?
+        all.push_bytes(part.view_of())
+    }
+    all
+}
+
+pub fn text(files: Vec<str>) -> str needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let all: std.bytes.Bytes = bytes(files)?
+    try { all.to_str()? } catch { std.Malformed { .. } => fail std.sys.io(.Invalid, "input is not UTF-8") }
+}
+
+/// The text of a file the system makes, such as one under `/proc`; empty when it cannot be read.
+pub fn peek(path: str) -> str needs { std.sys.Fs } {
+    let text: Option<str> = try { .Some(std.sys.Fs.read_text(path)?) } catch { std.sys.IoError { .. } | std.Malformed { .. } => .None }
+    text ?? ""
+}
+
+/// The words of a line, however many spaces and tabs are between them.
+pub fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in s.replace("\t", " ").replace("\n", " ").split(" ") {
+        if !part.is_empty() { out.push(part.clone()) }
+    }
+    out
+}
+
+pub fn num(s: str) -> Option<u64> {
+    if !kit.digits(s.clone()) || s.len() > 18 { return .None }
+    .Some(std.num.parse_u64(s) ?? 0)
+}
+
+/// Process numbers, smallest first.
+pub fn pids() -> Vec<u64> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<u64> = []
+    for e in std.sys.Fs.list("/proc")? {
+        if num(e.name.clone()) is .Some(p) { out.push(p) }
+    }
+    out.sort()
+    out
+}
+
+/// `s` with spaces before it up to `width`.
+pub fn right(s: str, width: u64) -> str {
+    let out: str = ""
+    let n: u64 = s.len()
+    while n < width {
+        out.push(" ")
+        n += 1
+    }
+    out.push(s)
+    out
+}
+
+/// `s` with spaces after it up to `width`.
+pub fn left(s: str, width: u64) -> str {
+    let out: str = s.clone()
+    while out.len() < width { out.push(" ") }
+    out
+}
+
+pub fn random(n: u64) -> std.bytes.Bytes needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd: std.os.Fd = std.sys.Fs.open("/dev/urandom", .Read)?
+    defer std.sys.Fs.close_quiet(move fd)
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    while out.len() < n {
+        if std.sys.Fs.read_some_max(fd, mut out, n - out.len())? == 0 { fail std.sys.io(.Invalid, "/dev/urandom") }
+    }
+    out
+}

@@ -1,0 +1,7 @@
+namespace broman
+
+test "broman goes both ways" {
+    assert write(1999) == "MCMXCIX"
+    assert (read("XLII") ?? 0u64) == 42
+    assert read("IIII").is_none()
+}

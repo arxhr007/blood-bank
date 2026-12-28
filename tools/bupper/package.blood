@@ -1,0 +1,9 @@
+/// `bupper`: writes text in capital letters.
+Package {
+    name: "bupper"
+    src: "."
+    entry: "bupper.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

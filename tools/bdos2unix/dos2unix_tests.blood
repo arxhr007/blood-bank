@@ -1,0 +1,5 @@
+namespace bdos2unix
+
+test "bdos2unix converts" {
+    assert convert(std.bytes.of_str("a\r\nb\rc\n")).view_of() == std.bytes.of_str("a\nb\rc\n")
+}

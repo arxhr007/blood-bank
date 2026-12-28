@@ -1,0 +1,50 @@
+/// `benv`: runs a program with changed environment variables, or lists them.
+namespace benv
+
+@derive(cli.Command)
+@cli.Command(name: "benv", about: "Runs a program with changed environment variables, or lists them")
+priv struct Args {
+    @cli.Command(short: "i", help: "start with no variables") priv clear: bool,
+    @cli.Command(short: "u", value_name: "NAME", help: "leave this one out") priv unset: Vec<str>,
+    @cli.Command(positional: true, trailing_var_arg: true, allow_hyphen_values: true, value_name: "COMMAND", help: "program and its arguments") priv command: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+
+    let names: Vec<str> = []
+    let values: std.Map<str, str> = std.Map.new<str, str>()
+    if !a.clear {
+        for pair in std.sys.Env.vars() {
+            let (k, v) = pair
+            names.push(k.clone())
+            values.insert(k.clone(), v.clone())
+        }
+    }
+    for n in a.unset { let _ = values.remove(n.clone()) }
+    let command: Vec<str> = []
+    for word in a.command {
+        let parts: Vec<str> = word.split("=")
+        if command.len() == 0 && parts.len() > 1 && !parts[0].is_empty() {
+            let key: str = parts[0].clone()
+            if !values.contains(key.clone()) { names.push(key.clone()) }
+            values.insert(key.clone(), word[key.len() + 1..word.len()].clone())
+        } else {
+            command.push(word.clone())
+        }
+    }
+    let pairs: Vec<str> = []
+    for n in names {
+        if values.lookup(n.clone()) is .Some(v) { pairs.push("$n=$v") }
+    }
+    if command.len() == 0 {
+        for p in pairs { more.line(p)? }
+        return 0
+    }
+    spawn.run_with(command, pairs)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("benv", "benv 0.1.0") { a => kit.exit("benv", try run(a)) }
+    }
+}

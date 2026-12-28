@@ -1,0 +1,8 @@
+{
+  "about": "Lists the network ports that are being listened on",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

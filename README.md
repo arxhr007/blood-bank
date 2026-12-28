@@ -56,24 +56,33 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bbasename` | Strips folders, and a suffix, from a path | `basename` |  |
 | `bchgrp` | Changes the group of files | `chgrp` |  |
 | `bchmod` | Changes who may read, write and run files | `chmod` |  |
+| `bchown` | Changes the owner of files | `chown` |  |
 | `bcp` | Copies files and folders | `cp` |  |
 | `bdirname` | Prints the folder part of a path | `dirname` |  |
 | `bdu` * | Shows what uses disk space | `du` | yes |
 | `bdupes` | Finds duplicate files and moves the extras aside, with undo | `fdupes` | yes |
 | `bfd` * | Finds files by name | `fd`, `find` | yes |
 | `bhash` * | Makes and checks BLAKE3 or SHA-256 sums | `sha256sum` | yes |
+| `binstall` | Copies programs into place and sets their permissions | `install` |  |
+| `bisutf8` | Checks that files are valid UTF-8 | `isutf8` | yes |
 | `blink` | Makes a second name for a file | `link` |  |
 | `bln` | Makes links | `ln` |  |
 | `bls` | Lists folders | `ls` |  |
+| `bmime` | Tells what kind of file this is from its first bytes |  | yes |
 | `bmkdir` | Makes folders | `mkdir` |  |
 | `bmkfifo` | Makes named pipes | `mkfifo` |  |
+| `bmktemp` | Makes a new file or folder with a name nobody else has | `mktemp` |  |
+| `bmountpoint` | Says whether a folder is where something is mounted | `mountpoint` |  |
 | `bmv` | Moves and renames | `mv` |  |
+| `bnamei` | Follows a path one part at a time and shows what each is | `namei` |  |
 | `bpathchk` | Checks that names are usable as file names | `pathchk` |  |
 | `bpwd` | Prints the folder you are in | `pwd` |  |
 | `breadlink` | Shows where a link points | `readlink` |  |
 | `brealpath` | Prints full paths with links resolved | `realpath` |  |
+| `brename` | Renames many files by replacing part of their names | `rename` |  |
 | `brm` | Removes files and folders | `rm` |  |
 | `brmdir` | Removes empty folders | `rmdir` |  |
+| `bsponge` | Reads all the input before writing it, so a file can feed itself | `sponge` |  |
 | `bstat` | Shows everything recorded about a file | `stat` |  |
 | `btouch` | Makes empty files and sets times | `touch` |  |
 | `btree` | Draws a folder as a tree | `tree` | yes |
@@ -86,56 +95,108 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 |---|---|---|---|
 | `bawk` * | Runs awk programs | `awk` | yes |
 | `bbat` * | Prints files with syntax colours | `bat`, `cat` | yes |
+| `bbetween` | Prints the lines between a start line and an end line |  | yes |
+| `bbox` | Draws a box around text |  | yes |
+| `bcapitalize` | Gives every word a capital letter |  | yes |
+| `bcenter` | Centres each line in a given width |  | yes |
+| `bcol` | Carries out backspaces, so manual pages read cleanly | `col` | yes |
 | `bcolrm` | Removes columns of characters from lines | `colrm` |  |
 | `bcolumn` | Lines up fields into a table | `column` | yes |
+| `bcombine` | Combines the lines of two files with and, or, not or xor | `combine` | yes |
 | `bcomm` | Compares two sorted files | `comm` | yes |
 | `bcut` | Selected bytes or fields of each line | `cut` | yes |
+| `bdedent` | Removes the indent that all lines share |  | yes |
 | `bdiff` * | Compares files and folders | `diff` | yes |
+| `bdos2unix` | Turns Windows line endings into Linux ones |  | yes |
 | `becho` | Prints its arguments | `echo` |  |
+| `bemails` | Lists the e-mail addresses in text |  | yes |
+| `bfmt` | Refills paragraphs to an even width | `fmt` | yes |
 | `bfzf` * | Filters lines by fuzzy match (not interactive) | `fzf` | yes |
 | `bgrep` * | Searches files recursively | `rg`, `grep` | yes |
 | `bhead` | First lines or bytes of a file | `head` | yes |
+| `bindent` | Puts spaces in front of every line |  | yes |
+| `bips` | Lists the IPv4 addresses in text |  | yes |
 | `bless` | Reads text a screen at a time | `less` |  |
+| `blinks` | Lists the web addresses in text |  | yes |
 | `blood-sd` * | Finds and replaces text | `sd` | yes |
 | `blook` | Shows the lines that start with a word | `look` | yes |
+| `blower` | Writes text in small letters |  | yes |
 | `bmd` * | Shows Markdown in the terminal |  | yes |
 | `bnl` | Numbers lines | `nl` | yes |
+| `bnumbers` | Lists the numbers in text |  | yes |
 | `bpaste` | Joins files side by side | `paste` | yes |
 | `bprintf` | Prints arguments laid out by a format | `printf` |  |
 | `brev` | Reverses each line | `rev` | yes |
+| `brot13` | Turns letters thirteen places round the alphabet | `rot13` | yes |
 | `bsed` * | Edits text with sed scripts | `sed` | yes |
 | `bseq` | Prints number sequences, with exact decimals | `seq` | yes |
+| `bslug` | Makes each line safe to use in a web address |  | yes |
 | `bsort` * | Sorts lines | `sort` | yes |
+| `bsqueeze` | Turns runs of blank lines into one |  | yes |
+| `bstripansi` | Removes terminal colours and cursor codes |  | yes |
 | `btac` | Prints lines last to first | `tac` | yes |
 | `btail` | Last lines or bytes, and what is added later | `tail` | yes |
 | `btee` | Copies input to files and to the screen | `tee` | yes |
 | `btr` | Translates, squeezes or deletes bytes | `tr` | yes |
+| `btrim` | Removes spaces at both ends of each line |  | yes |
 | `btsort` | Orders items so that each comes before what needs it | `tsort` | yes |
 | `buniq` | Drops or counts repeated neighbouring lines | `uniq` | yes |
+| `bunix2dos` | Turns Linux line endings into Windows ones |  | yes |
+| `bupper` | Writes text in capital letters |  | yes |
 | `bwc` * | Counts lines, words and bytes | `wc` | yes |
+| `bwords` | Writes every word on a line of its own |  | yes |
 
 **Data**
 
 | Tool | What it does | Like | Windows |
 |---|---|---|---|
+| `bascii` | Shows the ASCII table, or the codes of the text given |  | yes |
 | `bbase32` | Encodes or decodes base32 | `base32` | yes |
+| `bbase58` | Encodes or decodes base58, without look-alike characters |  | yes |
 | `bbase64` | Encodes and decodes base64 | `base64` | yes |
+| `bbasenc` | Encodes or decodes base16, base32 or base64 | `basenc` | yes |
+| `bbits` | Shows a number in decimal, hex, octal and binary |  | yes |
 | `bcksum` | Prints the CRC and size of files | `cksum` | yes |
 | `bcmp` | Finds the first byte where two files differ | `cmp` | yes |
+| `bcolor` | Turns a colour between #rrggbb and rgb, and shows it |  | yes |
+| `bcrc32` | Prints the CRC-32 checksum used by zip and gzip | `crc32` | yes |
 | `bcsv` * | Counts, selects and filters CSV |  | yes |
+| `bdays` | Counts the days from one date to another |  | yes |
+| `bduration` | Writes a number of seconds as days, hours and minutes |  | yes |
+| `bentropy` | Measures how random bytes are, from 0 to 8 bits each |  | yes |
+| `bepoch` | Turns Unix time into a date, and a date into Unix time |  | yes |
 | `bexpr` | Works out an expression | `expr` | yes |
+| `bfreq` | Counts how often each character appears |  | yes |
 | `bhd` | Shows bytes in hex and as text | `hd` | yes |
 | `bhex` | Shows a file as hex, or where two files differ | `xxd` | yes |
+| `bhistogram` | Draws a bar for how often each line appears |  | yes |
+| `bhtmlescape` | Escapes text so it can be put in HTML |  | yes |
+| `bhtmlunescape` | Turns HTML escapes back into characters |  | yes |
+| `bipcalc` | Shows the network, mask and host range of an IPv4 block |  | yes |
 | `bjq` * | Queries JSON | `jq` | yes |
+| `bmcookie` | Prints 32 random hex digits, for a cookie or a key | `mcookie` |  |
+| `bmd5sum` | Prints MD5 checksums, to spot damage and not to prove who made a file | `md5sum` | yes |
+| `bmorse` | Writes text in Morse code, or reads it with -d |  | yes |
 | `bnumfmt` | Writes numbers with K, M and G, and reads them back | `numfmt` | yes |
 | `bod` | Dumps files in octal, hex or as characters | `od` | yes |
+| `bpwgen` | Makes random passwords | `pwgen` |  |
+| `brandom` | Prints random whole numbers in a range |  |  |
+| `broman` | Writes numbers as Roman numerals, and reads them back |  | yes |
 | `bsha1sum` | Prints and checks SHA-1 checksums | `sha1sum` | yes |
+| `bsha224sum` | Prints SHA-224 checksums | `sha224sum` | yes |
 | `bsha256sum` | Prints and checks SHA-256 checksums | `sha256sum` | yes |
 | `bsha384sum` | Prints and checks SHA-384 checksums | `sha384sum` | yes |
 | `bsha512sum` | Prints and checks SHA-512 checksums | `sha512sum` | yes |
+| `bsize` | Writes byte counts in KiB, MiB and GiB |  | yes |
+| `bstats` | Counts, adds up and averages the numbers in a list |  | yes |
 | `bstrings` | Finds readable text in binary files | `strings` | yes |
 | `bsum` | Prints a small checksum and block count | `sum` | yes |
 | `btoml` * | Queries and edits TOML |  | yes |
+| `burldecode` | Decodes text taken from a web address |  | yes |
+| `burlencode` | Encodes text for use in a web address |  | yes |
+| `buuidgen` | Makes random UUIDs | `uuidgen` |  |
+| `bweekday` | Says which day of the week a date falls on |  | yes |
+| `bwordfreq` | Counts how often each word appears |  | yes |
 
 **System and programming**
 
@@ -143,23 +204,60 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 |---|---|---|---|
 | `barch` | Prints the kind of processor | `arch` |  |
 | `bbench` * | Times commands |  | yes |
+| `bcal` | Prints the calendar of a month | `cal` | yes |
+| `bchronic` | Runs a program and shows its output only if it fails | `chronic` |  |
 | `bclear` | Clears the screen | `clear` |  |
+| `bdate` | Prints the date and time | `date` | yes |
+| `benv` | Runs a program with changed environment variables, or lists them | `env` |  |
+| `benvsubst` | Fills in environment variables in text | `envsubst` | yes |
+| `berrno` | Looks up a system error by number or name | `errno` |  |
+| `bfalse` | Does nothing, unsuccessfully | `false` |  |
+| `bfindmnt` | Lists what is mounted where | `findmnt` |  |
+| `bflock` | Runs a program while holding a lock on a file, so two never run at once | `flock` |  |
+| `bfree` | Shows how much memory is free | `free` |  |
 | `bgroups` | Prints the groups you are in | `groups` |  |
+| `bhostid` | Prints the number that identifies this host | `hostid` |  |
 | `bhostname` | Prints the name of this computer | `hostname` |  |
 | `bid` | Prints your user and group numbers | `id` |  |
+| `bifne` | Runs a program only if there is something on standard input | `ifne` |  |
+| `bipcs` | Lists shared memory, message queues and semaphores | `ipcs` |  |
+| `bkill` | Sends a signal to processes |  |  |
+| `blogname` | Prints the name you logged in with | `logname` |  |
 | `blood-loc` * | Counts lines of code |  | yes |
+| `blscpu` | Describes the processor | `lscpu` |  |
+| `blslocks` | Lists the file locks that are held | `lslocks` |  |
+| `blsmod` | Lists the loaded kernel modules | `lsmod` |  |
+| `bnice` | Runs a program at a lower priority | `nice` |  |
+| `bnohup` | Runs a program that goes on after you log out | `nohup` |  |
 | `bnproc` | Counts the processors you can use | `nproc` |  |
+| `bpath` | Lists the folders in PATH and marks the ones that are missing |  |  |
+| `bpee` | Gives the same input to several commands | `pee` |  |
+| `bpgrep` | Finds processes by name | `pgrep` |  |
 | `bpidof` | Prints the process numbers of a program | `pidof` |  |
+| `bpidwait` | Waits until processes have ended |  |  |
 | `bpm` * | Shows running processes | `ps`, `top` |  |
+| `bpmap` | Shows the memory a process has mapped | `pmap` |  |
+| `bports` | Lists the network ports that are being listened on |  |  |
 | `bprintenv` | Prints environment variables | `printenv` | yes |
+| `bps` | Lists the running processes |  |  |
+| `bpwdx` | Shows the folder each process is working in | `pwdx` |  |
 | `bsleep` | Waits for a length of time | `sleep` | yes |
+| `bsync` | Writes what is waiting in memory to the disks | `sync` |  |
+| `bsysctl` | Reads kernel settings; it never changes them | `sysctl` |  |
+| `btest` | Checks files and compares values, for use in scripts |  |  |
+| `btime` | Runs a program and says how long it took |  |  |
+| `btrue` | Does nothing, successfully | `true` |  |
+| `bts` | Puts the time in front of every line | `ts` |  |
 | `btty` | Prints the name of your terminal | `tty` |  |
+| `buname` | Prints the name and version of the system | `uname` |  |
+| `buptime` | Shows how long the system has been running | `uptime` |  |
 | `bwatch` | Runs a command again when files change | `watchexec`, `entr` | yes |
+| `bwhereis` | Finds the program and manual page of a command | `whereis` |  |
 | `bwhich` | Finds where a command lives | `which` |  |
 | `bwhoami` | Prints your user name | `whoami` |  |
 | `bxargs` | Runs commands built from input, several at once | `xargs` | yes |
 
-90 tools: 71 written here, and 19 marked * made by
+188 tools: 169 written here, and 19 marked * made by
 [Anomaly](https://github.com/anomalyco/blood), the authors of Blood, and included unchanged.
 <!-- /tools -->
 

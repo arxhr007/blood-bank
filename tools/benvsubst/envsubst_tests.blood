@@ -1,0 +1,7 @@
+namespace benvsubst
+
+test "benvsubst fills names" {
+    let m: std.Map<str, str> = std.Map.new<str, str>()
+    m.insert("A", "1")
+    assert fill("$$A $${A}x $$B. $$1 $${A $$", m) == "1 1x . $$1 $${A $$"
+}

@@ -1,0 +1,5 @@
+namespace bcenter
+
+test "bcenter counts characters" {
+    assert chars("né") == 2
+}

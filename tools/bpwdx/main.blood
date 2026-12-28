@@ -1,0 +1,30 @@
+/// `bpwdx`: shows the folder each process is working in.
+namespace bpwdx
+
+@derive(cli.Command)
+@cli.Command(name: "bpwdx", about: "Shows the folder each process is working in")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "PID", help: "process numbers") priv values: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() == 0 { return kit.usage("bpwdx", "expected a process number") }
+    let code: u8 = 0
+    for v in a.values {
+        let .Some(pid) = more.num(v.clone()) else { return kit.usage("bpwdx", "invalid process number '$v'") }
+        try { more.line("$pid: ${std.sys.Fs.read_link("/proc/$pid/cwd")?}")? } catch {
+            e => {
+                kit.report("bpwdx", e)?
+                code = 1
+            },
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpwdx", "bpwdx 0.1.0") { a => kit.exit("bpwdx", try run(a)) }
+    }
+}

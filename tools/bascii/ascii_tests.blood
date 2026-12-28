@@ -1,0 +1,6 @@
+namespace bascii
+
+test "bascii writes hex" {
+    assert two(10u8) == "0a"
+    assert two(255u8) == "ff"
+}

@@ -1,0 +1,11 @@
+{
+  "about": "Prints the number that identifies this host",
+  "group": "system",
+  "like": [
+    "hostid"
+  ],
+  "alias": "hostid",
+  "systems": [
+    "linux"
+  ]
+}

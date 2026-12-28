@@ -1,0 +1,47 @@
+/// `bnamei`: follows a path one part at a time and shows what each is.
+namespace bnamei
+
+@derive(cli.Command)
+@cli.Command(name: "bnamei", about: "Follows a path one part at a time and shows what each is")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "PATH", help: "paths to follow") priv values: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() == 0 { return kit.usage("bnamei", "expected a path") }
+    let code: u8 = 0
+    for path in a.values {
+        more.line("f: $path")?
+        let at: str = if path.starts_with("/") { "/" } else { "" }
+        if at == "/" { more.line(" d /")? }
+        for part in path.split("/") {
+            if part.is_empty() { continue }
+            at = if at.is_empty() { part.clone() } else { std.path.join(at, part.clone()) }
+            let name: str = part.clone()
+            let found: bool = try {
+                let s: std.sys.Stat = std.sys.Fs.lstat(at)?
+                let mark: str = if s.kind is .Dir { "d" } else if s.kind is .Symlink { "l" } else if s.kind is .File { "-" } else { "?" }
+                let target: str = if s.kind is .Symlink { " -> ${std.sys.Fs.read_link(at)?}" } else { "" }
+                more.line(" $mark $name$target")?
+                true
+            } catch {
+                e => {
+                    std.sys.Stdio.eprintln("bnamei: $e")
+                    false
+                },
+            }
+            if !found {
+                code = 1
+                break
+            }
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bnamei", "bnamei 0.1.0") { a => kit.exit("bnamei", try run(a)) }
+    }
+}

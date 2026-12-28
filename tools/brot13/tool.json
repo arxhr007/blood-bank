@@ -1,0 +1,11 @@
+{
+  "about": "Turns letters thirteen places round the alphabet",
+  "group": "text",
+  "like": [
+    "rot13"
+  ],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

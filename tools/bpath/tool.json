@@ -1,0 +1,8 @@
+{
+  "about": "Lists the folders in PATH and marks the ones that are missing",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "about": "Runs a program with changed environment variables, or lists them",
+  "group": "system",
+  "like": [
+    "env"
+  ],
+  "ask_first": "env",
+  "systems": [
+    "linux"
+  ]
+}

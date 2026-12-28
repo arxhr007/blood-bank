@@ -1,0 +1,5 @@
+namespace bwords
+
+test "bwords converts" {
+    assert convert(std.bytes.of_str("  a  bb\n\tc")).view_of() == std.bytes.of_str("a\nbb\nc\n")
+}

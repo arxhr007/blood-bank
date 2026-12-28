@@ -1,0 +1,5 @@
+namespace bsqueeze
+
+test "bsqueeze converts" {
+    assert convert(std.bytes.of_str("a\n\n\n\nb\n")).view_of() == std.bytes.of_str("a\n\nb\n")
+}

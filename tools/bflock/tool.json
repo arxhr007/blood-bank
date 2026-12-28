@@ -1,0 +1,11 @@
+{
+  "about": "Runs a program while holding a lock on a file, so two never run at once",
+  "group": "system",
+  "like": [
+    "flock"
+  ],
+  "ask_first": "flock",
+  "systems": [
+    "linux"
+  ]
+}

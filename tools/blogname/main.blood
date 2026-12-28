@@ -1,0 +1,29 @@
+/// `blogname`: prints the name you logged in with.
+namespace blogname
+
+@derive(cli.Command)
+@cli.Command(name: "blogname", about: "Prints the name you logged in with")
+priv struct Args {
+
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+
+    let id: str = more.peek("/proc/self/loginuid").trim().clone()
+    for line in more.peek("/etc/passwd").lines() {
+        let parts: Vec<str> = line.split(":")
+        if parts.len() > 2 && parts[2] == id {
+            more.line(parts[0])?
+            return 0
+        }
+    }
+    std.sys.Stdio.eprintln("blogname: no login name")
+    1
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("blogname", "blogname 0.1.0") { a => kit.exit("blogname", try run(a)) }
+    }
+}

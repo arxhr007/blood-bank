@@ -1,0 +1,10 @@
+/// `bkill`: sends a signal to processes.
+Package {
+    name: "bkill"
+    src: "."
+    entry: "bkill.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    ffi: Ffi { symbols: ["kill"] }
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

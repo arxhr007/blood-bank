@@ -12,6 +12,7 @@ go() { # name, command...
 }
 go compare python3 tests/compare.py bin "$seed"
 go behave python3 tests/behave.py bin
+go more python3 tests/more.py bin "$seed"
 go danger python3 tests/danger.py bin
 go pager python3 tests/pager.py bin
 go files-1 python3 tests/filetools.py bin "$seed" 600

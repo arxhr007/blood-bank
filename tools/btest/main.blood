@@ -1,0 +1,69 @@
+/// `btest`: checks files and compares values, for use in scripts.
+namespace btest
+
+priv fn number(s: str) -> Option<i64> {
+    let neg: bool = s.starts_with("-")
+    let n: u64 = more.num(if neg { s[1..s.len()].clone() } else { s.clone() }) ?? return .None
+    .Some(if neg { -(n.to_i64()) } else { n.to_i64() })
+}
+
+priv fn file(op: str, path: str) -> bool needs { std.sys.Fs } {
+    try {
+        let s: std.sys.Stat = if op == "-L" || op == "-h" { std.sys.Fs.lstat(path)? } else { std.sys.Fs.stat(path)? }
+        if op == "-e" { true }
+        else if op == "-f" { s.kind is .File }
+        else if op == "-d" { s.kind is .Dir }
+        else if op == "-L" || op == "-h" { s.kind is .Symlink }
+        else { s.len > 0 }
+    } catch { std.sys.IoError { .. } => false }
+}
+
+/// One condition, optionally after `!`. `-a`, `-o` and brackets are not supported.
+pub fn judge(words: Vec<str>) -> Option<bool> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let w: Vec<str> = []
+    let negate: bool = false
+    for i in 0..words.len() {
+        if i == 0 && words[i] == "!" && words.len() > 1 { negate = true } else { w.push(words[i].clone()) }
+    }
+    let out: bool = if w.len() == 0 {
+        false
+    } else if w.len() == 1 {
+        !w[0].is_empty()
+    } else if w.len() == 2 {
+        let op: str = w[0].clone()
+        if op == "-n" { !w[1].is_empty() }
+        else if op == "-z" { w[1].is_empty() }
+        else if op == "-e" || op == "-f" || op == "-d" || op == "-s" || op == "-L" || op == "-h" { file(op, w[1].clone()) }
+        else { return .None }
+    } else if w.len() == 3 {
+        let op: str = w[1].clone()
+        if op == "=" || op == "==" { w[0] == w[2] }
+        else if op == "!=" { w[0] != w[2] }
+        else {
+            let x: i64 = number(w[0].clone()) ?? return .None
+            let y: i64 = number(w[2].clone()) ?? return .None
+            if op == "-eq" { x == y } else if op == "-ne" { x != y } else if op == "-lt" { x < y }
+            else if op == "-le" { x <= y } else if op == "-gt" { x > y } else if op == "-ge" { x >= y }
+            else { return .None }
+        }
+    } else {
+        return .None
+    }
+    .Some(out != negate)
+}
+
+priv fn run(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    match judge(args)? {
+        .Some(true) => 0,
+        .Some(false) => 1,
+        .None => kit.usage("btest", "cannot read that expression"),
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args: Vec<str> = std.os.args()
+        kit.exit("btest", try run(args))
+    }
+}

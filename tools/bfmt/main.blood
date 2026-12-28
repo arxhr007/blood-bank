@@ -1,0 +1,51 @@
+/// `bfmt`: refills paragraphs to an even width.
+namespace bfmt
+
+@derive(cli.Command)
+@cli.Command(name: "bfmt", about: "Refills paragraphs to an even width")
+priv struct Args {
+    @cli.Command(short: "w", value_name: "N", help: "longest line (75)") priv width: Option<u64>,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+/// Fills greedily; a blank line ends a paragraph, and the indent of its first line is kept.
+pub fn fill(text: str, width: u64) -> str {
+    let out: str = ""
+    let line: str = ""
+    for raw in text.lines() {
+        let words: Vec<str> = more.words(raw.clone())
+        if words.len() == 0 {
+            if !line.is_empty() { out.push("$line\n") }
+            line = ""
+            out.push("\n")
+            continue
+        }
+        let indent: u64 = 0
+        while indent < raw.len() && raw.byte(indent) == ' ' { indent += 1 }
+        for w in words {
+            if line.is_empty() {
+                line = "${raw[0..indent]}$w"
+            } else if line.len() + 1 + w.len() <= width {
+                line.push(" $w")
+            } else {
+                out.push("$line\n")
+                line = w.clone()
+            }
+        }
+    }
+    if !line.is_empty() { out.push("$line\n") }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let width: u64 = a.width ?? 75
+    more.put(fill(more.text(a.files)?, width))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bfmt", "bfmt 0.1.0") { a => kit.exit("bfmt", try run(a)) }
+    }
+}

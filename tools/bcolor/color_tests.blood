@@ -1,0 +1,7 @@
+namespace bcolor
+
+test "bcolor reads both spellings" {
+    let .Some((r, g, b)) = read("#ff8800") else { assert false; return }
+    assert r == 255 && g == 136 && b == 0
+    assert read("1,2,3").is_some() && read("1,2,300").is_none()
+}

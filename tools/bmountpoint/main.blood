@@ -1,0 +1,34 @@
+/// `bmountpoint`: says whether a folder is where something is mounted.
+namespace bmountpoint
+
+@derive(cli.Command)
+@cli.Command(name: "bmountpoint", about: "Says whether a folder is where something is mounted")
+priv struct Args {
+    @cli.Command(short: "q", help: "say nothing") priv quiet: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "FOLDER", help: "folder to look at") priv values: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() != 1 { return kit.usage("bmountpoint", "expected a folder") }
+    let path: str = a.values[0].clone()
+    let full: str = try { std.sys.Fs.resolve(path)? } catch {
+        e => {
+            kit.report("bmountpoint", e)?
+            return 1
+        },
+    }
+    let found: bool = false
+    for line in more.peek("/proc/self/mounts").lines() {
+        let w: Vec<str> = more.words(line.clone())
+        if w.len() > 1 && w[1].replace("\\040", " ") == full { found = true }
+    }
+    if !a.quiet { more.line("$path is ${if found { "" } else { "not " }}a mountpoint")? }
+    if found { 0 } else { 32 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bmountpoint", "bmountpoint 0.1.0") { a => kit.exit("bmountpoint", try run(a)) }
+    }
+}

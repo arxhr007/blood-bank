@@ -1,0 +1,6 @@
+namespace blscpu
+
+test "blscpu reads a field" {
+    assert field("model name\t: X 1\n", "model name") == "X 1"
+    assert field("", "x") == ""
+}

@@ -1,0 +1,5 @@
+namespace blinks
+
+test "blinks converts" {
+    assert convert(std.bytes.of_str("see (https://a.b/c?d=1). http:// x")).view_of() == std.bytes.of_str("https://a.b/c?d=1\n")
+}

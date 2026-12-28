@@ -1,0 +1,26 @@
+/// `bsync`: writes what is waiting in memory to the disks.
+namespace bsync
+
+@derive(cli.Command)
+@cli.Command(name: "bsync", about: "Writes what is waiting in memory to the disks")
+priv struct Args {
+
+}
+
+@target(os: "linux")
+shareable extern service Sys {
+    fn sync() = "sync";
+}
+
+priv fn run(a: Args) -> u8 needs { bsync.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+
+    Sys.sync()
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bsync.Sys } {
+        cli.run_as<Args>("bsync", "bsync 0.1.0") { a => kit.exit("bsync", try run(a)) }
+    }
+}

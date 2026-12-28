@@ -1,0 +1,6 @@
+namespace bbasenc
+
+test "bbasenc encodes" {
+    assert encode(std.bytes.of_str("hi"), "16").view_of() == std.bytes.of_str("6869")
+    assert encode(std.bytes.of_str("hi"), "64").view_of() == std.bytes.of_str("aGk=")
+}

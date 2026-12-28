@@ -1,0 +1,11 @@
+{
+  "about": "Gives the same input to several commands",
+  "group": "system",
+  "like": [
+    "pee"
+  ],
+  "alias": "pee",
+  "systems": [
+    "linux"
+  ]
+}

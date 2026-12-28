@@ -1,0 +1,5 @@
+namespace bfreq
+
+test "bfreq splits characters" {
+    assert keys("a b\n").len() == 2
+}

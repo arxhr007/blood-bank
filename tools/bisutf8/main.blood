@@ -1,0 +1,52 @@
+/// `bisutf8`: checks that files are valid UTF-8.
+namespace bisutf8
+
+@derive(cli.Command)
+@cli.Command(name: "bisutf8", about: "Checks that files are valid UTF-8")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+/// The first line that is not UTF-8, counted from 1; 0 when all are.
+pub fn bad_line(d: [u8]) -> u64 {
+    let from: u64 = 0
+    let n: u64 = 0
+    while from < d.len {
+        let end: u64 = std.bytes.find_byte(d, from, d.len, '\n')
+        n += 1
+        let ok: bool = try {
+            let _ = std.text.from_utf8_slice(d[from..end])?
+            true
+        } catch { std.Malformed { .. } => false }
+        if !ok { return n }
+        from = end + 1
+    }
+    0
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try {
+            let d: std.bytes.Bytes = kit.read_all(f)?
+            let at: u64 = bad_line(d.view_of())
+            if at > 0 {
+                more.line("$f: line $at: not UTF-8")?
+                code = 1
+            }
+        } catch {
+            e => {
+                kit.report("bisutf8", e)?
+                code = 2
+            },
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bisutf8", "bisutf8 0.1.0") { a => kit.exit("bisutf8", try run(a)) }
+    }
+}

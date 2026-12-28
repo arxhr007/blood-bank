@@ -1,0 +1,11 @@
+{
+  "about": "Follows a path one part at a time and shows what each is",
+  "group": "files",
+  "like": [
+    "namei"
+  ],
+  "alias": "namei",
+  "systems": [
+    "linux"
+  ]
+}

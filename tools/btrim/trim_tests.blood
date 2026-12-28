@@ -1,0 +1,5 @@
+namespace btrim
+
+test "btrim converts" {
+    assert convert(std.bytes.of_str("  a b \n\tc\n")).view_of() == std.bytes.of_str("a b\nc\n")
+}

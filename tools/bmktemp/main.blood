@@ -1,0 +1,56 @@
+/// `bmktemp`: makes a new file or folder with a name nobody else has.
+namespace bmktemp
+
+@derive(cli.Command)
+@cli.Command(name: "bmktemp", about: "Makes a new file or folder with a name nobody else has")
+priv struct Args {
+    @cli.Command(short: "d", help: "make a folder") priv folder: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "TEMPLATE", help: "name ending in XXXXXX") priv values: Vec<str>,
+}
+
+@target(os: "linux")
+shareable extern service Sys {
+    fn umask(mask: u32) -> u32 = "umask";
+}
+
+priv fn run(a: Args) -> u8 needs { bmktemp.Sys, std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+
+    if a.values.len() > 1 { return kit.usage("bmktemp", "expected one template") }
+    let base: str = std.sys.Env.var("TMPDIR") ?? "/tmp"
+    let template: str = if a.values.len() == 1 { a.values[0].clone() } else { std.path.join(base, "tmp.XXXXXXXXXX") }
+    let end: u64 = template.len()
+    while end > 0 && template.byte(end - 1) == 'X' { end -= 1 }
+    if template.len() - end < 3 { return kit.usage("bmktemp", "the template needs XXX at its end") }
+    // Nobody else may read it, from the moment it exists.
+    let _ = Sys.umask(63u32)
+    let letters: str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    for _ in 0..100 {
+        let name: std.bytes.Bytes = std.bytes.Bytes.new()
+        name.push_str(template[0..end])
+        for b in more.random(template.len() - end)?.view_of() { name.push_byte(letters.byte(b.to_u64() % 62)) }
+        let path: str = try { name.to_str()? } catch { std.Malformed { .. } => fail std.sys.io(.Invalid, template) }
+        try {
+            if a.folder {
+                std.sys.Fs.create_dir(path)?
+            } else {
+                let fd: std.os.Fd = std.sys.Fs.open(path, .CreateNew)?
+                std.sys.Fs.close_quiet(move fd)
+            }
+            more.line(path)?
+            return 0
+        } catch {
+            e => if !(e.kind is .Exists) {
+                kit.report("bmktemp", e)?
+                return 1
+            },
+        }
+    }
+    std.sys.Stdio.eprintln("bmktemp: no free name")
+    1
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bmktemp.Sys } {
+        cli.run_as<Args>("bmktemp", "bmktemp 0.1.0") { a => kit.exit("bmktemp", try run(a)) }
+    }
+}

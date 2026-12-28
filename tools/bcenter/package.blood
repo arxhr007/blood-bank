@@ -1,0 +1,9 @@
+/// `bcenter`: centres each line in a given width.
+Package {
+    name: "bcenter"
+    src: "."
+    entry: "bcenter.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

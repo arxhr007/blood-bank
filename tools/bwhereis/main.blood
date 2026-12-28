@@ -1,0 +1,39 @@
+/// `bwhereis`: finds the program and manual page of a command.
+namespace bwhereis
+
+@derive(cli.Command)
+@cli.Command(name: "bwhereis", about: "Finds the program and manual page of a command")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "NAME", help: "commands to find") priv values: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+
+    if a.values.len() == 0 { return kit.usage("bwhereis", "expected a name") }
+    let folders: Vec<str> = (std.sys.Env.var("PATH") ?? "").split(":")
+    for extra in ["/usr/lib", "/usr/local/lib", "/etc", "/usr/share"] { folders.push(extra.clone()) }
+    for i in 1..9u64 { folders.push("/usr/share/man/man$i") }
+    for name in a.values {
+        let out: str = "$name:"
+        let seen: Vec<str> = []
+        for d in folders {
+            if d.is_empty() || seen.contains(d.clone()) { continue }
+            seen.push(d.clone())
+            let path: str = std.path.join(d, name)
+            if std.sys.Fs.exists(path)? { out.push(" $path") }
+            if d.starts_with("/usr/share/man/") {
+                let n: str = d[d.len() - 1..d.len()].clone()
+                let page: str = "$d/$name.$n.gz"
+                if std.sys.Fs.exists(page)? { out.push(" $page") }
+            }
+        }
+        more.line(out)?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bwhereis", "bwhereis 0.1.0") { a => kit.exit("bwhereis", try run(a)) }
+    }
+}

@@ -1,0 +1,5 @@
+namespace bnumbers
+
+test "bnumbers converts" {
+    assert convert(std.bytes.of_str("x=-3.5, y=10 v1.2.3 - .")).view_of() == std.bytes.of_str("-3.5\n10\n")
+}

@@ -1,0 +1,9 @@
+/// `bpwdx`: shows the folder each process is working in.
+Package {
+    name: "bpwdx"
+    src: "."
+    entry: "bpwdx.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

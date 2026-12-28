@@ -1,0 +1,5 @@
+namespace bcrc32
+
+test "bcrc32 matches the standard answer" {
+    assert crc(std.bytes.of_str("123456789")) == 0xcbf43926u64
+}

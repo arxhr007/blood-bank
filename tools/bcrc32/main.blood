@@ -1,0 +1,52 @@
+/// `bcrc32`: prints the CRC-32 checksum used by zip and gzip.
+namespace bcrc32
+
+@derive(cli.Command)
+@cli.Command(name: "bcrc32", about: "Prints the CRC-32 checksum used by zip and gzip")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn crc(d: [u8]) -> u64 {
+    let table: [u64; 256] = [0u64; 256]
+    for n in 0..256u64 {
+        let c: u64 = n
+        for _ in 0..8 { c = if c & 1u64 == 1u64 { 0xedb88320u64 ^ (c >> 1u64) } else { c >> 1u64 } }
+        table[n] = c
+    }
+    let c: u64 = 4294967295
+    for b in d { c = table[(c ^ b.to_u64()) & 255u64] ^ (c >> 8u64) }
+    c ^ 4294967295u64
+}
+
+priv fn hex8(n: u64) -> str {
+    let digits: str = "0123456789abcdef"
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0..8u64 { out.push_byte(digits.byte((n >> (28u64 - i * 4)) & 15u64)) }
+    try { out.to_str()? } catch { std.Malformed { .. } => "?" }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let code: u8 = 0
+    for f in a.files {
+        try {
+            let d: std.bytes.Bytes = kit.read_all(f)?
+            let sum: str = hex8(crc(d.view_of()))
+            more.line(if a.files.len() == 1 { sum.clone() } else { "$sum\t$f" })?
+        } catch {
+            e => {
+                kit.report("bcrc32", e)?
+                code = 1
+            },
+        }
+    }
+    if a.files.len() == 0 { return kit.usage("bcrc32", "expected a file, or - for standard input") }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcrc32", "bcrc32 0.1.0") { a => kit.exit("bcrc32", try run(a)) }
+    }
+}

@@ -1,0 +1,9 @@
+/// `bmime`: tells what kind of file this is from its first bytes.
+Package {
+    name: "bmime"
+    src: "."
+    entry: "bmime.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

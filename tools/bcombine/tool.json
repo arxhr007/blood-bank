@@ -1,0 +1,12 @@
+{
+  "about": "Combines the lines of two files with and, or, not or xor",
+  "group": "text",
+  "like": [
+    "combine"
+  ],
+  "alias": "combine",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

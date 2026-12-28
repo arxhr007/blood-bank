@@ -1,0 +1,27 @@
+/// `bupper`: writes text in capital letters.
+namespace bupper
+
+@derive(cli.Command)
+@cli.Command(name: "bupper", about: "Writes text in capital letters")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for c in d { out.push_byte(if c >= 'a' && c <= 'z' { c - 32u8 } else { c }) }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bupper", "bupper 0.1.0") { a => kit.exit("bupper", try run(a)) }
+    }
+}

@@ -1,0 +1,60 @@
+/// `bstats`: counts, adds up and averages the numbers in a list.
+namespace bstats
+
+@derive(cli.Command)
+@cli.Command(name: "bstats", about: "Counts, adds up and averages the numbers in a list")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+/// The number in thousandths: up to three decimals, the rest refused.
+pub fn milli(s: str) -> Option<i64> {
+    let neg: bool = s.starts_with("-")
+    let body: str = if neg { s[1..s.len()].clone() } else { s.clone() }
+    let parts: Vec<str> = body.split(".")
+    if parts.len() > 2 || parts[0].len() > 12 { return .None }
+    let whole: u64 = more.num(parts[0].clone()) ?? return .None
+    let frac: u64 = 0
+    if parts.len() == 2 {
+        let text: str = parts[1].clone()
+        if text.len() == 0 || text.len() > 3 { return .None }
+        frac = more.num(text.clone()) ?? return .None
+        for _ in text.len()..3 { frac *= 10 }
+    }
+    let v: i64 = (whole * 1000 + frac).to_i64()
+    .Some(if neg { -v } else { v })
+}
+
+pub fn show(v: i64) -> str {
+    let size: u64 = if v < 0 { (-v).to_u64() } else { v.to_u64() }
+    let sign: str = if v < 0 { "-" } else { "" }
+    let frac: u64 = size % 1000
+    if frac == 0 { return "$sign${size / 1000}" }
+    let text: str = "${1000 + frac}"
+    let end: u64 = 4
+    while text.byte(end - 1) == '0' { end -= 1 }
+    "$sign${size / 1000}.${text[1..end]}"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let values: Vec<i64> = []
+    for w in more.words(more.text(a.files)?) {
+        let .Some(n) = milli(w.clone()) else { return kit.usage("bstats", "invalid number '$w'") }
+        values.push(n)
+    }
+    if values.len() == 0 { return 1 }
+    values.sort()
+    let sum: i64 = 0
+    for v in values { sum += v }
+    let n: u64 = values.len()
+    let mid: i64 = (values[(n - 1) / 2] + values[n / 2]) / 2
+    more.line("count  $n\nsum    ${show(sum)}\nmin    ${show(values[0])}\nmax    ${show(values[n - 1])}\nmean   ${show(sum / n.to_i64())}\nmedian ${show(mid)}")?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bstats", "bstats 0.1.0") { a => kit.exit("bstats", try run(a)) }
+    }
+}

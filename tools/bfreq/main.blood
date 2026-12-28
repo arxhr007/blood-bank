@@ -1,0 +1,50 @@
+/// `bfreq`: counts how often each character appears.
+namespace bfreq
+
+@derive(cli.Command)
+@cli.Command(name: "bfreq", about: "Counts how often each character appears")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", help: "show only the first N") priv top: Option<u64>,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn keys(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let i: u64 = 0
+    while i < text.len() {
+        let j: u64 = i + 1
+        while j < text.len() && !text.is_char_boundary(j) { j += 1 }
+        let one: str = text[i..j].clone()
+        if !(one == " " || one == "\n" || one == "\t" || one == "\r") { out.push(one.clone()) }
+        i = j
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let seen: std.Map<str, u64> = std.Map.new<str, u64>()
+    let order: Vec<str> = []
+    for key in keys(more.text(a.files)?) {
+        let n: u64 = seen.lookup(key.clone()) ?? 0
+        if n == 0 { order.push(key.clone()) }
+        seen.insert(key.clone(), n + 1)
+    }
+    // Most frequent first; ties in alphabetical order.
+    let rows: Vec<str> = []
+    for key in order { rows.push("${1000000000000u64 - (seen.lookup(key.clone()) ?? 0)}\t$key") }
+    rows.sort()
+    let top: u64 = a.top ?? std.u64.MAX
+    for i in 0..std.num.min(rows.len(), top) {
+        let parts: Vec<str> = rows[i].split("\t")
+        let n: u64 = 1000000000000u64 - (more.num(parts[0].clone()) ?? 0)
+        more.line("${more.right("$n", 7)} ${parts[1]}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bfreq", "bfreq 0.1.0") { a => kit.exit("bfreq", try run(a)) }
+    }
+}

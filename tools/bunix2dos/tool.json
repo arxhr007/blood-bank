@@ -1,0 +1,9 @@
+{
+  "about": "Turns Linux line endings into Windows ones",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

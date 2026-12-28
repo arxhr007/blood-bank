@@ -1,0 +1,33 @@
+/// `bduration`: writes a number of seconds as days, hours and minutes.
+namespace bduration
+
+@derive(cli.Command)
+@cli.Command(name: "bduration", about: "Writes a number of seconds as days, hours and minutes")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "a number of seconds") priv values: Vec<str>,
+}
+
+pub fn spell(s: str) -> Option<str> {
+    let n: u64 = more.num(s) ?? return .None
+    let parts: Vec<str> = []
+    if n / 86400 > 0 { parts.push("${n / 86400}d") }
+    if n / 3600 % 24 > 0 { parts.push("${n / 3600 % 24}h") }
+    if n / 60 % 60 > 0 { parts.push("${n / 60 % 60}m") }
+    if n % 60 > 0 || n == 0 { parts.push("${n % 60}s") }
+    .Some(std.text.join(parts, " "))
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bduration", "expected a number of seconds") }
+    for v in a.values {
+        let .Some(out) = spell(v.clone()) else { return kit.usage("bduration", "invalid value '$v'") }
+        more.line(out)?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bduration", "bduration 0.1.0") { a => kit.exit("bduration", try run(a)) }
+    }
+}

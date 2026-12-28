@@ -1,0 +1,11 @@
+{
+  "about": "Reads all the input before writing it, so a file can feed itself",
+  "group": "files",
+  "like": [
+    "sponge"
+  ],
+  "alias": "sponge",
+  "systems": [
+    "linux"
+  ]
+}

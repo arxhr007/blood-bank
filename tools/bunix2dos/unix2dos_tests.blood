@@ -1,0 +1,5 @@
+namespace bunix2dos
+
+test "bunix2dos converts" {
+    assert convert(std.bytes.of_str("a\nb\r\n")).view_of() == std.bytes.of_str("a\r\nb\r\n")
+}

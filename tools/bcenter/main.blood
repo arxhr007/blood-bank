@@ -1,0 +1,35 @@
+/// `bcenter`: centres each line in a given width.
+namespace bcenter
+
+@derive(cli.Command)
+@cli.Command(name: "bcenter", about: "Centres each line in a given width")
+priv struct Args {
+    @cli.Command(short: "w", value_name: "N", help: "width (80)") priv width: Option<u64>,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+/// The number of characters, not of bytes.
+pub fn chars(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() {
+        if s.is_char_boundary(i) { n += 1 }
+    }
+    n
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let width: u64 = std.num.min(a.width ?? 80, 1000)
+    for l in more.text(a.files)?.lines() {
+        let n: u64 = chars(l.clone())
+        let pad: u64 = width.saturating_sub(n) / 2
+        more.line(more.right(l.clone(), pad + l.len()))?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcenter", "bcenter 0.1.0") { a => kit.exit("bcenter", try run(a)) }
+    }
+}

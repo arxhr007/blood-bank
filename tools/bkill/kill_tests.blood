@@ -1,0 +1,8 @@
+namespace bkill
+
+test "bkill knows signals" {
+    assert (number("TERM") ?? 0u64) == 15
+    assert (number("SIGKILL") ?? 0u64) == 9
+    assert (number("0") ?? 1u64) == 0
+    assert number("NOPE").is_none() && number("65").is_none()
+}

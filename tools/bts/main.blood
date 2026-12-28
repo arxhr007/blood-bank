@@ -1,0 +1,38 @@
+/// `bts`: puts the time in front of every line.
+namespace bts
+
+@derive(cli.Command)
+@cli.Command(name: "bts", about: "Puts the time in front of every line")
+priv struct Args {
+    @cli.Command(short: "u", help: "UTC instead of local time") priv utc: bool,
+}
+
+priv fn two(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+pub fn stamp(secs: u64) -> str {
+    let day: str = std.time.format_date(std.time.civil_from_days((secs / 86400).to_i64()))
+    "$day ${two(secs / 3600 % 24)}:${two(secs / 60 % 60)}:${two(secs % 60)}"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+
+    let i: kit.Input = kit.Input.open("-")?
+    defer kit.Input.close(move i)
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    while i.next('\n')? is .Some(s) {
+        let now: std.time.Timestamp = std.sys.Clock.wall()
+        let offset: i64 = if a.utc { 0 } else { std.sys.Clock.zone_offset(now)? }
+        let secs: u64 = ((now.ns + offset) / 1000000000).to_u64()
+        out.clear()
+        out.push_str("${stamp(secs)} ")
+        out.push_bytes(i.at(s))
+        std.sys.Stdio.write_out(out.view_of())?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bts", "bts 0.1.0") { a => kit.exit("bts", try run(a)) }
+    }
+}

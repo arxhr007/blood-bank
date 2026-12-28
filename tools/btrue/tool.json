@@ -1,0 +1,10 @@
+{
+  "about": "Does nothing, successfully",
+  "group": "system",
+  "like": [
+    "true"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

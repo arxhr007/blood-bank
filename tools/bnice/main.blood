@@ -1,0 +1,30 @@
+/// `bnice`: runs a program at a lower priority.
+namespace bnice
+
+@derive(cli.Command)
+@cli.Command(name: "bnice", about: "Runs a program at a lower priority")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", help: "how much lower (10)") priv by: Option<u64>,
+    @cli.Command(positional: true, trailing_var_arg: true, allow_hyphen_values: true, value_name: "COMMAND", help: "program and its arguments") priv command: Vec<str>,
+}
+
+@target(os: "linux")
+shareable extern service Sys {
+    fn nice(step: i32) -> i32 = "nice";
+}
+
+priv fn run(a: Args) -> u8 needs { bnice.Sys, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.command.len() == 0 { return kit.usage("bnice", "expected a command") }
+    let by: u64 = a.by ?? 10
+    if by > 39 { return kit.usage("bnice", "the step is 0 to 39") }
+    // A refusal shows in the priority, not in the answer, so the answer is not looked at.
+    let _ = Sys.nice(by.to_i32())
+    spawn.run(a.command)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bnice.Sys } {
+        cli.run_as<Args>("bnice", "bnice 0.1.0") { a => kit.exit("bnice", try run(a)) }
+    }
+}

@@ -1,0 +1,9 @@
+/// `bts`: puts the time in front of every line.
+Package {
+    name: "bts"
+    src: "."
+    entry: "bts.main"
+    version: "0.1.0"
+    caps: [.Clock, .Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

@@ -1,0 +1,5 @@
+namespace bhtmlescape
+
+test "bhtmlescape converts" {
+    assert convert(std.bytes.of_str("<a b=\"1\">&")).view_of() == std.bytes.of_str("&lt;a b=&quot;1&quot;&gt;&amp;")
+}

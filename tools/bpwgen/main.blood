@@ -1,0 +1,36 @@
+/// `bpwgen`: makes random passwords.
+namespace bpwgen
+
+@derive(cli.Command)
+@cli.Command(name: "bpwgen", about: "Makes random passwords")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", help: "how many passwords (1)") priv count: Option<u64>,
+    @cli.Command(short: "p", help: "letters and digits only") priv plain: bool,
+    @cli.Command(positional: true, value_name: "LENGTH", help: "characters in each (20)") priv length: Option<u64>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let length: u64 = a.length ?? 20
+    if length < 4 || length > 1024 { return kit.usage("bpwgen", "length must be 4 to 1024") }
+    let set: str = if a.plain { "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" } else { "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#%+-.:=?@_" }
+    for _ in 0..std.num.min(a.count ?? 1, 1000) {
+        let out: std.bytes.Bytes = std.bytes.Bytes.new()
+        while out.len() < length {
+            // Bytes past the last whole run of the set are thrown away, so none is favoured.
+            let limit: u64 = 256 - 256 % set.len()
+            for b in more.random(64)?.view_of() {
+                if b.to_u64() < limit && out.len() < length { out.push_byte(set.byte(b.to_u64() % set.len())) }
+            }
+        }
+        out.push_byte('\n')
+        std.sys.Stdio.write_out(out.view_of())?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpwgen", "bpwgen 0.1.0") { a => kit.exit("bpwgen", try run(a)) }
+    }
+}

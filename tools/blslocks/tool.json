@@ -1,0 +1,11 @@
+{
+  "about": "Lists the file locks that are held",
+  "group": "system",
+  "like": [
+    "lslocks"
+  ],
+  "ask_first": "lslocks",
+  "systems": [
+    "linux"
+  ]
+}

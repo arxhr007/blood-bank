@@ -1,0 +1,9 @@
+{
+  "about": "Removes the indent that all lines share",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

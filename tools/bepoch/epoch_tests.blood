@@ -1,0 +1,7 @@
+namespace bepoch
+
+test "bepoch goes both ways" {
+    assert day(0) == "1970-01-01"
+    assert clock(3661) == "01:01:01"
+    assert (seconds("1970-01-02") ?? 0i64) == 86400i64
+}

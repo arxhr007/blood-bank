@@ -1,0 +1,7 @@
+namespace bchown
+
+test "bchown finds numbers" {
+    assert (id_of("root:x:0:0\n", "root") ?? 9u32) == 0u32
+    assert (id_of("", "12") ?? 0u32) == 12u32
+    assert id_of("", "nobody").is_none()
+}

@@ -1,0 +1,39 @@
+/// `bstripansi`: removes terminal colours and cursor codes.
+namespace bstripansi
+
+@derive(cli.Command)
+@cli.Command(name: "bstripansi", about: "Removes terminal colours and cursor codes")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < d.len {
+        if d[i] == 27u8 && i + 1 < d.len && d[i + 1] == '[' {
+            i += 2
+            while i < d.len && !(d[i] >= '@' && d[i] <= '~') { i += 1 }
+            i += 1
+        } else if d[i] == 27u8 {
+            i += 2
+        } else {
+            out.push_byte(d[i])
+            i += 1
+        }
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bstripansi", "bstripansi 0.1.0") { a => kit.exit("bstripansi", try run(a)) }
+    }
+}

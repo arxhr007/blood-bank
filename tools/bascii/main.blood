@@ -1,0 +1,52 @@
+/// `bascii`: shows the ASCII table, or the codes of the text given.
+namespace bascii
+
+@derive(cli.Command)
+@cli.Command(name: "bascii", about: "Shows the ASCII table, or the codes of the text given")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "TEXT", help: "text to look up") priv values: Vec<str>,
+}
+
+priv fn glyph(c: u8) -> str {
+    let one: std.bytes.Bytes = std.bytes.Bytes.new()
+    one.push_byte(c)
+    try { one.to_str()? } catch { std.Malformed { .. } => "?" }
+}
+
+pub fn two(c: u8) -> str {
+    let digits: str = "0123456789abcdef"
+    let high: u64 = (c >> 4u8).to_u64()
+    let low: u64 = (c & 15u8).to_u64()
+    "${digits[high..high + 1]}${digits[low..low + 1]}"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let names: Vec<str> = "NUL SOH STX ETX EOT ENQ ACK BEL BS HT LF VT FF CR SO SI DLE DC1 DC2 DC3 DC4 NAK SYN ETB CAN EM SUB ESC FS GS RS US SP".split(" ")
+    if a.values.len() == 0 {
+        for row in 0..32u64 {
+            let cells: Vec<str> = []
+            for col in 0..4u64 {
+                let n: u64 = col * 32 + row
+                let shown: str = if n <= 32 { names[n].clone() } else if n == 127 { "DEL" } else { glyph(n.to_u8()) }
+                cells.push("${more.right("$n", 3)} ${more.left(shown, 4)}")
+            }
+            more.line(std.text.join(cells, "  "))?
+        }
+        return 0
+    }
+    for word in a.values {
+        for i in 0..word.len() {
+            let c: u8 = word.byte(i)
+            let shown: str = if c <= 32u8 { names[c.to_u64()].clone() } else if c < 127u8 { glyph(c) } else { "-" }
+            more.line("${more.right("${c.to_u64()}", 3)}  ${two(c)}  $shown")?
+        }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bascii", "bascii 0.1.0") { a => kit.exit("bascii", try run(a)) }
+    }
+}

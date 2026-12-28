@@ -1,0 +1,9 @@
+{
+  "about": "Decodes text taken from a web address",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

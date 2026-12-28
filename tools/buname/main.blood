@@ -1,0 +1,34 @@
+/// `buname`: prints the name and version of the system.
+namespace buname
+
+@derive(cli.Command)
+@cli.Command(name: "buname", about: "Prints the name and version of the system")
+priv struct Args {
+    @cli.Command(short: "a", help: "everything") priv all: bool,
+    @cli.Command(short: "s", help: "kernel name (the default)") priv sys: bool,
+    @cli.Command(short: "n", help: "host name") priv node: bool,
+    @cli.Command(short: "r", help: "kernel release") priv release: bool,
+    @cli.Command(short: "v", help: "kernel version") priv version: bool,
+    @cli.Command(short: "m", help: "processor") priv machine: bool,
+    @cli.Command(short: "o", help: "operating system") priv os: bool,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let want: Vec<bool> = [a.all || a.sys, a.all || a.node, a.all || a.release, a.all || a.version, a.all || a.machine, a.all || a.os]
+    if !(want[0] || want[1] || want[2] || want[3] || want[4] || want[5]) { want[0] = true }
+    let files: [str; 5] = ["ostype", "hostname", "osrelease", "version", "arch"]
+    let out: Vec<str> = []
+    for i in 0..5u64 {
+        if want[i] { out.push(more.peek("/proc/sys/kernel/${files[i]}").trim().clone()) }
+    }
+    if want[5] { out.push("GNU/Linux") }
+    more.line(std.text.join(out, " "))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("buname", "buname 0.1.0") { a => kit.exit("buname", try run(a)) }
+    }
+}

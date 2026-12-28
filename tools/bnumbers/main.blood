@@ -1,0 +1,52 @@
+/// `bnumbers`: lists the numbers in text.
+namespace bnumbers
+
+@derive(cli.Command)
+@cli.Command(name: "bnumbers", about: "Lists the numbers in text")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+priv fn part(c: u8) -> bool { (c >= '0' && c <= '9') || c == '.' || c == '-' }
+
+priv fn wanted(w: str) -> bool {
+    let body: str = if w.starts_with("-") { w[1..w.len()].clone() } else { w.clone() }
+    let parts: Vec<str> = body.split(".")
+    if parts.len() > 2 { return false }
+    for p in parts {
+        if !kit.digits(p.clone()) { return false }
+    }
+    true
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let from: u64 = 0
+    for i in 0..d.len + 1 {
+        if i < d.len && part(d[i]) { continue }
+        let end: u64 = i
+        while end > from && (d[end - 1] == '.' || d[end - 1] == ',') { end -= 1 }
+        if end > from {
+            let w: str = try { std.text.from_utf8_slice(d[from..end])? } catch { std.Malformed { .. } => "?" }
+            if wanted(w.clone()) {
+                out.push_str(w)
+                out.push_byte('\n')
+            }
+        }
+        from = i + 1
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bnumbers", "bnumbers 0.1.0") { a => kit.exit("bnumbers", try run(a)) }
+    }
+}

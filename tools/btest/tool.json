@@ -1,0 +1,8 @@
+{
+  "about": "Checks files and compares values, for use in scripts",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

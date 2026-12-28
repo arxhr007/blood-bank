@@ -1,0 +1,9 @@
+{
+  "about": "Counts, adds up and averages the numbers in a list",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

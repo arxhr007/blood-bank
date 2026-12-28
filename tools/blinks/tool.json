@@ -1,0 +1,9 @@
+{
+  "about": "Lists the web addresses in text",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

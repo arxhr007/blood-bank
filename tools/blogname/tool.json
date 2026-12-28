@@ -1,0 +1,11 @@
+{
+  "about": "Prints the name you logged in with",
+  "group": "system",
+  "like": [
+    "logname"
+  ],
+  "alias": "logname",
+  "systems": [
+    "linux"
+  ]
+}

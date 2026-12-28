@@ -1,0 +1,7 @@
+namespace bmime
+
+test "bmime knows a few kinds" {
+    assert kind_of(std.bytes.of_str("#!/bin/sh")) == "text/x-script"
+    assert kind_of(std.bytes.of_str("hello\n")) == "text/plain"
+    assert kind_of(std.bytes.of_str("a\u{0}b")) == "application/octet-stream"
+}

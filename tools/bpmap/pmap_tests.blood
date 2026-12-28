@@ -1,0 +1,5 @@
+namespace bpmap
+
+test "bpmap reads addresses" {
+    assert hex("1000") == 4096
+}

@@ -1,0 +1,43 @@
+/// `bdedent`: removes the indent that all lines share.
+namespace bdedent
+
+@derive(cli.Command)
+@cli.Command(name: "bdedent", about: "Removes the indent that all lines share")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let least: u64 = std.u64.MAX
+    let from: u64 = 0
+    while from < d.len {
+        let end: u64 = std.bytes.find_byte(d, from, d.len, '\n')
+        let a: u64 = from
+        while a < end && (d[a] == ' ' || d[a] == '\t') { a += 1 }
+        if a < end { least = std.num.min(least, a - from) }
+        from = end + 1
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    from = 0
+    while from < d.len {
+        let end: u64 = std.bytes.find_byte(d, from, d.len, '\n')
+        let cut: u64 = std.num.min(least, end - from)
+        out.push_bytes(d[from + cut..end])
+        if end < d.len { out.push_byte('\n') }
+        from = end + 1
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdedent", "bdedent 0.1.0") { a => kit.exit("bdedent", try run(a)) }
+    }
+}

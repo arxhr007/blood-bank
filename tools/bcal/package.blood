@@ -1,0 +1,9 @@
+/// `bcal`: prints the calendar of a month.
+Package {
+    name: "bcal"
+    src: "."
+    entry: "bcal.main"
+    version: "0.1.0"
+    caps: [.Clock, .Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

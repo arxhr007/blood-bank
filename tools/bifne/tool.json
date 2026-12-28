@@ -1,0 +1,11 @@
+{
+  "about": "Runs a program only if there is something on standard input",
+  "group": "system",
+  "like": [
+    "ifne"
+  ],
+  "alias": "ifne",
+  "systems": [
+    "linux"
+  ]
+}

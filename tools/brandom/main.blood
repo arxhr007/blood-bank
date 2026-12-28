@@ -1,0 +1,35 @@
+/// `brandom`: prints random whole numbers in a range.
+namespace brandom
+
+@derive(cli.Command)
+@cli.Command(name: "brandom", about: "Prints random whole numbers in a range")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", help: "how many (1)") priv count: Option<u64>,
+    @cli.Command(positional: true, value_name: "LOW", help: "smallest (0)") priv low: Option<u64>,
+    @cli.Command(positional: true, value_name: "HIGH", help: "largest (32767)") priv high: Option<u64>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let low: u64 = a.low ?? 0
+    let high: u64 = a.high ?? 32767
+    if high < low || high > 1000000000000000 { return kit.usage("brandom", "expected LOW HIGH, up to a thousand million million") }
+    let span: u64 = high - low + 1
+    let limit: u64 = std.u64.MAX - std.u64.MAX % span
+    let left: u64 = std.num.min(a.count ?? 1, 100000)
+    while left > 0 {
+        let raw: std.bytes.Bytes = more.random(8)?
+        let n: u64 = 0
+        for b in raw.view_of() { n = (n << 8u64) | b.to_u64() }
+        if n >= limit { continue }
+        more.line("${low + n % span}")?
+        left -= 1
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("brandom", "brandom 0.1.0") { a => kit.exit("brandom", try run(a)) }
+    }
+}

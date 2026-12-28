@@ -1,0 +1,38 @@
+/// `berrno`: looks up a system error by number or name.
+namespace berrno
+
+@derive(cli.Command)
+@cli.Command(name: "berrno", about: "Looks up a system error by number or name")
+priv struct Args {
+    @cli.Command(short: "l", help: "list them all") priv all: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "NAME", help: "such as ENOENT or 2") priv values: Vec<str>,
+}
+
+priv const ERRORS: str = "1:EPERM:Operation not permitted;2:ENOENT:No such file or directory;3:ESRCH:No such process;4:EINTR:Interrupted system call;5:EIO:Input/output error;6:ENXIO:No such device or address;7:E2BIG:Argument list too long;8:ENOEXEC:Exec format error;9:EBADF:Bad file descriptor;10:ECHILD:No child processes;11:EAGAIN:Resource temporarily unavailable;12:ENOMEM:Cannot allocate memory;13:EACCES:Permission denied;14:EFAULT:Bad address;15:ENOTBLK:Block device required;16:EBUSY:Device or resource busy;17:EEXIST:File exists;18:EXDEV:Invalid cross-device link;19:ENODEV:No such device;20:ENOTDIR:Not a directory;21:EISDIR:Is a directory;22:EINVAL:Invalid argument;23:ENFILE:Too many open files in system;24:EMFILE:Too many open files;25:ENOTTY:Inappropriate ioctl for device;26:ETXTBSY:Text file busy;27:EFBIG:File too large;28:ENOSPC:No space left on device;29:ESPIPE:Illegal seek;30:EROFS:Read-only file system;31:EMLINK:Too many links;32:EPIPE:Broken pipe;33:EDOM:Numerical argument out of domain;34:ERANGE:Numerical result out of range;35:EDEADLK:Resource deadlock avoided;36:ENAMETOOLONG:File name too long;39:ENOTEMPTY:Directory not empty;40:ELOOP:Too many levels of symbolic links;98:EADDRINUSE:Address already in use;101:ENETUNREACH:Network is unreachable;110:ETIMEDOUT:Connection timed out;111:ECONNREFUSED:Connection refused"
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let table: Vec<str> = ERRORS.split(";")
+    let found: u8 = 1
+    for row in table {
+        let parts: Vec<str> = row.split(":")
+        let number: str = parts[0].clone()
+        let name: str = parts[1].clone()
+        let text: str = parts[2].clone()
+        let wanted: bool = a.all
+        for v in a.values {
+            if v == number || v == name { wanted = true }
+        }
+        if wanted {
+            more.line("$name $number $text")?
+            found = 0
+        }
+    }
+    found
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("berrno", "berrno 0.1.0") { a => kit.exit("berrno", try run(a)) }
+    }
+}

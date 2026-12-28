@@ -1,0 +1,6 @@
+namespace bsysctl
+
+test "bsysctl stays under /proc/sys" {
+    assert (place("kernel.ostype") ?? "") == "/proc/sys/kernel/ostype"
+    assert place("..").is_none() && place("a/b").is_none()
+}

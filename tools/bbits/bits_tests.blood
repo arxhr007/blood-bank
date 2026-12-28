@@ -1,0 +1,8 @@
+namespace bbits
+
+test "bbits reads and shows" {
+    assert show(255, 16) == "ff"
+    assert show(0, 2) == "0"
+    assert (read("0b101") ?? 0u64) == 5
+    assert read("0x").is_none()
+}

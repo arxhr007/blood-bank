@@ -1,0 +1,9 @@
+/// `bsponge`: reads all the input before writing it, so a file can feed itself.
+Package {
+    name: "bsponge"
+    src: "."
+    entry: "bsponge.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

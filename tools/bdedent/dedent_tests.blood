@@ -1,0 +1,5 @@
+namespace bdedent
+
+test "bdedent converts" {
+    assert convert(std.bytes.of_str("    a\n\n      b\n")).view_of() == std.bytes.of_str("a\n\n  b\n")
+}

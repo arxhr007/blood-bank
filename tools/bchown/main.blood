@@ -1,0 +1,72 @@
+/// `bchown`: changes the owner of files.
+namespace bchown
+
+@derive(cli.Command)
+@cli.Command(name: "bchown", about: "Changes the owner of files")
+priv struct Args {
+    @cli.Command(short: "h", long: "no-dereference", help: "change a link itself, not what it points to") priv link: bool,
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "OWNER FILE", help: "names or numbers, then files") priv values: Vec<str>,
+}
+
+@target(os: "linux")
+shareable extern service Sys {
+    fn chown(path: std.ffi.CStr, user: u32, group: u32) -> i32 fails { std.os.Errno } = "chown";
+    fn lchown(path: std.ffi.CStr, user: u32, group: u32) -> i32 fails { std.os.Errno } = "lchown";
+}
+
+/// A number, or the number that a `name:x:number` table gives to `name`.
+pub fn id_of(table: str, name: str) -> Option<u32> {
+    if more.num(name.clone()) is .Some(n) { return if n < 4294967295 { .Some(n.to_u32()) } else { .None } }
+    for line in table.lines() {
+        let parts: Vec<str> = line.split(":")
+        if parts.len() > 2 && parts[0] == name {
+            let n: u64 = more.num(parts[2].clone()) ?? return .None
+            return .Some(n.to_u32())
+        }
+    }
+    .None
+}
+
+priv fn run(a: Args) -> u8 needs { bchown.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.values.len() < 2 { return kit.usage("bchown", "expected OWNER[:GROUP] FILE") }
+    let spec: Vec<str> = a.values[0].split(":")
+    if spec.len() > 2 { return kit.usage("bchown", "expected OWNER[:GROUP]") }
+    // All bits set means: leave it as it is.
+    let user: u32 = 4294967295u32
+    let group: u32 = 4294967295u32
+    if !spec[0].is_empty() {
+        let .Some(id) = id_of(more.peek("/etc/passwd"), spec[0].clone()) else { return kit.usage("bchown", "no such user '${spec[0]}'") }
+        user = id
+    }
+    if spec.len() == 2 && !spec[1].is_empty() {
+        let .Some(id) = id_of(more.peek("/etc/group"), spec[1].clone()) else { return kit.usage("bchown", "no such group '${spec[1]}'") }
+        group = id
+    }
+    let code: u8 = 0
+    for i in 1..a.values.len() {
+        let path: str = a.values[i].clone()
+        try {
+            provide { std.mem.Arena } {
+                let c: std.ffi.CStr = std.ffi.CStr.from_str(path)?
+                let _ = if a.link { Sys.lchown(c, user, group)? } else { Sys.chown(c, user, group)? }
+            }
+        } catch {
+            std.os.Errno { code: number } => {
+                std.sys.Stdio.eprintln("bchown: ${std.sys.io_of(number, path)}")
+                code = 1
+            },
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("bchown: invalid name")
+                code = 1
+            },
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bchown.Sys } {
+        cli.run_as<Args>("bchown", "bchown 0.1.0") { a => kit.exit("bchown", try run(a)) }
+    }
+}

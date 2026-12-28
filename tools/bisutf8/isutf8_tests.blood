@@ -1,0 +1,9 @@
+namespace bisutf8
+
+test "bisutf8 points at the line" {
+    let d: std.bytes.Bytes = std.bytes.Bytes.new()
+    d.push_str("ok\n")
+    assert bad_line(d.view_of()) == 0
+    d.push_byte(255u8)
+    assert bad_line(d.view_of()) == 2
+}

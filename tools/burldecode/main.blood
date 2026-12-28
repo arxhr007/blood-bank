@@ -1,0 +1,43 @@
+/// `burldecode`: decodes text taken from a web address.
+namespace burldecode
+
+@derive(cli.Command)
+@cli.Command(name: "burldecode", about: "Decodes text taken from a web address")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+priv fn hex(c: u8) -> Option<u8> {
+    if c >= '0' && c <= '9' { .Some(c - '0') }
+    else if c >= 'a' && c <= 'f' { .Some(c - 'a' + 10u8) }
+    else if c >= 'A' && c <= 'F' { .Some(c - 'A' + 10u8) }
+    else { .None }
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < d.len {
+        if d[i] == '%' && i + 2 < d.len && hex(d[i + 1]) is .Some(h) && hex(d[i + 2]) is .Some(l) {
+            out.push_byte(h * 16u8 + l)
+            i += 3
+        } else {
+            out.push_byte(d[i])
+            i += 1
+        }
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("burldecode", "burldecode 0.1.0") { a => kit.exit("burldecode", try run(a)) }
+    }
+}

@@ -1,0 +1,40 @@
+/// `blslocks`: lists the file locks that are held.
+namespace blslocks
+
+@derive(cli.Command)
+@cli.Command(name: "blslocks", about: "Lists the file locks that are held")
+priv struct Args {
+
+}
+
+/// The open file of `pid` whose inode ends `device`, written `major:minor:inode`.
+priv fn file(pid: u64, device: str) -> str needs { std.sys.Fs } {
+    let parts: Vec<str> = device.split(":")
+    let inode: u64 = more.num(parts[parts.len() - 1].clone()) ?? return "?"
+    try {
+        for e in std.sys.Fs.list("/proc/$pid/fd")? {
+            let link: str = "/proc/$pid/fd/${e.name}"
+            if std.sys.Fs.stat(link)?.inode == inode { return std.sys.Fs.read_link(link)? }
+        }
+        "?"
+    } catch { std.sys.IoError { .. } => "?" }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+
+    more.line("    PID TYPE   MODE  PATH")?
+    for line in more.peek("/proc/locks").lines() {
+        let w: Vec<str> = more.words(line.clone())
+        if w.len() < 8 || w[1] == "->" { continue }
+        let path: str = if more.num(w[4].clone()) is .Some(pid) { file(pid, w[5].clone()) } else { "?" }
+        more.line("${more.right(w[4], 7)} ${more.left(w[1], 6)} ${more.left(w[3], 5)} $path")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("blslocks", "blslocks 0.1.0") { a => kit.exit("blslocks", try run(a)) }
+    }
+}

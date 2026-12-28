@@ -19,6 +19,12 @@ They cover the common options, not all of them.
 
 **Text and the rest**
 
+- The tools added after 0.9.0 cover the common use of their originals only. `bmd5sum` and `bsha224sum` have no `-c`.
+  `btest` takes one condition, without `-a`, `-o` or brackets. `bpgrep` matches plain text, not patterns. `bkill`
+  signals single processes, never groups. `bsysctl` only reads. `bdate` prints and cannot set the clock, and knows
+  `%Y %m %d %e %H %M %S %F %T %a %b %s`. `bps` takes no options. `brename` never overwrites a file. `binstall` and
+  `bchown` work on the names given, not whole trees. `bfmt` has only `-w`.
+
 - `bcmp` accepts one or two inputs, with `-s`, `-l`, `-n` and `-i N[:M]`. It does not accept
   unequal skips when both operands are stdin or identify the same non-regular input (one stream
   cannot be independently positioned). Counts

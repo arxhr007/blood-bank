@@ -1,0 +1,6 @@
+namespace bwordfreq
+
+test "bwordfreq finds words" {
+    let w: Vec<str> = keys("The cat, the hat.")
+    assert w.len() == 4 && w[0] == "the"
+}

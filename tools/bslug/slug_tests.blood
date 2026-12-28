@@ -1,0 +1,5 @@
+namespace bslug
+
+test "bslug converts" {
+    assert convert(std.bytes.of_str("Hello, World!  2\n")).view_of() == std.bytes.of_str("hello-world-2\n")
+}

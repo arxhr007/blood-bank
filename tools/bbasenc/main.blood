@@ -1,0 +1,104 @@
+/// `bbasenc`: encodes or decodes base16, base32 or base64.
+namespace bbasenc
+
+@derive(cli.Command)
+@cli.Command(name: "bbasenc", about: "Encodes or decodes base16, base32 or base64")
+priv struct Args {
+    @cli.Command(long: "base16", help: "hex digits") priv base16: bool,
+    @cli.Command(long: "base64", help: "base64") priv base64: bool,
+    @cli.Command(long: "base64url", help: "base64 safe in web addresses") priv base64url: bool,
+    @cli.Command(short: "d", help: "decode instead of encoding") priv decode: bool,
+    @cli.Command(short: "w", value_name: "N", help: "break lines after N characters (76, 0 for never)") priv wrap: Option<u64>,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+priv fn letters(kind: str) -> str {
+    if kind == "16" { "0123456789ABCDEF" }
+    else if kind == "64" { "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" }
+    else { "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" }
+}
+
+priv fn width(kind: str) -> u64 { if kind == "16" { 4 } else { 6 } }
+
+pub fn encode(d: [u8], kind: str) -> std.bytes.Bytes {
+    let set: str = letters(kind.clone())
+    let n: u64 = width(kind.clone())
+    let mask: u64 = (1u64 << n) - 1
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let held: u64 = 0
+    let bits: u64 = 0
+    for b in d {
+        held = ((held << 8u64) | b.to_u64()) & 65535u64
+        bits += 8
+        while bits >= n {
+            bits -= n
+            out.push_byte(set.byte((held >> bits) & mask))
+        }
+    }
+    if bits > 0 { out.push_byte(set.byte((held << (n - bits)) & mask)) }
+    if kind != "16" {
+        while out.len() % 4 != 0 { out.push_byte('=') }
+    }
+    out
+}
+
+pub fn decode(text: [u8], kind: str, mut out: std.bytes.Bytes) -> bool {
+    let set: str = letters(kind.clone())
+    let n: u64 = width(kind)
+    let held: u64 = 0
+    let bits: u64 = 0
+    for b in text {
+        if b == '\n' || b == '=' { continue }
+        let v: u64 = set.len()
+        for i in 0..set.len() {
+            if set.byte(i) == b { v = i }
+        }
+        if v == set.len() { return false }
+        held = ((held << n) | v) & 65535u64
+        bits += n
+        if bits >= 8 {
+            bits -= 8
+            out.push_byte(((held >> bits) & 255u64).to_u8())
+        }
+    }
+    true
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let kind: str = if a.base16 { "16" } else if a.base64url { "64url" } else if a.base64 { "64" } else { "" }
+    if kind.is_empty() { return kit.usage("bbasenc", "choose --base16, --base64 or --base64url") }
+    let d: std.bytes.Bytes = kit.read_all(kit.inputs(a.files)[0])?
+    if a.decode {
+        let plain: std.bytes.Bytes = std.bytes.Bytes.new()
+        let ok: bool = decode(d.view_of(), kind, mut plain)
+        std.sys.Stdio.write_out(plain.view_of())?
+        if !ok {
+            std.sys.Stdio.eprintln("bbasenc: invalid input")
+            return 1
+        }
+        return 0
+    }
+    let text: std.bytes.Bytes = encode(d.view_of(), kind)
+    let wrap: u64 = a.wrap ?? 76
+    if wrap == 0 {
+        std.sys.Stdio.write_out(text.view_of())?
+        return 0
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let at: u64 = 0
+    while at < text.len() {
+        let end: u64 = std.num.min(at.saturating_add(wrap), text.len())
+        out.push_bytes(text.view_range(at, end))
+        out.push_byte('\n')
+        at = end
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bbasenc", "bbasenc 0.1.0") { a => kit.exit("bbasenc", try run(a)) }
+    }
+}

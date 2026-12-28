@@ -1,0 +1,9 @@
+/// `bdate`: prints the date and time.
+Package {
+    name: "bdate"
+    src: "."
+    entry: "bdate.main"
+    version: "0.1.0"
+    caps: [.Clock, .Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

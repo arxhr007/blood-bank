@@ -1,0 +1,38 @@
+/// `bsqueeze`: turns runs of blank lines into one.
+namespace bsqueeze
+
+@derive(cli.Command)
+@cli.Command(name: "bsqueeze", about: "Turns runs of blank lines into one")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let from: u64 = 0
+    let blank: bool = false
+    while from < d.len {
+        let end: u64 = std.bytes.find_byte(d, from, d.len, '\n')
+        let empty: bool = end == from
+        if !(empty && blank) {
+            out.push_bytes(d[from..end])
+            if end < d.len { out.push_byte('\n') }
+        }
+        blank = empty
+        from = end + 1
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let out: std.bytes.Bytes = convert(d.view_of())
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bsqueeze", "bsqueeze 0.1.0") { a => kit.exit("bsqueeze", try run(a)) }
+    }
+}

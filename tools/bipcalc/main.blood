@@ -1,0 +1,45 @@
+/// `bipcalc`: shows the network, mask and host range of an IPv4 block.
+namespace bipcalc
+
+@derive(cli.Command)
+@cli.Command(name: "bipcalc", about: "Shows the network, mask and host range of an IPv4 block")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "an address such as 10.0.0.1/24") priv values: Vec<str>,
+}
+
+priv fn dotted(n: u64) -> str { "${n >> 24u64}.${(n >> 16u64) & 255u64}.${(n >> 8u64) & 255u64}.${n & 255u64}" }
+
+pub fn describe(s: str) -> Option<str> {
+    let halves: Vec<str> = s.split("/")
+    if halves.len() != 2 { return .None }
+    let bits: u64 = more.num(halves[1].clone()) ?? return .None
+    let parts: Vec<str> = halves[0].split(".")
+    if bits > 32 || parts.len() != 4 { return .None }
+    let ip: u64 = 0
+    for p in parts {
+        let n: u64 = more.num(p.clone()) ?? return .None
+        if n > 255 { return .None }
+        ip = ip * 256 + n
+    }
+    let size: u64 = 1u64 << (32u64 - bits)
+    let mask: u64 = 4294967296u64 - size
+    let net: u64 = ip & mask
+    let last: u64 = net + size - 1
+    let (first, end, hosts) = if bits >= 31 { (net, last, size) } else { (net + 1, last - 1, size - 2) }
+    .Some("network   ${dotted(net)}/$bits\nmask      ${dotted(mask)}\nbroadcast ${dotted(last)}\nhosts     ${dotted(first)} - ${dotted(end)} ($hosts)")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bipcalc", "expected an address such as 10.0.0.1/24") }
+    for v in a.values {
+        let .Some(out) = describe(v.clone()) else { return kit.usage("bipcalc", "invalid value '$v'") }
+        more.line(out)?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bipcalc", "bipcalc 0.1.0") { a => kit.exit("bipcalc", try run(a)) }
+    }
+}

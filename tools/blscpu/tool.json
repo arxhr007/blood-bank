@@ -1,0 +1,11 @@
+{
+  "about": "Describes the processor",
+  "group": "system",
+  "like": [
+    "lscpu"
+  ],
+  "ask_first": "lscpu",
+  "systems": [
+    "linux"
+  ]
+}

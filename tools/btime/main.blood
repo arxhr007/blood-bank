@@ -1,0 +1,24 @@
+/// `btime`: runs a program and says how long it took.
+namespace btime
+
+@derive(cli.Command)
+@cli.Command(name: "btime", about: "Runs a program and says how long it took")
+priv struct Args {
+    @cli.Command(positional: true, trailing_var_arg: true, allow_hyphen_values: true, value_name: "COMMAND", help: "program and its arguments") priv command: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+
+    if a.command.len() == 0 { return kit.usage("btime", "expected a command") }
+    let start: u64 = std.sys.Clock.now()
+    let code: u8 = spawn.run(a.command)
+    let ms: u64 = (std.sys.Clock.now() - start) / 1000000
+    std.sys.Stdio.eprintln("real ${ms / 1000}.${(ms % 1000) / 100}${(ms % 100) / 10}${ms % 10}s")
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("btime", "btime 0.1.0") { a => kit.exit("btime", try run(a)) }
+    }
+}

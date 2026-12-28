@@ -1,0 +1,11 @@
+{
+  "about": "Looks up a system error by number or name",
+  "group": "system",
+  "like": [
+    "errno"
+  ],
+  "alias": "errno",
+  "systems": [
+    "linux"
+  ]
+}

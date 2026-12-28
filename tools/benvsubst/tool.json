@@ -1,0 +1,12 @@
+{
+  "about": "Fills in environment variables in text",
+  "group": "system",
+  "like": [
+    "envsubst"
+  ],
+  "alias": "envsubst",
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

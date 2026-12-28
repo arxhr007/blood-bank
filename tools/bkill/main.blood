@@ -1,0 +1,64 @@
+/// `bkill`: sends a signal to processes.
+namespace bkill
+
+@target(os: "linux")
+shareable extern service Sys {
+    fn kill(pid: i32, signal: i32) -> i32 fails { std.os.Errno } = "kill";
+}
+
+priv const NAMES: str = "HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM STKFLT CHLD CONT STOP TSTP TTIN TTOU URG XCPU XFSZ VTALRM PROF WINCH IO PWR SYS"
+
+pub fn number(spec: str) -> Option<u64> {
+    if more.num(spec.clone()) is .Some(n) { return if n <= 64 { .Some(n) } else { .None } }
+    let bare: str = if spec.starts_with("SIG") { spec[3..spec.len()].clone() } else { spec.clone() }
+    let names: Vec<str> = NAMES.split(" ")
+    for i in 0..names.len() {
+        if names[i] == bare { return .Some(i + 1) }
+    }
+    .None
+}
+
+priv fn run(args: Vec<str>) -> u8 needs { bkill.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let names: Vec<str> = NAMES.split(" ")
+    if args.len() > 0 && args[0] == "-l" {
+        more.line(std.text.join(names, " "))?
+        return 0
+    }
+    let signal: u64 = 15
+    let first: u64 = 0
+    if args.len() > 0 && args[0].starts_with("-") && args[0] != "--" {
+        let spec: str = if args[0] == "-s" && args.len() > 1 { args[1].clone() } else { args[0][1..args[0].len()].clone() }
+        let .Some(n) = number(spec.clone()) else { return kit.usage("bkill", "unknown signal '$spec'") }
+        signal = n
+        first = if args[0] == "-s" { 2 } else { 1 }
+    }
+    if first < args.len() && args[first] == "--" { first += 1 }
+    let targets: Vec<str> = []
+    for i in first..args.len() { targets.push(args[i].clone()) }
+    if targets.len() == 0 { return kit.usage("bkill", "expected: bkill [-SIGNAL | -s SIGNAL] PID, or -l") }
+    let code: u8 = 0
+    for t in targets {
+        // Only single processes: 0 and negative numbers would signal whole groups.
+        let pid: u64 = more.num(t.clone()) ?? 0
+        if pid == 0 || pid > 2147483647 {
+            std.sys.Stdio.eprintln("bkill: invalid process number '$t'")
+            code = 1
+            continue
+        }
+        try { let _ = Sys.kill(pid.to_i32(), signal.to_i32())? } catch {
+            std.os.Errno { code: number } => {
+                std.sys.Stdio.eprintln("bkill: ${std.sys.io_of(number, t)}")
+                code = 1
+            },
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bkill.Sys } {
+        let args: Vec<str> = std.os.args()
+        kit.exit("bkill", try run(args))
+    }
+}
