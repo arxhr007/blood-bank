@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 New tool: `bcmp`, contributed by @troytsv. It does not stand in for `cmp`: run it as `bcmp`.
 
