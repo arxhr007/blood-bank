@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.0
+## 0.11.1
 
 Seventeen new tools, among them the nine that were asked for in the issues.
 

@@ -324,6 +324,20 @@ def later(dir):
     got = b("blorem", "-n", "5")[1]
     check("blorem counts words", len(got.split()) == 5, got)
 
+def starts():
+    """The Windows installer test runs every tool with --help, so each must answer and stop."""
+    bad = []
+    for name in sorted(os.listdir(BIN)):
+        try:
+            # Output is thrown away: a tool that repeats it for ever must not fill memory.
+            code = subprocess.run([f"{BIN}/{name}", "--help"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, timeout=5).returncode
+        except subprocess.TimeoutExpired:
+            code = "no end"
+        if code != 0:
+            bad.append((name, code))
+    check("every tool answers --help", not bad, bad)
+
 def main():
     for group in (compare, text, system, changes, later):
         with tempfile.TemporaryDirectory() as dir:
@@ -332,6 +346,7 @@ def main():
             except Exception as e:
                 check(f"{group.__name__} finished", False, repr(e))
     chance()
+    starts()
     print(f"{failed} failed")
     sys.exit(1 if failed else 0)
 
