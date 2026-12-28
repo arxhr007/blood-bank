@@ -2,5 +2,6 @@
 Package {
     name: "kit"
     src: "."
+    version: "0.1.0"
     caps: [.Fs, .Stdio]
 }

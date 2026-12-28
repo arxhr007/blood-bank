@@ -3,5 +3,5 @@ Package {
     name: "spawn"
     src: "."
     version: "0.1.0"
-    caps: [.Env, .Process, .Stdio]
+    caps: [.Process, .Stdio]
 }
