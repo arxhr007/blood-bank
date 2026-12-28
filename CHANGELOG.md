@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 Ninety-eight new tools. None of those that change or delete files takes over an old name unless you ask for it by name.
 
