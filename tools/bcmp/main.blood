@@ -1,0 +1,250 @@
+/// `bcmp`: compare byte streams without loading either file into memory.
+namespace bcmp
+
+@derive(cli.Command)
+@cli.Command(name: "bcmp", about: "Compare two files byte by byte")
+priv struct Args {
+    @cli.Command(short: "s", long: "quiet", alias: "silent", help: "suppress output; return only exit status") priv quiet: bool,
+    @cli.Command(short: "l", long: "verbose", help: "list differing byte positions and octal values") priv verbose: bool,
+    @cli.Command(short: "n", long: "bytes", value_name: "N", help: "compare at most N bytes") priv count: Vec<str>,
+    @cli.Command(short: "i", long: "ignore-initial", value_name: "N[:M]", help: "skip N bytes in the first input and M in the second (default N)") priv skip: Vec<str>,
+    @cli.Command(positional: true, value_name: "FILE", help: "FILE1 [FILE2 [SKIP1 [SKIP2]]], default second input is -") priv files: Vec<str>,
+}
+
+@derive(Copy)
+priv struct Skips { a: u64, b: u64 }
+
+// Unlike the shared count helper, cmp must reject overflowing counts rather than saturate them.
+priv fn count(s: str) -> Option<u64> {
+    let end: u64 = 0
+    while end < s.len() && std.text.is_ascii_space(s.byte(end)) { end += 1 }
+    if end == s.len() { return .None }
+    let negative: bool = s.byte(end) == '-'
+    if negative || s.byte(end) == '+' { end += 1 }
+    let radix: u8 = if s[end..s.len()].starts_with("0x") || s[end..s.len()].starts_with("0X") { end += 2; 16 }
+        else if s[end..s.len()].starts_with("0b") || s[end..s.len()].starts_with("0B") { end += 2; 2 }
+        else if end < s.len() && s.byte(end) == '0' { 8 } else { 10 }
+    let n: u64 = if end == 0 && std.text.is_ascii_alpha(s.byte(0)) { 1 }
+        else { std.bytes.parse_u64(s, radix, mut end) ?? return .None }
+    if negative && n != 0 { return .None }
+    let unit: u64 = match s[end..s.len()] {
+        "" => 1,
+        "k" | "K" | "kiB" | "KiB" => 1024,
+        "kB" | "KB" => 1000,
+        "M" | "MiB" => 1048576,
+        "MB" => 1000000,
+        "G" | "GiB" => 1073741824,
+        "GB" => 1000000000,
+        "T" | "TiB" => 1099511627776,
+        "TB" => 1000000000000,
+        "P" | "PiB" => 1125899906842624,
+        "PB" => 1000000000000000,
+        "E" | "EiB" => 1152921504606846976,
+        "EB" => 1000000000000000000,
+        "Z" | "ZiB" | "ZB" | "Y" | "YiB" | "YB" => return if n == 0 { .Some(0) } else { .None },
+        _ => return .None,
+    }
+    if n > std.sys.MAX_FILE_LEN / unit { return .None }
+    .Some(n * unit)
+}
+
+priv fn skips(s: str) -> Option<Skips> {
+    let parts: Vec<str> = s.split(":")
+    if parts.len() < 1 || parts.len() > 2 { return .None }
+    let .Some(a) = count(parts[0]) else { return .None }
+    let second: Option<u64> = if parts.len() == 2 { count(parts[1]) } else { .Some(a) }
+    let .Some(b) = second else { return .None }
+    .Some(Skips { a, b })
+}
+
+priv fn next(mut input: kit.Input, s: kit.Span, path: str, max: u64) -> kit.Span needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if s.from < s.to { return s }
+    try { input.block_max(max)? ?? kit.Span { from: 0, to: 0 } } catch {
+        e => fail e.with_path(path),
+    }
+}
+
+// Stdin's open-file cursor is shared with its caller. Never close the borrowed fd.
+priv fn seek_stdin(n: u64) -> Option<u64> needs { std.os.Libc } fails { std.sys.IoError } {
+    let fd: std.os.Fd = std.os.from_raw(0)
+    defer { let _ = std.os.into_raw(move fd) }
+    try { .Some(fd.lseek(n.to_i64(), std.os.SEEK_CUR)?) } catch {
+        std.os.Errno { code } => {
+            if code == std.os.ESPIPE || code == std.os.EINVAL || code == std.os.ENOTSUP || code == std.os.ENOSYS {
+                return .None
+            }
+            fail std.sys.io_of(code, "-")
+        },
+    }
+}
+
+priv fn skip(mut input: kit.Input, n: u64, path: str, st: Option<std.sys.Stat>) -> Option<u64> needs { std.os.Libc, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if path == "-" && st is .Some(meta) && meta.kind is .File {
+        if seek_stdin(n)? is .Some(at) { return .Some(at) }
+    }
+    let skipped: bool = try { input.try_skip_initial(n)? } catch { e => fail e.with_path(path) }
+    if skipped { return .None }
+    let left: u64 = n
+    while left > 0 {
+        let s: kit.Span = next(mut input, kit.Span { from: 0, to: 0 }, path, left)?
+        if s.from == s.to { break }
+        left -= s.to - s.from
+    }
+    .None
+}
+
+priv fn write_octal(mut buf: std.bytes.Bytes, b: u8) {
+    buf.push_byte(if b >= 64 { '0' + b / 64 } else { ' ' })
+    buf.push_byte(if b >= 8 { '0' + b / 8 % 8 } else { ' ' })
+    buf.push_byte('0' + b % 8)
+}
+
+priv fn input_stat(input: kit.Input, path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let st: Option<std.sys.Stat> = try { input.stat()? } catch { e => fail e.with_path(path) }
+    if st is .Some(meta) { if meta.kind is .Dir { fail std.sys.io(.IsDir, path) } }
+    st
+}
+
+priv fn width(st: Option<std.sys.Stat>, skip: u64) -> u64 {
+    if st is .Some(meta) { if meta.kind is .File { return meta.len.saturating_sub(skip) } }
+    std.u64.MAX
+}
+
+priv fn open_error(e: std.sys.IoError, quiet: bool) -> u8 needs { std.sys.Stdio } {
+    if !quiet || e.kind is .IsDir { std.sys.Stdio.eprintln("bcmp: $e") }
+    2
+}
+
+priv fn byte_word() -> str needs { std.sys.Env } {
+    for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if std.sys.Env.var(key) is .Some(locale) {
+            if !locale.is_empty() { return if locale == "C" || locale == "POSIX" { "char" } else { "byte" } }
+        }
+    }
+    "char"
+}
+
+priv fn compare(a: str, b: str, off: Skips, limit: u64, quiet: bool, verbose: bool) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    if a == "-" && b == "-" && off.a == off.b { return 0 }
+    let x: kit.Input = try { kit.Input.open(a)? } catch { e => return open_error(e, quiet) }
+    defer kit.Input.close(move x)
+    let mx: Option<std.sys.Stat> = try { input_stat(x, a)? } catch { e => return open_error(e, quiet) }
+    let y: kit.Input = try { kit.Input.open(b)? } catch { e => return open_error(e, quiet) }
+    defer kit.Input.close(move y)
+    let my: Option<std.sys.Stat> = try { input_stat(y, b)? } catch { e => return open_error(e, quiet) }
+    let same: bool = false
+    if mx is .Some(xst) && my is .Some(yst) {
+        if xst.file_id() is .Some(id) && yst.file_id() == .Some(id) {
+            same = true
+            if xst.kind is .Other {
+                if off.a == off.b { return 0 }
+                return kit.usage("bcmp", "different skip counts require distinct inputs")
+            }
+            if a != "-" && b != "-" && off.a == off.b { return 0 }
+        }
+    }
+    let ax: Option<u64> = skip(mut x, off.a, a, mx)?
+    let by: Option<u64> = skip(mut y, off.b, b, my)?
+    if same && ((a == "-" && ax == .Some(off.b)) || (b == "-" && by == .Some(off.a))) { return 0 }
+    let max: u64 = std.num.min(limit, std.num.min(width(mx, ax ?? off.a), width(my, by ?? off.b)))
+    if limit == 0 { return 0 }
+    let sx: kit.Span = kit.Span { from: 0, to: 0 }
+    let sy: kit.Span = kit.Span { from: 0, to: 0 }
+    let pad: u64 = if !verbose || max == std.u64.MAX { 1 } else { "$max".len() }
+    let pos: u64 = 0
+    let line: u64 = 1
+    let last_newline: bool = false
+    let different: bool = false
+    let out: std.io.StdoutWriter = std.io.StdoutWriter.new()
+    while pos < limit {
+        sx = next(mut x, sx, a, limit - pos)?
+        sy = next(mut y, sy, b, limit - pos)?
+        if sx.from == sx.to || sy.from == sy.to {
+            if sx.from == sx.to && sy.from == sy.to { break }
+            if !quiet {
+                out.flush()?
+                let short: str = if sx.from == sx.to { a.clone() } else { b.clone() }
+                if pos == 0 { std.sys.Stdio.eprintln("bcmp: EOF on $short which is empty") }
+                else if verbose { std.sys.Stdio.eprintln("bcmp: EOF on $short after byte $pos") }
+                else if last_newline { std.sys.Stdio.eprintln("bcmp: EOF on $short after byte $pos, line ${line - 1}") }
+                else { std.sys.Stdio.eprintln("bcmp: EOF on $short after byte $pos, in line $line") }
+            }
+            return 1
+        }
+        let n: u64 = std.num.min(limit - pos, std.num.min(sx.to - sx.from, sy.to - sy.from))
+        let dx: [u8] = x.at(kit.Span { from: sx.from, to: sx.from + n })
+        let dy: [u8] = y.at(kit.Span { from: sy.from, to: sy.from + n })
+        let equal: u64 = std.bytes.common_prefix_len(dx, dy)
+        if equal < n {
+            different = true
+            if quiet { return 1 }
+            if !verbose {
+                line += std.bytes.count_byte(dx[0..equal], '\n')
+                let word: str = byte_word()
+                out.write_str("$a $b differ: $word ${pos + equal + 1}, line $line\n")?
+                out.finish()?
+                return 1
+            }
+            for i in equal..n {
+                if dx[i] != dy[i] {
+                    let at: u64 = pos + i + 1
+                    let old: u8 = dx[i]
+                    let new: u8 = dy[i]
+                    out.write_with(|mut buf| {
+                        for _ in 0..pad.saturating_sub(std.text.decimal_len(at)) { buf.push_byte(' ') }
+                        buf.push_u64(at)
+                        buf.push_byte(' ')
+                        write_octal(mut buf, old)
+                        buf.push_byte(' ')
+                        write_octal(mut buf, new)
+                        buf.push_byte('\n')
+                    })?
+                }
+            }
+        }
+        if !quiet && !verbose { line += std.bytes.count_byte(dx, '\n'); last_newline = dx[n - 1] == '\n' }
+        pos += n
+        sx.from += n
+        sy.from += n
+    }
+    out.finish()?
+    if different { 1 } else { 0 }
+}
+
+priv fn run(a: Args) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+    let quiet: bool = a.quiet
+    if quiet && a.verbose { return kit.usage("bcmp", "options -l and -s are incompatible") }
+    if a.files.len() < 1 || a.files.len() > 4 { return kit.usage("bcmp", "expected one or two files and optional skip counts") }
+    let off: Skips = Skips { a: 0, b: 0 }
+    for s in a.skip {
+        let .Some(pair) = skips(s) else { return kit.usage("bcmp", "invalid skip count") }
+        off.a = std.num.max(off.a, pair.a)
+        off.b = std.num.max(off.b, pair.b)
+    }
+    if a.files.len() >= 3 {
+        let .Some(n) = count(a.files[2]) else { return kit.usage("bcmp", "invalid skip count") }
+        off.a = std.num.max(off.a, n)
+    }
+    if a.files.len() == 4 {
+        let .Some(n) = count(a.files[3]) else { return kit.usage("bcmp", "invalid skip count") }
+        off.b = std.num.max(off.b, n)
+    }
+    let limit: u64 = std.u64.MAX
+    for s in a.count {
+        let .Some(n) = count(s) else { return kit.usage("bcmp", "invalid byte count") }
+        limit = std.num.min(limit, n)
+    }
+    let first: str = a.files[0].clone()
+    let second: str = if a.files.len() >= 2 { a.files[1].clone() } else { "-" }
+    if first == "-" && second == "-" && off.a != off.b { return kit.usage("bcmp", "different skip counts require distinct inputs") }
+    try { compare(first, second, off, limit, quiet, a.verbose)? } catch {
+        std.sys.IoError { kind: .BrokenPipe, .. } => 0,
+        e => { std.sys.Stdio.eprintln("bcmp: $e"); 2 },
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc } {
+        cli.run_as<Args>("bcmp", "bcmp 0.1.0") { a => run(a) }
+    }
+}

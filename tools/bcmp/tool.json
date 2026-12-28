@@ -1,0 +1,11 @@
+{
+  "about": "Finds the first byte where two files differ",
+  "group": "data",
+  "like": [
+    "cmp"
+  ],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

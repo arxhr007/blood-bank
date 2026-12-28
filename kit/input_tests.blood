@@ -1,0 +1,57 @@
+namespace kit
+
+test "bounded reads preserve stdin and respect a zero cap" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("abcdef")
+        let i: Input = Input.open("-")?
+        defer Input.close(move i)
+        assert i.block_max(0)?.is_none()
+        let .Some(first) = i.block_max(2)? else { assert false; return }
+        assert i.at(first) == b"ab"
+        assert std.sys.Stdio.Capture.stdin_left() == 4
+        let .Some(rest) = i.block()? else { assert false; return }
+        assert i.at(rest) == b"cdef"
+        assert i.block_max(1)?.is_none()
+    }
+}
+
+
+test "bounded blocks retain an already buffered tail" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("head\nabcdef")
+        let i: Input = Input.open("-")?
+        defer Input.close(move i)
+        let .Some(head) = i.next('\n')? else { assert false; return }
+        assert i.at(head) == b"head\n"
+        let .Some(a) = i.block_max(2)? else { assert false; return }
+        assert i.at(a) == b"ab"
+        let .Some(b) = i.block_max(2)? else { assert false; return }
+        assert i.at(b) == b"cd"
+        let .Some(rest) = i.block()? else { assert false; return }
+        assert i.at(rest) == b"ef"
+    }
+}
+
+test "initial regular-file skip retains the first and following bytes" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Fs.write("/sample", std.bytes.of_str("abcdef"))?
+        let i: Input = Input.open("/sample")?
+        defer Input.close(move i)
+        assert i.try_skip_initial(2)?
+        let .Some(first) = i.block_max(1)? else { assert false; return }
+        assert i.at(first) == b"c"
+        let .Some(rest) = i.block_max(3)? else { assert false; return }
+        assert i.at(rest) == b"def"
+        assert i.block_max(1)?.is_none()
+    }
+}
+
+test "initial regular-file skip past EOF ends without reading its prefix" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Fs.write("/sample", std.bytes.of_str("abc"))?
+        let i: Input = Input.open("/sample")?
+        defer Input.close(move i)
+        assert i.try_skip_initial(4)?
+        assert i.block_max(1)?.is_none()
+    }
+}

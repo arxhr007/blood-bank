@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Runs each tool beside the original it follows, on the same random input, and compares the bytes
-printed and whether both succeeded. Usage: tests/compare.py [BIN_DIR] [SEED]"""
+printed and whether both succeeded. For bcmp, compare exact exit status and stream behavior too.
+Usage: tests/compare.py [BIN_DIR] [SEED]"""
 import os, random, subprocess, sys, tempfile, shlex
 from concurrent.futures import ThreadPoolExecutor
 
@@ -22,6 +23,9 @@ def make(dir):
     data["long"] = b"z" * 200000 + b"\nend\n" + b"q" * 70000
     data["raw"] = r.randbytes(150000)
     data["nul"] = b"one\0two\0two\0\0three"
+    data["cmp-boundary"] = data["raw"][:65536] + bytes([data["raw"][65536] ^ 1]) + data["raw"][65537:]
+    data["cmp-prefix"] = data["raw"][:65536]
+    data["cmp-tiny"] = b"x\n"
     for k in ("s1", "s2"):
         data[k] = b"".join(sorted(f"{r.randrange(300)}\n".encode() for _ in range(400)))
     for name, d in data.items():
@@ -67,7 +71,7 @@ def make(dir):
     return list(data)
 
 def cases(files):
-    texts = [f for f in files if f not in ("s1", "s2")]
+    texts = [f for f in files if f not in ("s1", "s2", "cmp-boundary", "cmp-prefix", "cmp-tiny")]
     def each(tool, gnu, options, names=texts, env=C, stdin=True):
         for o in options:
             for f in names:
@@ -211,11 +215,30 @@ def cases(files):
             yield "bstrings", "strings -a", o + [f], None, C
     yield from each("bbase64", "base64", [[], ["-w", "0"], ["-w", "5"]])
     yield from each("bhex", "xxd", [[], ["-c", "7"], ["-p"], ["-l", "40"]])
+    for o in ([], ["-s"], ["-l"], ["-n", "0"], ["-n", "65536"], ["-i", "1"], ["-i", "1:2"], ["-i", "65536"]):
+        for a, b in (("raw", "raw"), ("raw", "cmp-boundary"), ("raw", "cmp-prefix"),
+                     ("empty", "nul"), ("t4", "t5"), ("t5", "missing"), ("sub", "t4"), ("ln", "raw")):
+            yield "bcmp", "cmp", o + [a, b], None, C
+        yield "bcmp", "cmp", o + ["-", "cmp-boundary"], "raw", C
+        yield "bcmp", "cmp", o + ["nul"], "nul", C
+        yield "bcmp", "cmp", o + ["-", "raw"], "cmp-tiny", C
+    for o in (["-n", "0x10"], ["-n", "010"], ["-n", "0b10"], ["-n", "08"],
+              ["-n", "0Y"], ["-n", "-0"], ["-n", "K"], ["-n", "+K"],
+              ["-n", "3", "-n", "1"],
+              ["-i", "2:3", "-i", "1:4"], ["-i", "0x1:0b10"],
+              ["-i", "200000"], ["--silent"], ["-s", "--silent"]):
+        yield "bcmp", "cmp", o + ["raw", "cmp-boundary"], None, C
+        yield "bcmp", "cmp", o + ["raw", "cmp-tiny"], None, C
+    for args in (["raw", "cmp-boundary", "1"], ["raw", "cmp-boundary", "1", "2"],
+                 ["-i", "3:4", "raw", "cmp-boundary", "5", "1"]):
+        yield "bcmp", "cmp", args, None, C
+    for o in (["-s", "-l"], ["-i", "3:4:5"], ["-n", "bad"], ["--not-an-option"], ["-n", "9223372036854775808"], ["-i", "18446744073709551616"]):
+        yield "bcmp", "cmp", o + ["t4", "t5"], None, C
 
-def run(cmd, dir, stdin, env):
+def run(cmd, dir, stdin, env, exact_status=False):
     with open(os.path.join(dir, stdin) if stdin else os.devnull, "rb") as f:
         p = subprocess.run(cmd, cwd=dir, stdin=f, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, timeout=20)
-    return p.stdout, p.returncode == 0
+    return p.stdout, p.returncode if exact_status else p.returncode == 0
 
 def official():
     """Anomaly's tools that stand in for the originals under their old names (alias in official.json)."""
@@ -238,6 +261,81 @@ def official():
         for a, b in (("t4", "t5"), ("t2", "t4"), ("t4", "t4"), ("empty", "t2"), ("blanks", "newline"), ("t5", "missing")):
             yield "bdiff", "diff", o + [a, b], None, C
 
+
+def bcmp_stream_checks(dir):
+    # A count limit must not consume the bytes a later process reads from the same pipe.
+    def pipe_result(cmd, args, data):
+        read, write = os.pipe()
+        try:
+            os.write(write, data)
+        finally:
+            os.close(write)
+        try:
+            p = subprocess.run([cmd] + args, cwd=dir, stdin=read, capture_output=True, env=C, timeout=20)
+            return p.returncode, p.stdout, p.stderr.replace(b"bcmp:", b"cmp:", 1), os.read(read, len(data))
+        finally:
+            os.close(read)
+    inputs = [("-n", "1"), ("-i", "1", "-n", "1"), ("-n", "0"), ("-i", "1", "-n", "0")]
+    for o in inputs:
+        for files in (["-", "cmp-tiny"], ["cmp-tiny", "-"]):
+            args = list(o) + files
+            if pipe_result(f"{BIN}/bcmp", args, b"x\nrest") != pipe_result("cmp", args, b"x\nrest"):
+                print(f"bcmp: pipe consumption differs for {args}")
+                return False
+    # Redirected regular stdin retains its caller's cursor, and its actual remaining
+    # length determines verbose padding. Aligned positions in one file need no reads.
+    def file_result(cmd, args, position):
+        with open(os.path.join(dir, "raw"), "rb") as f:
+            f.seek(position)
+            p = subprocess.run([cmd] + args, cwd=dir, stdin=f, capture_output=True, env=C, timeout=20)
+            return p.returncode, p.stdout, p.stderr.replace(b"bcmp:", b"cmp:", 1), f.tell()
+    for args, position in ((["-i", "1:2", "-", "raw"], 1),
+                           (["-l", "-", "raw"], 149994),
+                           (["-i", "65536", "-n", "1", "-", "cmp-boundary"], 0),
+                           (["-i", "5", "-n", "0", "raw", "-"], 17)):
+        if file_result(f"{BIN}/bcmp", args, position) != file_result("cmp", args, position):
+            print(f"bcmp: redirected stdin differs for {args} at {position}")
+            return False
+    # The opened-file identity shortcut must not consume two reads from one FIFO.
+    if hasattr(os, "mkfifo"):
+        fifo = os.path.join(dir, "cmp-fifo")
+        os.mkfifo(fifo)
+        guard = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
+        try:
+            p = subprocess.run([f"{BIN}/bcmp", "-i", "1", fifo, fifo], capture_output=True, env=C, timeout=3)
+            if (p.returncode, p.stdout, p.stderr) != (0, b"", b""):
+                print("bcmp: comparing the same FIFO did not report equality")
+                return False
+            p = subprocess.run([f"{BIN}/bcmp", "-i", "1", "-", fifo], stdin=guard, capture_output=True, env=C, timeout=3)
+            if (p.returncode, p.stdout, p.stderr) != (0, b"", b""):
+                print("bcmp: comparing stdin with its own FIFO did not report equality")
+                return False
+            p = subprocess.run([f"{BIN}/bcmp", "-i", "1:2", fifo, fifo], capture_output=True, env=C, timeout=3)
+            if p.returncode != 2 or not p.stderr:
+                print("bcmp: unequal skips on one FIFO must be rejected")
+                return False
+        finally:
+            os.close(guard)
+            os.unlink(fifo)
+    # Quiet mode suppresses ordinary open failures, not an error while reading an opened file.
+    if sys.platform.startswith("linux") and os.path.exists("/proc/self/mem"):
+        args = ["-s", "-n", "1", "/dev/zero", "/proc/self/mem"]
+        def result(cmd):
+            p = subprocess.run([cmd] + args, capture_output=True, env=C, timeout=3)
+            return p.returncode, p.stdout, p.stderr.replace(b"bcmp:", b"cmp:", 1)
+        reference = result("cmp")
+        if reference[0] == 2 and reference[2] and result(f"{BIN}/bcmp") != reference:
+            print("bcmp: quiet read error differs from GNU")
+            return False
+    for args in (["cmp-prefix", "raw"], ["cmp-tiny", "raw"], ["raw", "cmp-boundary"], ["-l", "cmp-tiny", "raw"]):
+        def result(cmd):
+            p = subprocess.run([cmd] + args, cwd=dir, capture_output=True, env=C, timeout=20)
+            return p.returncode, p.stdout, p.stderr.replace(b"bcmp:", b"cmp:", 1)
+        if result(f"{BIN}/bcmp") != result("cmp"):
+            print(f"bcmp: diagnostics differ for {args}")
+            return False
+    return True
+
 def main():
     with tempfile.TemporaryDirectory() as dir:
         todo = list(cases(make(dir)))
@@ -245,7 +343,7 @@ def main():
             todo += official()
         def one(c):
             tool, gnu, args, stdin, env = c
-            return run([f"{BIN}/{tool}"] + args, dir, stdin, env), run(shlex.split(gnu) + args, dir, stdin, env)
+            return run([f"{BIN}/{tool}"] + args, dir, stdin, env, tool == "bcmp"), run(shlex.split(gnu) + args, dir, stdin, env, tool == "bcmp")
         total, bad = {}, {}
         with ThreadPoolExecutor(8) as pool:
             for c, (ours, theirs) in zip(todo, pool.map(one, todo)):
@@ -257,6 +355,8 @@ def main():
             print(f"{tool:9} {n - len(wrong)}/{n}")
             for (_, gnu, args, stdin, _), ours, theirs in wrong[:3]:
                 print(f"   {gnu} {args} < {stdin}\n     ours   {ours[0][:90]!r} ok={ours[1]}\n     theirs {theirs[0][:90]!r} ok={theirs[1]}")
-        sys.exit(1 if bad else 0)
+        streams_ok = bcmp_stream_checks(dir)
+        print(f"bcmp streams and diagnostics: {'passed' if streams_ok else 'failed'}")
+        sys.exit(1 if bad or not streams_ok else 0)
 
 main()

@@ -19,6 +19,15 @@ They cover the common options, not all of them.
 
 **Text and the rest**
 
+- `bcmp` accepts one or two inputs, with `-s`, `-l`, `-n` and `-i N[:M]`. It does not accept
+  unequal skips when both operands are stdin or identify the same non-regular input (one stream
+  cannot be independently positioned). Counts
+  accept decimal, octal, hexadecimal and binary with optional size suffixes. Non-regular
+  inputs read sequentially; ordinary named files use positional reads, and redirected regular stdin
+  seeks when supported, advancing the inherited cursor without closing it.
+  Diagnostics are English.
+  Quiet comparisons read content rather than treating reported file size as proof of inequality,
+  so they may consume more redirected input than GNU when file sizes differ.
 - Text is compared and cut as bytes, like GNU tools under `LC_ALL=C`. `brev` keeps UTF-8 characters whole.
 - `bxargs -P` keeps the output of each command together and in input order, so it appears in batches.
   Commands get no keyboard input.
