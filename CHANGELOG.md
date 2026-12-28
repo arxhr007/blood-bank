@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+New tool: `bcmp`, contributed by @troytsv. It does not stand in for `cmp`: run it as `bcmp`.
+
 ## 0.8.0
 
 Twenty new tools: `bbase32`, `bsha384sum`, `bcksum`, `bsum`, `bcolrm`, `bhd`, `bod`, `bgroups`, `blink`, `bmkfifo`,
