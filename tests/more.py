@@ -168,8 +168,8 @@ def system(dir):
             check(f"bkill refuses {bad}", got[0] != 0 and sleeper.poll() is None, got)
         got = b("bkill", "-s", "0", str(sleeper.pid))
         check("bkill -s 0 only asks", got[0] == 0 and sleeper.poll() is None, got)
-        got = b("bkill", "-INT", str(sleeper.pid))
-        check("bkill -INT", got[0] == 0 and sleeper.wait(5) == -2, got)
+        got = b("bkill", "-TERM", str(sleeper.pid))
+        check("bkill -TERM", got[0] == 0 and sleeper.wait(5) == -15, got)
     finally:
         if sleeper.poll() is None:
             sleeper.kill()
