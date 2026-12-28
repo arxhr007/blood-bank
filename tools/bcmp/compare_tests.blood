@@ -1,0 +1,46 @@
+namespace bcmp
+
+test "a single skip applies to both inputs" {
+    let .Some(s) = skips("12") else { assert false; return }
+    assert s.a == 12 && s.b == 12
+}
+
+test "independent skips and size suffixes" {
+    let .Some(s) = skips("1K:2") else { assert false; return }
+    assert s.a == 1024 && s.b == 2
+    assert skips("1:2:3").is_some() == false
+    assert skips("1:").is_some() == false
+    assert skips("-1").is_some() == false
+}
+
+test "octal byte fields have three columns" {
+    let buf: std.bytes.Bytes = std.bytes.Bytes.new()
+    for b in [0u8, 7u8, 8u8, 63u8, 64u8, 255u8] { write_octal(mut buf, b) }
+    assert buf.view_of() == b"  0  7 10 77100377"
+}
+
+
+test "counts reject overflow instead of reporting equality" {
+    assert count("9223372036854775807") == .Some(9223372036854775807u64)
+    assert count("9223372036854775808").is_some() == false
+    assert count("18446744073709551616").is_some() == false
+    assert count("8EiB").is_some() == false
+    assert count("7EiB") == .Some(8070450532247928832u64)
+    assert count("+1KB") == .Some(1000u64)
+    assert count("1KiB") == .Some(1024u64)
+}
+
+test "GNU count bases and suffixes" {
+    assert count("010") == .Some(8u64)
+    assert count("08").is_none()
+    assert count("  +0x10") == .Some(16u64)
+    assert count("0b11K") == .Some(3072u64)
+    assert count("-0") == .Some(0u64)
+    assert count("-1").is_none()
+    assert count("0Y") == .Some(0u64)
+    assert count("1Y").is_none()
+    assert count("1 ").is_none()
+    assert count("K") == .Some(1024u64)
+    assert count("KB") == .Some(1000u64)
+    assert count("+K").is_none()
+}

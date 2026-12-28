@@ -121,6 +121,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bbase32` | Encodes or decodes base32 | `base32` | yes |
 | `bbase64` | Encodes and decodes base64 | `base64` | yes |
 | `bcksum` | Prints the CRC and size of files | `cksum` | yes |
+| `bcmp` | Finds the first byte where two files differ | `cmp` | yes |
 | `bcsv` * | Counts, selects and filters CSV |  | yes |
 | `bexpr` | Works out an expression | `expr` | yes |
 | `bhd` | Shows bytes in hex and as text | `hd` | yes |
@@ -158,7 +159,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bwhoami` | Prints your user name | `whoami` |  |
 | `bxargs` | Runs commands built from input, several at once | `xargs` | yes |
 
-89 tools: 70 written here, and 19 marked * made by
+90 tools: 71 written here, and 19 marked * made by
 [Anomaly](https://github.com/anomalyco/blood), the authors of Blood, and included unchanged.
 <!-- /tools -->
 

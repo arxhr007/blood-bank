@@ -1,0 +1,11 @@
+/// `bcmp`: Finds the first byte where two files differ.
+Package {
+    name: "bcmp"
+    src: "."
+    entry: "bcmp.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    // Seek a redirected regular stdin through the standard descriptor API.
+    ffi: Ffi {}
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}
