@@ -1,0 +1,9 @@
+/// `bjenkins`: prints the Jenkins one-at-a-time hash of the input.
+Package {
+    name: "bjenkins"
+    src: "."
+    entry: "bjenkins.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

@@ -1,0 +1,32 @@
+/// `belfhash`: prints the ELF hash of the input.
+namespace belfhash
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "belfhash", about: "Prints the ELF hash of the input")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+@overflow(wrap)
+pub fn sum(d: [u8]) -> u64 {
+    let h: u64 = 0
+    for c in d {
+        h = (h << 4u64) + c.to_u64()
+        let g: u64 = h & 4026531840u64
+        h = (h ^ (g >> 24u64)) & 268435455u64
+    }
+    h
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    more.line(ops.hex(sum(d.view_of()), 8))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("belfhash", "belfhash 0.1.0") { a => kit.exit("belfhash", try run(a)) }
+    }
+}

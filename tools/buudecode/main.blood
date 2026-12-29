@@ -1,0 +1,58 @@
+/// `buudecode`: decodes uuencoded text to standard output.
+namespace buudecode
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "buudecode", about: "Decodes uuencoded text to standard output")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+priv fn value(c: u8) -> u64 { (c.to_u64() + 32) & 63u64 }
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let inside: bool = false
+    let from: u64 = 0
+    for i in 0..d.len {
+        if d[i] != '\n' { continue }
+        let line: [u8] = d[from..i]
+        from = i + 1
+        if !inside {
+            inside = line.len > 6 && line[0] == 'b' && line[1] == 'e' && line[2] == 'g' && line[3] == 'i' && line[4] == 'n'
+            continue
+        }
+        if line.len == 3 && line[0] == 'e' && line[1] == 'n' && line[2] == 'd' { return .Some(out) }
+        if line.len == 0 { return .None }
+        let left: u64 = value(line[0])
+        let k: u64 = 1
+        while left > 0 {
+            if k + 4 > line.len { return .None }
+            let v: u64 = 0
+            for j in 0..4u64 { v = (v << 6u64) | value(line[k + j]) }
+            k += 4
+            for j in 0..3u64 {
+                if left == 0 { break }
+                out.push_byte(((v >> (16 - j * 8)) & 255u64).to_u8())
+                left -= 1
+            }
+        }
+    }
+    .None
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("buudecode: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("buudecode", "buudecode 0.1.0") { a => kit.exit("buudecode", try run(a)) }
+    }
+}

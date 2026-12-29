@@ -1,0 +1,9 @@
+{
+  "about": "Converts Latin-1 text to UTF-8",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

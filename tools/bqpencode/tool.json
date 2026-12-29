@@ -1,0 +1,9 @@
+{
+  "about": "Encodes as quoted-printable, as used in mail",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

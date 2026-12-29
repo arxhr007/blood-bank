@@ -1,0 +1,9 @@
+{
+  "about": "Encodes as Ascii85",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

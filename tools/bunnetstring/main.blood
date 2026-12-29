@@ -1,0 +1,47 @@
+/// `bunnetstring`: reads netstrings and prints what they hold.
+namespace bunnetstring
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bunnetstring", about: "Reads netstrings and prints what they hold")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < d.len {
+        if d[i] == '\n' {
+            i += 1
+            continue
+        }
+        let n: u64 = 0
+        let size: u64 = 0
+        while i < d.len && ops.is_digit(d[i]) && size < 12 {
+            n = n * 10 + (d[i] - '0').to_u64()
+            i += 1
+            size += 1
+        }
+        if size == 0 || i >= d.len || d[i] != ':' || n + 1 >= d.len - i || d[i + n + 1] != ',' { return .None }
+        out.push_bytes(d[i + 1..i + n + 1])
+        i += n + 2
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("bunnetstring: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bunnetstring", "bunnetstring 0.1.0") { a => kit.exit("bunnetstring", try run(a)) }
+    }
+}

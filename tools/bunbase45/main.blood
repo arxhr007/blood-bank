@@ -1,0 +1,54 @@
+/// `bunbase45`: decodes base45.
+namespace bunbase45
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bunbase45", about: "Decodes base45")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let set: str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $$%*+-./:"
+    let v: u64 = 0
+    let scale: u64 = 1
+    let n: u64 = 0
+    for c in d {
+        if c == '\n' || c == '\r' { continue }
+        let k: u64 = 45
+        for j in 0..45u64 {
+            if set.byte(j) == c { k = j }
+        }
+        if k == 45 { return .None }
+        v += k * scale
+        scale *= 45
+        n += 1
+        if n == 3 {
+            if v > 65535 { return .None }
+            out.push_u16_be(v.to_u16())
+            v = 0
+            scale = 1
+            n = 0
+        }
+    }
+    if n == 1 || v > 255 { return .None }
+    if n == 2 { out.push_byte(v.to_u8()) }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("bunbase45: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bunbase45", "bunbase45 0.1.0") { a => kit.exit("bunbase45", try run(a)) }
+    }
+}

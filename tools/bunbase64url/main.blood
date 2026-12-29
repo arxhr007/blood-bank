@@ -1,0 +1,48 @@
+/// `bunbase64url`: decodes web-safe base64.
+namespace bunbase64url
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bunbase64url", about: "Decodes web-safe base64")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let held: u64 = 0
+    let bits: u64 = 0
+    for c in d {
+        if c == '\n' || c == '\r' || c == '=' { continue }
+        let n: u64 = 0
+        if ops.is_upper(c) { n = (c - 'A').to_u64() }
+        else if ops.is_lower(c) { n = (c - 'a').to_u64() + 26 }
+        else if ops.is_digit(c) { n = (c - '0').to_u64() + 52 }
+        else if c == '-' { n = 62 }
+        else if c == '_' { n = 63 }
+        else { return .None }
+        held = ((held << 6u64) | n) & 16777215u64
+        bits += 6
+        if bits >= 8 {
+            bits -= 8
+            out.push_byte(((held >> bits) & 255u64).to_u8())
+        }
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("bunbase64url: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bunbase64url", "bunbase64url 0.1.0") { a => kit.exit("bunbase64url", try run(a)) }
+    }
+}

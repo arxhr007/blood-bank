@@ -1,0 +1,9 @@
+{
+  "about": "Encodes as base64 that is safe in a web address",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

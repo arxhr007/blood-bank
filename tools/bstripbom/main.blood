@@ -1,0 +1,32 @@
+/// `bstripbom`: removes a byte-order mark.
+namespace bstripbom
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bstripbom", about: "Removes a byte-order mark")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let from: u64 = if d.len >= 3 && d[0] == 239u8 && d[1] == 187u8 && d[2] == 191u8 { 3 } else { 0 }
+    out.push_bytes(d[from..d.len])
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("bstripbom: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bstripbom", "bstripbom 0.1.0") { a => kit.exit("bstripbom", try run(a)) }
+    }
+}

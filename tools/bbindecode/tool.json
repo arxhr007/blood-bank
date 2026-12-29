@@ -1,0 +1,9 @@
+{
+  "about": "Reads bytes written as eight binary digits",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

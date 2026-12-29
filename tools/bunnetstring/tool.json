@@ -1,0 +1,9 @@
+{
+  "about": "Reads netstrings and prints what they hold",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

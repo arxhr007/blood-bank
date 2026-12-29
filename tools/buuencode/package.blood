@@ -1,0 +1,9 @@
+/// `buuencode`: encodes a file the old uuencode way.
+Package {
+    name: "buuencode"
+    src: "."
+    entry: "buuencode.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

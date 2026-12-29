@@ -1,0 +1,9 @@
+{
+  "about": "Encodes a file the old uuencode way",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

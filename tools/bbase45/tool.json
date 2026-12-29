@@ -1,0 +1,9 @@
+{
+  "about": "Encodes as base45, the form used in QR codes",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

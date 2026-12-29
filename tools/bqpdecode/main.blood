@@ -1,0 +1,48 @@
+/// `bqpdecode`: decodes quoted-printable.
+namespace bqpdecode
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bqpdecode", about: "Decodes quoted-printable")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < d.len {
+        if d[i] != '=' {
+            out.push_byte(d[i])
+            i += 1
+            continue
+        }
+        if i + 1 < d.len && d[i + 1] == '\n' {
+            i += 2
+            continue
+        }
+        if i + 2 >= d.len { return .None }
+        let a: u8 = ops.digit(d[i + 1])
+        let b: u8 = ops.digit(d[i + 2])
+        if a > 15u8 || b > 15u8 { return .None }
+        out.push_byte(a * 16u8 + b)
+        i += 3
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("bqpdecode: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bqpdecode", "bqpdecode 0.1.0") { a => kit.exit("bqpdecode", try run(a)) }
+    }
+}

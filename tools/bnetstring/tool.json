@@ -1,0 +1,9 @@
+{
+  "about": "Wraps the input as a netstring",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

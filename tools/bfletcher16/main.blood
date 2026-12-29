@@ -1,0 +1,32 @@
+/// `bfletcher16`: prints the Fletcher-16 sum of the input.
+namespace bfletcher16
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bfletcher16", about: "Prints the Fletcher-16 sum of the input")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+@overflow(wrap)
+pub fn sum(d: [u8]) -> u64 {
+    let a: u64 = 0
+    let b: u64 = 0
+    for c in d {
+        a = (a + c.to_u64()) % 255
+        b = (b + a) % 255
+    }
+    b * 256 + a
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    more.line(ops.hex(sum(d.view_of()), 4))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bfletcher16", "bfletcher16 0.1.0") { a => kit.exit("bfletcher16", try run(a)) }
+    }
+}

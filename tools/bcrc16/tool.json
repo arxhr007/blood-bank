@@ -1,0 +1,9 @@
+{
+  "about": "Prints the CRC-16 (ARC) of the input",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

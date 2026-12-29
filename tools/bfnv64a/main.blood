@@ -1,0 +1,30 @@
+/// `bfnv64a`: prints the 64-bit FNV-1a hash of the input.
+namespace bfnv64a
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bfnv64a", about: "Prints the 64-bit FNV-1a hash of the input")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+@overflow(wrap)
+pub fn sum(d: [u8]) -> u64 {
+    let h: u64 = 14695981039346656037
+    for c in d {
+        h = ((h ^ c.to_u64()) * 1099511628211) & 18446744073709551615u64
+    }
+    h
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    more.line(ops.hex(sum(d.view_of()), 16))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bfnv64a", "bfnv64a 0.1.0") { a => kit.exit("bfnv64a", try run(a)) }
+    }
+}

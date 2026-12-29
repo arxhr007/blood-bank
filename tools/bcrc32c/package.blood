@@ -1,0 +1,9 @@
+/// `bcrc32c`: prints the CRC-32C of the input.
+Package {
+    name: "bcrc32c"
+    src: "."
+    entry: "bcrc32c.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

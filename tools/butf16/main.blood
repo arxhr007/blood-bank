@@ -1,0 +1,39 @@
+/// `butf16`: converts UTF-8 to UTF-16, little end first.
+namespace butf16
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "butf16", about: "Converts UTF-8 to UTF-16, little end first")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let text: Option<str> = try { .Some(std.text.from_utf8_slice(d)?) } catch { std.Malformed { .. } => .None }
+    let .Some(s) = text else { return .None }
+    for c in s.chars() {
+        if c < 65536u32 { out.push_u16_le(c.to_u16()) } else {
+            let v: u32 = c - 65536u32
+            out.push_u16_le((55296u32 + (v >> 10u32)).to_u16())
+            out.push_u16_le((56320u32 + (v & 1023u32)).to_u16())
+        }
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("butf16: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("butf16", "butf16 0.1.0") { a => kit.exit("butf16", try run(a)) }
+    }
+}

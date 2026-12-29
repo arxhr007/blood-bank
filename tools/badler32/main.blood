@@ -1,0 +1,32 @@
+/// `badler32`: prints the Adler-32 of the input.
+namespace badler32
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "badler32", about: "Prints the Adler-32 of the input")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+@overflow(wrap)
+pub fn sum(d: [u8]) -> u64 {
+    let a: u64 = 1
+    let b: u64 = 0
+    for c in d {
+        a = (a + c.to_u64()) % 65521
+        b = (b + a) % 65521
+    }
+    b * 65536 + a
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    more.line(ops.hex(sum(d.view_of()), 8))?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("badler32", "badler32 0.1.0") { a => kit.exit("badler32", try run(a)) }
+    }
+}

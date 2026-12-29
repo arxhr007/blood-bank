@@ -1,0 +1,52 @@
+/// `bunrle`: turns a list of runs back into bytes.
+namespace bunrle
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bunrle", about: "Turns a list of runs back into bytes")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let numbers: Vec<u64> = []
+    let n: u64 = 0
+    let size: u64 = 0
+    for c in d {
+        if ops.is_digit(c) && size < 9 {
+            n = n * 10 + (c - '0').to_u64()
+            size += 1
+        } else if c == ' ' || c == '\n' {
+            if size > 0 { numbers.push(n) }
+            n = 0
+            size = 0
+        } else {
+            return .None
+        }
+    }
+    if size > 0 || numbers.len() % 2 != 0 { return .None }
+    let i: u64 = 0
+    while i < numbers.len() {
+        if numbers[i + 1] > 255 || numbers[i] > 1048576 || out.len() > 67108864 { return .None }
+        for _ in 0..numbers[i] { out.push_byte(numbers[i + 1].to_u8()) }
+        i += 2
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("bunrle: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bunrle", "bunrle 0.1.0") { a => kit.exit("bunrle", try run(a)) }
+    }
+}

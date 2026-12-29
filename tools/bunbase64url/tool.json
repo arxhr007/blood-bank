@@ -1,0 +1,9 @@
+{
+  "about": "Decodes web-safe base64",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

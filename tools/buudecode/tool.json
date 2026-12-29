@@ -1,0 +1,9 @@
+{
+  "about": "Decodes uuencoded text to standard output",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

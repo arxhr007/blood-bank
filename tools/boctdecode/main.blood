@@ -1,0 +1,46 @@
+/// `boctdecode`: reads bytes written as three octal digits.
+namespace boctdecode
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "boctdecode", about: "Reads bytes written as three octal digits")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let value: u64 = 0
+    let size: u64 = 0
+    for i in 0..d.len + 1 {
+        let blank: bool = i == d.len || d[i] == ' ' || d[i] == '\n' || d[i] == '\t' || d[i] == '\r'
+        if blank {
+            if size > 0 { out.push_byte(value.to_u8()) }
+            value = 0
+            size = 0
+            continue
+        }
+        let n: u64 = ops.digit(d[i]).to_u64()
+        if n >= 8 { return .None }
+        value = value * 8 + n
+        size += 1
+        if value > 255 { return .None }
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("boctdecode: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("boctdecode", "boctdecode 0.1.0") { a => kit.exit("boctdecode", try run(a)) }
+    }
+}

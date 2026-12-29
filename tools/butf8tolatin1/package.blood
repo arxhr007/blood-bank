@@ -1,0 +1,9 @@
+/// `butf8tolatin1`: converts UTF-8 text to Latin-1.
+Package {
+    name: "butf8tolatin1"
+    src: "."
+    entry: "butf8tolatin1.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

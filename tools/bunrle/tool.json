@@ -1,0 +1,9 @@
+{
+  "about": "Turns a list of runs back into bytes",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

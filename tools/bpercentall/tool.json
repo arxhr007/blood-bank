@@ -1,0 +1,9 @@
+{
+  "about": "Writes every byte as %XX",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

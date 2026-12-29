@@ -1,0 +1,48 @@
+/// `bbase85`: encodes as the base85 that git uses.
+namespace bbase85
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bbase85", about: "Encodes as the base85 that git uses")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0
+    let z: bool = false
+    while i < d.len {
+        let n: u64 = std.num.min(d.len - i, 4)
+        let v: u64 = 0
+        for k in 0..4u64 { v = (v << 8u64) | if k < n { d[i + k].to_u64() } else { 0u64 } }
+        i += n
+        
+        let five: [u8; 5] = [0u8; 5]
+        let k: u64 = 5
+        while k > 0 {
+            k -= 1
+            five[k] = (v % 85).to_u8()
+            v = v / 85
+        }
+        for j in 0..n + 1 { out.push_byte("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$$%&()*+-;<=>?@^_`{|}~".byte(five[j].to_u64())) }
+    }
+    out.push_byte('\n')
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("bbase85: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bbase85", "bbase85 0.1.0") { a => kit.exit("bbase85", try run(a)) }
+    }
+}

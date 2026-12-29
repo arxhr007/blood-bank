@@ -1,0 +1,9 @@
+{
+  "about": "Encodes as the base85 that git uses",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

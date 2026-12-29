@@ -1,0 +1,36 @@
+/// `blatin1toutf8`: converts Latin-1 text to UTF-8.
+namespace blatin1toutf8
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "blatin1toutf8", about: "Converts Latin-1 text to UTF-8")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for c in d {
+        if c < 128u8 { out.push_byte(c) } else {
+            out.push_byte(192u8 | (c >> 6u8))
+            out.push_byte(128u8 | (c & 63u8))
+        }
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("blatin1toutf8: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("blatin1toutf8", "blatin1toutf8 0.1.0") { a => kit.exit("blatin1toutf8", try run(a)) }
+    }
+}

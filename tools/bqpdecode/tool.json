@@ -1,0 +1,9 @@
+{
+  "about": "Decodes quoted-printable",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

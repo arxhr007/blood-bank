@@ -1,0 +1,9 @@
+{
+  "about": "Puts a byte-order mark before the text",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

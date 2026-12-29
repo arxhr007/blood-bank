@@ -1,0 +1,9 @@
+{
+  "about": "Prints the Jenkins one-at-a-time hash of the input",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

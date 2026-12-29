@@ -1,0 +1,48 @@
+/// `buuencode`: encodes a file the old uuencode way.
+namespace buuencode
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "buuencode", about: "Encodes a file the old uuencode way")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+priv fn mark(v: u64) -> u8 { if v == 0 { '`' } else { 32u8 + v.to_u8() } }
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    out.push_str("begin 644 -\n")
+    let i: u64 = 0
+    while i < d.len {
+        let n: u64 = std.num.min(d.len - i, 45)
+        out.push_byte(mark(n))
+        let k: u64 = 0
+        while k < n {
+            let v: u64 = 0
+            for j in 0..3u64 { v = (v << 8u64) | if k + j < n { d[i + k + j].to_u64() } else { 0u64 } }
+            for j in 0..4u64 { out.push_byte(mark((v >> (18 - j * 6)) & 63u64)) }
+            k += 3
+        }
+        out.push_byte('\n')
+        i += n
+    }
+    out.push_str("`\nend\n")
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("buuencode: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("buuencode", "buuencode 0.1.0") { a => kit.exit("buuencode", try run(a)) }
+    }
+}

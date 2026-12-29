@@ -1,0 +1,9 @@
+{
+  "about": "Prints the CRC-32C of the input",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

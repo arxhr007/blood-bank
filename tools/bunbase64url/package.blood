@@ -1,0 +1,9 @@
+/// `bunbase64url`: decodes web-safe base64.
+Package {
+    name: "bunbase64url"
+    src: "."
+    entry: "bunbase64url.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

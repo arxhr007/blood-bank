@@ -1,0 +1,9 @@
+{
+  "about": "Reads bytes written as two hex digits",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

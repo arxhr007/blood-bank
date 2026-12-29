@@ -1,0 +1,9 @@
+{
+  "about": "Converts UTF-8 to UTF-16, little end first",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

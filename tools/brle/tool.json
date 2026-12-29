@@ -1,0 +1,9 @@
+{
+  "about": "Lists runs of equal bytes as count and value",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

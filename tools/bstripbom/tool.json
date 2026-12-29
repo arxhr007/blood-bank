@@ -1,0 +1,9 @@
+{
+  "about": "Removes a byte-order mark",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

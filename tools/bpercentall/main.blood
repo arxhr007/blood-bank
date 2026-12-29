@@ -1,0 +1,37 @@
+/// `bpercentall`: writes every byte as %XX.
+namespace bpercentall
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bpercentall", about: "Writes every byte as %XX")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let digits: str = "0123456789ABCDEF"
+    for c in d {
+        out.push_byte('%')
+        out.push_byte(digits.byte((c >> 4u8).to_u64()))
+        out.push_byte(digits.byte((c & 15u8).to_u64()))
+    }
+    out.push_byte('\n')
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("bpercentall: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpercentall", "bpercentall 0.1.0") { a => kit.exit("bpercentall", try run(a)) }
+    }
+}

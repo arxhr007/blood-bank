@@ -1,0 +1,44 @@
+/// `bbase64url`: encodes as base64 that is safe in a web address.
+namespace bbase64url
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bbase64url", about: "Encodes as base64 that is safe in a web address")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let set: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    let held: u64 = 0
+    let bits: u64 = 0
+    for c in d {
+        held = (held << 8u64) | c.to_u64()
+        bits += 8
+        while bits >= 6 {
+            bits -= 6
+            out.push_byte(set.byte((held >> bits) & 63u64))
+        }
+        held = held & 63u64
+    }
+    if bits > 0 { out.push_byte(set.byte((held << (6 - bits)) & 63u64)) }
+    out.push_byte('\n')
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("bbase64url: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bbase64url", "bbase64url 0.1.0") { a => kit.exit("bbase64url", try run(a)) }
+    }
+}

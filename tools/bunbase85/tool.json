@@ -1,0 +1,9 @@
+{
+  "about": "Decodes git's base85",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

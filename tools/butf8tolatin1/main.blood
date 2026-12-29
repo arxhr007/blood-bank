@@ -1,0 +1,36 @@
+/// `butf8tolatin1`: converts UTF-8 text to Latin-1.
+namespace butf8tolatin1
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "butf8tolatin1", about: "Converts UTF-8 text to Latin-1")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let text: Option<str> = try { .Some(std.text.from_utf8_slice(d)?) } catch { std.Malformed { .. } => .None }
+    let .Some(s) = text else { return .None }
+    for c in s.chars() {
+        if c > 255u32 { return .None }
+        out.push_byte(c.to_u8())
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("butf8tolatin1: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("butf8tolatin1", "butf8tolatin1 0.1.0") { a => kit.exit("butf8tolatin1", try run(a)) }
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Prints the 32-bit FNV-1 hash of the input",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

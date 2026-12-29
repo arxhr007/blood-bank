@@ -1,0 +1,9 @@
+/// `bbase45`: encodes as base45, the form used in QR codes.
+Package {
+    name: "bbase45"
+    src: "."
+    entry: "bbase45.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

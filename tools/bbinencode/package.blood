@@ -1,0 +1,9 @@
+/// `bbinencode`: writes each byte as eight binary digits.
+Package {
+    name: "bbinencode"
+    src: "."
+    entry: "bbinencode.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

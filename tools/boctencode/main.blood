@@ -1,0 +1,44 @@
+/// `boctencode`: writes each byte as three octal digits.
+namespace boctencode
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "boctencode", about: "Writes each byte as three octal digits")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let digits: str = "0123456789abcdef"
+    for i in 0..d.len {
+        if i > 0 { out.push_byte(' ') }
+        let v: u64 = d[i].to_u64()
+        let width: u64 = 3
+        let k: u64 = width
+        while k > 0 {
+            k -= 1
+            let p: u64 = 1
+            for _ in 0..k { p *= 8 }
+            out.push_byte(digits.byte(v / p % 8))
+        }
+    }
+    out.push_byte('\n')
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let d: std.bytes.Bytes = more.bytes(a.files)?
+    let .Some(out) = convert(d.view_of()) else {
+        std.sys.Stdio.eprintln("boctencode: the input is not valid")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("boctencode", "boctencode 0.1.0") { a => kit.exit("boctencode", try run(a)) }
+    }
+}

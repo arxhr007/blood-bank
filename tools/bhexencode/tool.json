@@ -1,0 +1,9 @@
+{
+  "about": "Writes each byte as two hex digits",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}
