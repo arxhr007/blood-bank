@@ -1,0 +1,9 @@
+{
+  "about": "Prints each number as a percentage of the total",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

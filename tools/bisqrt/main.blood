@@ -1,0 +1,36 @@
+/// `bisqrt`: prints the whole square root of N.
+namespace bisqrt
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bisqrt", about: "Prints the whole square root of N")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "N", help: "values; standard input when there are none") priv values: Vec<str>,
+}
+
+pub fn one(s: str) -> Option<str> {
+    let n: u64 = more.num(s) ?? return .None
+    if n > 1000000000000 { return .None }
+    let r: u64 = n.to_f64().sqrt().to_u64()
+    while r * r > n { r -= 1 }
+    while (r + 1) * (r + 1) <= n { r += 1 }
+    .Some("$r")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let words: Vec<str> = if a.values.len() > 0 { a.values.clone() } else { more.words(more.text([])?) }
+    let code: u8 = 0
+    for w in words {
+        if one(w) is .Some(out) { more.line(out)? } else {
+            std.sys.Stdio.eprintln("bisqrt: '$w' is not valid")
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bisqrt", "bisqrt 0.1.0") { a => kit.exit("bisqrt", try run(a)) }
+    }
+}

@@ -1,0 +1,40 @@
+/// `bcollatz`: counts the Collatz steps from N down to 1.
+namespace bcollatz
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bcollatz", about: "Counts the Collatz steps from N down to 1")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "N", help: "values; standard input when there are none") priv values: Vec<str>,
+}
+
+pub fn one(s: str) -> Option<str> {
+    let n: u64 = more.num(s) ?? return .None
+    if n > 1000000000000 { return .None }
+    if n == 0 { return .None }
+    let x: u64 = n
+    let steps: u64 = 0
+    while x > 1 {
+        x = if x % 2 == 0 { x / 2 } else { 3 * x + 1 }
+        steps += 1
+    }
+    .Some("$steps")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let words: Vec<str> = if a.values.len() > 0 { a.values.clone() } else { more.words(more.text([])?) }
+    let code: u8 = 0
+    for w in words {
+        if one(w) is .Some(out) { more.line(out)? } else {
+            std.sys.Stdio.eprintln("bcollatz: '$w' is not valid")
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcollatz", "bcollatz 0.1.0") { a => kit.exit("bcollatz", try run(a)) }
+    }
+}

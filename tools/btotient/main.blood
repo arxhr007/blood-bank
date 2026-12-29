@@ -1,0 +1,45 @@
+/// `btotient`: prints Euler's totient of N.
+namespace btotient
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "btotient", about: "Prints Euler's totient of N")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "N", help: "values; standard input when there are none") priv values: Vec<str>,
+}
+
+pub fn one(s: str) -> Option<str> {
+    let n: u64 = more.num(s) ?? return .None
+    if n > 1000000000000 { return .None }
+    if n == 0 { return .None }
+    let left: u64 = n
+    let out: u64 = n
+    let p: u64 = 2
+    while p * p <= left {
+        if left % p == 0 {
+            while left % p == 0 { left = left / p }
+            out -= out / p
+        }
+        p += 1
+    }
+    if left > 1 { out -= out / left }
+    .Some("$out")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let words: Vec<str> = if a.values.len() > 0 { a.values.clone() } else { more.words(more.text([])?) }
+    let code: u8 = 0
+    for w in words {
+        if one(w) is .Some(out) { more.line(out)? } else {
+            std.sys.Stdio.eprintln("btotient: '$w' is not valid")
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("btotient", "btotient 0.1.0") { a => kit.exit("btotient", try run(a)) }
+    }
+}

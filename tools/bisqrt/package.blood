@@ -1,0 +1,9 @@
+/// `bisqrt`: prints the whole square root of N.
+Package {
+    name: "bisqrt"
+    src: "."
+    entry: "bisqrt.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

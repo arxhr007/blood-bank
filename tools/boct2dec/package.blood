@@ -1,0 +1,9 @@
+/// `boct2dec`: reads octal numbers.
+Package {
+    name: "boct2dec"
+    src: "."
+    entry: "boct2dec.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

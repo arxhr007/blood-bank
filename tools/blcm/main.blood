@@ -1,0 +1,45 @@
+/// `blcm`: prints the least common multiple.
+namespace blcm
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "blcm", about: "Prints the least common multiple")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "N N", help: "whole numbers up to a thousand million") priv values: Vec<str>,
+}
+
+pub fn answer(v: Vec<u64>) -> Option<str> {
+    if v.len() < 2 { return .None }
+    for x in v {
+        if x > 1000000000 { return .None }
+    }
+    let out: u64 = v[0]
+    for x in v {
+        let a: u64 = out
+        let b: u64 = x
+        while b > 0 {
+            let r: u64 = a % b
+            a = b
+            b = r
+        }
+        out = if a == 0 { 0u64 } else { out / a * x }
+        if out > 1000000000000 { return .None }
+    }
+    .Some("$out")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let v: Vec<u64> = []
+    for w in a.values {
+        v.push(more.num(w) ?? return kit.usage("blcm", "expected whole numbers"))
+    }
+    let .Some(out) = answer(v) else { return kit.usage("blcm", "expected N N") }
+    more.line(out)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("blcm", "blcm 0.1.0") { a => kit.exit("blcm", try run(a)) }
+    }
+}

@@ -1,0 +1,36 @@
+/// `bchoose`: counts the ways to choose K of N.
+namespace bchoose
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bchoose", about: "Counts the ways to choose K of N")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "N K", help: "whole numbers up to a thousand million") priv values: Vec<str>,
+}
+
+pub fn answer(v: Vec<u64>) -> Option<str> {
+    if v.len() != 2 { return .None }
+    for x in v {
+        if x > 1000000000 { return .None }
+    }
+    if v[1] > v[0] || v[0] > 60 { return .None }
+    let out: u64 = 1
+    for k in 0..std.num.min(v[1], v[0] - v[1]) { out = out * (v[0] - k) / (k + 1) }
+    .Some("$out")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let v: Vec<u64> = []
+    for w in a.values {
+        v.push(more.num(w) ?? return kit.usage("bchoose", "expected whole numbers"))
+    }
+    let .Some(out) = answer(v) else { return kit.usage("bchoose", "expected N K") }
+    more.line(out)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bchoose", "bchoose 0.1.0") { a => kit.exit("bchoose", try run(a)) }
+    }
+}

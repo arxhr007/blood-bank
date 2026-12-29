@@ -1,0 +1,9 @@
+{
+  "about": "Prints the most frequent numbers",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

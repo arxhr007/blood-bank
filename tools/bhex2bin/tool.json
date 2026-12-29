@@ -1,0 +1,9 @@
+{
+  "about": "Writes hex numbers in binary",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

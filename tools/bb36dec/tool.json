@@ -1,0 +1,9 @@
+{
+  "about": "Reads base 36 numbers",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Prints the Nth Fibonacci number",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

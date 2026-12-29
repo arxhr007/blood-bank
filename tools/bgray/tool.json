@@ -1,0 +1,9 @@
+{
+  "about": "Prints the Gray code of N",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

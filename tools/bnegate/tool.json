@@ -1,0 +1,9 @@
+{
+  "about": "Changes the sign of each number",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,43 @@
+/// `bisprime`: says whether N is a prime number.
+namespace bisprime
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bisprime", about: "Says whether N is a prime number")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "N", help: "values; standard input when there are none") priv values: Vec<str>,
+}
+
+pub fn prime(n: u64) -> bool {
+    if n < 2 { return false }
+    let d: u64 = 2
+    while d * d <= n {
+        if n % d == 0 { return false }
+        d += 1
+    }
+    true
+}
+
+pub fn one(s: str) -> Option<str> {
+    let n: u64 = more.num(s) ?? return .None
+    if n > 1000000000000 { return .None }
+    .Some(if prime(n) { "yes" } else { "no" })
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let words: Vec<str> = if a.values.len() > 0 { a.values.clone() } else { more.words(more.text([])?) }
+    let code: u8 = 0
+    for w in words {
+        if one(w) is .Some(out) { more.line(out)? } else {
+            std.sys.Stdio.eprintln("bisprime: '$w' is not valid")
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bisprime", "bisprime 0.1.0") { a => kit.exit("bisprime", try run(a)) }
+    }
+}

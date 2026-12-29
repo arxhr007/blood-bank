@@ -1,0 +1,9 @@
+/// `bmode`: prints the most frequent numbers.
+Package {
+    name: "bmode"
+    src: "."
+    entry: "bmode.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

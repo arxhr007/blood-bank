@@ -1,0 +1,9 @@
+{
+  "about": "Says if N is deficient, perfect or abundant",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

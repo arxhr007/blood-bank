@@ -1,0 +1,44 @@
+/// `bgcd`: prints the greatest common divisor.
+namespace bgcd
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bgcd", about: "Prints the greatest common divisor")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "N N", help: "whole numbers up to a thousand million") priv values: Vec<str>,
+}
+
+pub fn answer(v: Vec<u64>) -> Option<str> {
+    if v.len() < 2 { return .None }
+    for x in v {
+        if x > 1000000000 { return .None }
+    }
+    let out: u64 = v[0]
+    for x in v {
+        let a: u64 = out
+        let b: u64 = x
+        while b > 0 {
+            let r: u64 = a % b
+            a = b
+            b = r
+        }
+        out = a
+    }
+    .Some("$out")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let v: Vec<u64> = []
+    for w in a.values {
+        v.push(more.num(w) ?? return kit.usage("bgcd", "expected whole numbers"))
+    }
+    let .Some(out) = answer(v) else { return kit.usage("bgcd", "expected N N") }
+    more.line(out)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bgcd", "bgcd 0.1.0") { a => kit.exit("bgcd", try run(a)) }
+    }
+}

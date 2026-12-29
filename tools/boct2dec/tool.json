@@ -1,0 +1,9 @@
+{
+  "about": "Reads octal numbers",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

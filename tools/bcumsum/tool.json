@@ -1,0 +1,9 @@
+{
+  "about": "Prints a running total",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Prints the difference of each number from the one before",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

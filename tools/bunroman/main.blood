@@ -1,0 +1,52 @@
+/// `bunroman`: turns Roman numerals into numbers.
+namespace bunroman
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bunroman", about: "Turns Roman numerals into numbers")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "NUMERAL", help: "values; standard input when there are none") priv values: Vec<str>,
+}
+
+priv fn upper(s: str) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for c in ops.chars(s) { out.push(ops.upper(c)) }
+    out
+}
+
+pub fn one(s: str) -> Option<str> {
+    let total: u64 = 0
+    let left: Vec<str> = "M CM D CD C XC L XL X IX V IV I".split(" ")
+    let values: [u64; 13] = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+    let text: str = ops.str_of(upper(s))
+    let at: u64 = 0
+    for i in 0..13u64 {
+        let times: u64 = 0
+        while at + left[i].len() <= text.len() && text[at..at + left[i].len()] == left[i] && times < 3 {
+            total += values[i]
+            at += left[i].len()
+            times += 1
+            if i % 2 == 1 { break }
+        }
+    }
+    if at != text.len() || total == 0 { return .None }
+    .Some("$total")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let words: Vec<str> = if a.values.len() > 0 { a.values.clone() } else { more.words(more.text([])?) }
+    let code: u8 = 0
+    for w in words {
+        if one(w) is .Some(out) { more.line(out)? } else {
+            std.sys.Stdio.eprintln("bunroman: '$w' is not valid")
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bunroman", "bunroman 0.1.0") { a => kit.exit("bunroman", try run(a)) }
+    }
+}

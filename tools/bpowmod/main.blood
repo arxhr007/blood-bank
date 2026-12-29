@@ -1,0 +1,42 @@
+/// `bpowmod`: prints BASE to the EXP, modulo MOD.
+namespace bpowmod
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bpowmod", about: "Prints BASE to the EXP, modulo MOD")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "BASE EXP MOD", help: "whole numbers up to a thousand million") priv values: Vec<str>,
+}
+
+pub fn answer(v: Vec<u64>) -> Option<str> {
+    if v.len() != 3 { return .None }
+    for x in v {
+        if x > 1000000000 { return .None }
+    }
+    if v[2] == 0 { return .None }
+    let out: u64 = 1 % v[2]
+    let b: u64 = v[0] % v[2]
+    let e: u64 = v[1]
+    while e > 0 {
+        if e & 1u64 == 1u64 { out = out * b % v[2] }
+        b = b * b % v[2]
+        e = e >> 1u64
+    }
+    .Some("$out")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let v: Vec<u64> = []
+    for w in a.values {
+        v.push(more.num(w) ?? return kit.usage("bpowmod", "expected whole numbers"))
+    }
+    let .Some(out) = answer(v) else { return kit.usage("bpowmod", "expected BASE EXP MOD") }
+    more.line(out)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpowmod", "bpowmod 0.1.0") { a => kit.exit("bpowmod", try run(a)) }
+    }
+}

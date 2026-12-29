@@ -1,0 +1,9 @@
+/// `bbin2dec`: reads binary numbers.
+Package {
+    name: "bbin2dec"
+    src: "."
+    entry: "bbin2dec.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

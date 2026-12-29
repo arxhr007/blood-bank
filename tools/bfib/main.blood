@@ -1,0 +1,40 @@
+/// `bfib`: prints the Nth Fibonacci number.
+namespace bfib
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bfib", about: "Prints the Nth Fibonacci number")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "N", help: "values; standard input when there are none") priv values: Vec<str>,
+}
+
+pub fn one(s: str) -> Option<str> {
+    let n: u64 = more.num(s) ?? return .None
+    if n > 90 { return .None }
+    let a: u64 = 0
+    let b: u64 = 1
+    for _ in 0..n {
+        let c: u64 = a + b
+        a = b
+        b = c
+    }
+    .Some("$a")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let words: Vec<str> = if a.values.len() > 0 { a.values.clone() } else { more.words(more.text([])?) }
+    let code: u8 = 0
+    for w in words {
+        if one(w) is .Some(out) { more.line(out)? } else {
+            std.sys.Stdio.eprintln("bfib: '$w' is not valid")
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bfib", "bfib 0.1.0") { a => kit.exit("bfib", try run(a)) }
+    }
+}

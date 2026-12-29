@@ -1,0 +1,9 @@
+{
+  "about": "Prints the root mean square",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

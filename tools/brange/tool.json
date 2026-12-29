@@ -1,0 +1,9 @@
+{
+  "about": "Prints the largest number less the smallest",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

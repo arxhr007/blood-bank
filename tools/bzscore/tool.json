@@ -1,0 +1,9 @@
+{
+  "about": "Prints how many standard deviations each number is from the mean",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

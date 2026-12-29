@@ -1,0 +1,9 @@
+{
+  "about": "Says whether N is a prime number",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

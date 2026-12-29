@@ -1,0 +1,43 @@
+/// `bmedian`: prints the middle number.
+namespace bmedian
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bmedian", about: "Prints the middle number")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn result(v: Vec<f64>) -> Vec<f64> {
+    let s: Vec<f64> = v.clone()
+    for i in 1..s.len() {
+        let j: u64 = i
+        while j > 0 && s[j - 1] > s[j] {
+            let t: f64 = s[j]
+            s[j] = s[j - 1]
+            s[j - 1] = t
+            j -= 1
+        }
+    }
+    [(s[(s.len() - 1) / 2] + s[s.len() / 2]) / 2.0]
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let values: Vec<f64> = []
+    for w in more.words(more.text(a.files)?) {
+        let .Some(x) = ops.float(w) else {
+            std.sys.Stdio.eprintln("bmedian: '$w' is not a number")
+            return 1
+        }
+        values.push(x)
+    }
+    if values.len() == 0 { return 1 }
+    for x in result(values) { more.line(ops.show(x))? }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bmedian", "bmedian 0.1.0") { a => kit.exit("bmedian", try run(a)) }
+    }
+}

@@ -1,0 +1,41 @@
+/// `bratio`: reduces a ratio to lowest terms.
+namespace bratio
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bratio", about: "Reduces a ratio to lowest terms")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "A B", help: "whole numbers up to a thousand million") priv values: Vec<str>,
+}
+
+pub fn answer(v: Vec<u64>) -> Option<str> {
+    if v.len() != 2 { return .None }
+    for x in v {
+        if x > 1000000000 { return .None }
+    }
+    let a: u64 = v[0]
+    let b: u64 = v[1]
+    while b > 0 {
+        let r: u64 = a % b
+        a = b
+        b = r
+    }
+    if a == 0 { return .None }
+    .Some("${v[0] / a}:${v[1] / a}")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let v: Vec<u64> = []
+    for w in a.values {
+        v.push(more.num(w) ?? return kit.usage("bratio", "expected whole numbers"))
+    }
+    let .Some(out) = answer(v) else { return kit.usage("bratio", "expected A B") }
+    more.line(out)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bratio", "bratio 0.1.0") { a => kit.exit("bratio", try run(a)) }
+    }
+}

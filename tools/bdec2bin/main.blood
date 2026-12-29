@@ -1,0 +1,45 @@
+/// `bdec2bin`: writes decimal numbers in binary.
+namespace bdec2bin
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bdec2bin", about: "Writes decimal numbers in binary")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "NUMBER", help: "values; standard input when there are none") priv values: Vec<str>,
+}
+
+pub fn one(s: str) -> Option<str> {
+    let n: u64 = 0
+    if s.is_empty() || s.len() > 18 { return .None }
+    for c in ops.chars(s) {
+        let d: u64 = ops.digit(c).to_u64()
+        if d >= 10 { return .None }
+        n = n * 10 + d
+    }
+    let out: Vec<u8> = []
+    let digits: str = "0123456789abcdefghijklmnopqrstuvwxyz"
+    while true {
+        out.push(digits.byte(n % 2))
+        n = n / 2
+        if n == 0 { break }
+    }
+    .Some(ops.str_of(ops.reversed(out)))
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let words: Vec<str> = if a.values.len() > 0 { a.values.clone() } else { more.words(more.text([])?) }
+    let code: u8 = 0
+    for w in words {
+        if one(w) is .Some(out) { more.line(out)? } else {
+            std.sys.Stdio.eprintln("bdec2bin: '$w' is not valid")
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdec2bin", "bdec2bin 0.1.0") { a => kit.exit("bdec2bin", try run(a)) }
+    }
+}

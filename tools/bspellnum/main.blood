@@ -1,0 +1,44 @@
+/// `bspellnum`: writes a number in English words.
+namespace bspellnum
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bspellnum", about: "Writes a number in English words")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "N", help: "values; standard input when there are none") priv values: Vec<str>,
+}
+
+priv fn spell(n: u64) -> str {
+    let ones: Vec<str> = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ")
+    let tens: Vec<str> = "- - twenty thirty forty fifty sixty seventy eighty ninety".split(" ")
+    if n < 20 { return ones[n].clone() }
+    if n < 100 { return if n % 10 == 0 { tens[n / 10].clone() } else { "${tens[n / 10]}-${ones[n % 10]}" } }
+    let size: u64 = if n >= 1000000000 { 1000000000 } else if n >= 1000000 { 1000000 } else if n >= 1000 { 1000 } else { 100 }
+    let word: str = if size == 1000000000 { "billion" } else if size == 1000000 { "million" } else if size == 1000 { "thousand" } else { "hundred" }
+    let head: str = "${spell(n / size)} $word"
+    if n % size == 0 { head } else { "$head ${spell(n % size)}" }
+}
+
+pub fn one(s: str) -> Option<str> {
+    let n: u64 = more.num(s) ?? return .None
+    if n > 999999999999 { return .None }
+    .Some(spell(n))
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let words: Vec<str> = if a.values.len() > 0 { a.values.clone() } else { more.words(more.text([])?) }
+    let code: u8 = 0
+    for w in words {
+        if one(w) is .Some(out) { more.line(out)? } else {
+            std.sys.Stdio.eprintln("bspellnum: '$w' is not valid")
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bspellnum", "bspellnum 0.1.0") { a => kit.exit("bspellnum", try run(a)) }
+    }
+}

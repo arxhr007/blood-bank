@@ -1,0 +1,38 @@
+/// `bhmean`: prints the harmonic mean.
+namespace bhmean
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bhmean", about: "Prints the harmonic mean")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn result(v: Vec<f64>) -> Vec<f64> {
+    let sum: f64 = 0.0
+    for x in v {
+        if x <= 0.0 { return [] }
+        sum += 1.0 / x
+    }
+    [v.len().to_f64() / sum]
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let values: Vec<f64> = []
+    for w in more.words(more.text(a.files)?) {
+        let .Some(x) = ops.float(w) else {
+            std.sys.Stdio.eprintln("bhmean: '$w' is not a number")
+            return 1
+        }
+        values.push(x)
+    }
+    if values.len() == 0 { return 1 }
+    for x in result(values) { more.line(ops.show(x))? }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bhmean", "bhmean 0.1.0") { a => kit.exit("bhmean", try run(a)) }
+    }
+}

@@ -1,0 +1,9 @@
+/// `bgcd`: prints the greatest common divisor.
+Package {
+    name: "bgcd"
+    src: "."
+    entry: "bgcd.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

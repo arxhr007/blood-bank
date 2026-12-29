@@ -1,0 +1,9 @@
+{
+  "about": "Scales the numbers to lie between 0 and 1",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

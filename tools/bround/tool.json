@@ -1,0 +1,9 @@
+{
+  "about": "Rounds each number to the nearest whole number",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

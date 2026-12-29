@@ -1,0 +1,58 @@
+/// `bdivisors`: lists the divisors of N.
+namespace bdivisors
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bdivisors", about: "Lists the divisors of N")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "N", help: "values; standard input when there are none") priv values: Vec<str>,
+}
+
+pub fn divisors(n: u64) -> Vec<u64> {
+    let low: Vec<u64> = []
+    let high: Vec<u64> = []
+    let d: u64 = 1
+    while d * d <= n {
+        if n % d == 0 {
+            low.push(d)
+            if d != n / d { high.push(n / d) }
+        }
+        d += 1
+    }
+    let i: u64 = high.len()
+    while i > 0 {
+        i -= 1
+        low.push(high[i])
+    }
+    low
+}
+
+pub fn one(s: str) -> Option<str> {
+    let n: u64 = more.num(s) ?? return .None
+    if n > 1000000000000 { return .None }
+    if n == 0 { return .None }
+    let out: str = ""
+    for d in divisors(n) {
+        if !out.is_empty() { out.push(" ") }
+        out.push("$d")
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let words: Vec<str> = if a.values.len() > 0 { a.values.clone() } else { more.words(more.text([])?) }
+    let code: u8 = 0
+    for w in words {
+        if one(w) is .Some(out) { more.line(out)? } else {
+            std.sys.Stdio.eprintln("bdivisors: '$w' is not valid")
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdivisors", "bdivisors 0.1.0") { a => kit.exit("bdivisors", try run(a)) }
+    }
+}

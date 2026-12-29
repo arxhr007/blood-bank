@@ -1,0 +1,9 @@
+{
+  "about": "Counts the Collatz steps from N down to 1",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,9 @@
+/// `bnormalize`: scales the numbers to lie between 0 and 1.
+Package {
+    name: "bnormalize"
+    src: "."
+    entry: "bnormalize.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Prints the least common multiple",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}
