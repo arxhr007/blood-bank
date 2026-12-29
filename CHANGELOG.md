@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `bsnake`, `bkebab`, `bcamel` and the other naming tools now split `HTTPServer` into `HTTP` and `Server`.
+
 ## 0.12.0
 
 340 more small tools written in Blood, which makes 545 with Anomaly's 19.

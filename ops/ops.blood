@@ -28,15 +28,21 @@ pub fn lowered(s: str) -> str {
     str_of(out)
 }
 
-/// The words of a name: split at anything that is not a letter or digit, and where `aB` changes case.
+/// The words of a name: split at anything that is not a letter or digit, where `aB` changes case, and in
+/// `ABc` before the `B`.
 /// Letters outside ASCII stay part of their word.
 pub fn parts(s: str) -> Vec<str> {
     let out: Vec<str> = []
     let word: Vec<u8> = []
     let small: bool = false
-    for c in chars(s) {
+    let v: Vec<u8> = chars(s)
+    for i in 0..v.len() {
+        let c: u8 = v[i]
         let inside: bool = is_alnum(c) || c >= 128u8
-        if !inside || (is_upper(c) && small) {
+        // The last capital of a run starts the next word, as the S of `HTTPServer`. The `s` of `IDs` does not.
+        let last: bool = is_upper(c) && i > 0 && is_upper(v[i - 1]) && i + 1 < v.len() && is_lower(v[i + 1]) &&
+            !(v[i + 1] == 's' && (i + 2 == v.len() || !is_lower(v[i + 2])))
+        if !inside || (is_upper(c) && small) || last {
             if word.len() > 0 { out.push(str_of(word)) }
             word = []
         }
