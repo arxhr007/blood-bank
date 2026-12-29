@@ -1,3 +1,5 @@
+[![BloodPkg](https://bloodpkg.org/badge/arxhr007/blood-bank.svg)](https://bloodpkg.org/pkg/arxhr007/blood-bank/)
+
 <p align="center"><img src="docs/banner.png" alt="blood-bank: everyday commands, written in Blood" width="820"></p>
 
 <p align="center">
