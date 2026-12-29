@@ -1,0 +1,9 @@
+{
+  "about": "Writes a table of contents for a Markdown file",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

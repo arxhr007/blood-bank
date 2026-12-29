@@ -1,0 +1,26 @@
+/// `bhostsfile`: lists the entries of the hosts file.
+namespace bhostsfile
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bhostsfile", about: "Lists the entries of the hosts file")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/etc/hosts").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() < 2 || w[0].starts_with("#") { continue }
+        more.line(std.text.join(w, " "))?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bhostsfile", "bhostsfile 0.1.0") { a => kit.exit("bhostsfile", try run(a)) }
+    }
+}

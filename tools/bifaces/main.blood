@@ -1,0 +1,26 @@
+/// `bifaces`: lists the network interfaces.
+namespace bifaces
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bifaces", about: "Lists the network interfaces")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/proc/net/dev").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() < 2 || !w[0].contains(":") { continue }
+        more.line(w[0].split(":")[0].clone())?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bifaces", "bifaces 0.1.0") { a => kit.exit("bifaces", try run(a)) }
+    }
+}

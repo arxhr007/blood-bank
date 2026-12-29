@@ -1,0 +1,8 @@
+{
+  "about": "Lists the environment of a process",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

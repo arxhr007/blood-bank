@@ -1,0 +1,9 @@
+{
+  "about": "Converts weights: mg g kg t oz lb st",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

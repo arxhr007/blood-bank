@@ -1,0 +1,25 @@
+/// `bfstypes`: lists the file systems the kernel can read.
+namespace bfstypes
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bfstypes", about: "Lists the file systems the kernel can read")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/proc/filesystems").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() > 0 { more.line(w[w.len() - 1].clone())? }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bfstypes", "bfstypes 0.1.0") { a => kit.exit("bfstypes", try run(a)) }
+    }
+}

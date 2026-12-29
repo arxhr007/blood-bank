@@ -1,0 +1,9 @@
+/// `bbinaryfiles`: lists the files that are not text.
+Package {
+    name: "bbinaryfiles"
+    src: "."
+    entry: "bbinaryfiles.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "files", caps: [.Fs, .Stdio], allow_ffi: true }]
+}

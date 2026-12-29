@@ -1,0 +1,44 @@
+/// `biban`: checks IBAN bank account numbers.
+namespace biban
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "biban", about: "Checks IBAN bank account numbers")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "values to check") priv values: Vec<str>,
+}
+
+pub fn valid(s: str) -> bool {
+    let v: Vec<u8> = []
+    for c in ops.chars(s) {
+        if c == ' ' { continue }
+        if !ops.is_alnum(c) { return false }
+        v.push(ops.upper(c))
+    }
+    if v.len() < 15 || v.len() > 34 || !ops.is_upper(v[0]) || !ops.is_upper(v[1]) { return false }
+    let rest: u64 = 0
+    for i in 0..v.len() {
+        let c: u8 = v[(i + 4) % v.len()]
+        let d: u64 = ops.digit(c).to_u64()
+        rest = (rest * if d > 9 { 100u64 } else { 10u64 } + d) % 97
+    }
+    rest == 1
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("biban", "expected a value") }
+    let code: u8 = 0
+    for w in a.values {
+        if valid(w) { more.line("valid")? } else {
+            more.line("invalid")?
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("biban", "biban 0.1.0") { a => kit.exit("biban", try run(a)) }
+    }
+}

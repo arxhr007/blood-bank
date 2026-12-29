@@ -1,0 +1,25 @@
+/// `bshells`: lists the shells that may be used to log in.
+namespace bshells
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bshells", about: "Lists the shells that may be used to log in")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/etc/shells").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() > 0 && w[0].starts_with("/") { more.line(w[0].clone())? }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bshells", "bshells 0.1.0") { a => kit.exit("bshells", try run(a)) }
+    }
+}

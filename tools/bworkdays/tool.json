@@ -1,0 +1,9 @@
+{
+  "about": "Counts Monday to Friday from one date up to another",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

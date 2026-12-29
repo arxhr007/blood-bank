@@ -1,0 +1,9 @@
+/// `brandip`: makes up an IPv4 address in the 10.x.x.x range.
+Package {
+    name: "brandip"
+    src: "."
+    entry: "brandip.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

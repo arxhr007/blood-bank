@@ -1,0 +1,9 @@
+{
+  "about": "Lists the #tags in text",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

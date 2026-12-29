@@ -1,0 +1,31 @@
+/// `bnettraffic`: shows bytes received and sent by each interface.
+namespace bnettraffic
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bnettraffic", about: "Shows bytes received and sent by each interface")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    more.line("interface      received          sent")?
+    for line in more.peek("/proc/net/dev").lines() {
+
+        if !line.contains(":") { continue }
+        let p: Vec<str> = line.split(":")
+        let n: Vec<str> = more.words(p[1])
+        if n.len() < 9 { continue }
+        more.line("${more.left(p[0].trim().clone(), 10)}${more.right(n[0].clone(), 13)}${more.right(n[8].clone(), 14)}")?
+
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bnettraffic", "bnettraffic 0.1.0") { a => kit.exit("bnettraffic", try run(a)) }
+    }
+}

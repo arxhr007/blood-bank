@@ -1,0 +1,8 @@
+{
+  "about": "Lists the files that are not text",
+  "group": "files",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

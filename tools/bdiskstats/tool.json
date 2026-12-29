@@ -1,0 +1,8 @@
+{
+  "about": "Shows how much each disk has read and written",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

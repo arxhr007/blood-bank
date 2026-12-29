@@ -1,0 +1,9 @@
+{
+  "about": "Says whether values are semantic versions",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

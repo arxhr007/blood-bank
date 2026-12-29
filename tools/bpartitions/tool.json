@@ -1,0 +1,8 @@
+{
+  "about": "Lists disks and partitions with their sizes",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

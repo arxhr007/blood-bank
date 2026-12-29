@@ -1,0 +1,8 @@
+{
+  "about": "Shows how the memory is used, in MiB",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

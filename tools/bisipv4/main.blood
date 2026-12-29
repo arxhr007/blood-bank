@@ -1,0 +1,36 @@
+/// `bisipv4`: says whether values are IPv4 addresses.
+namespace bisipv4
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bisipv4", about: "Says whether values are IPv4 addresses")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "values to check") priv values: Vec<str>,
+}
+
+pub fn valid(s: str) -> bool {
+    let p: Vec<str> = s.split(".")
+    if p.len() != 4 { return false }
+    for x in p {
+        if !kit.digits(x.clone()) || x.len() > 3 || (x.len() > 1 && x.byte(0) == '0') || (more.num(x.clone()) ?? 256) > 255 { return false }
+    }
+    true
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bisipv4", "expected a value") }
+    let code: u8 = 0
+    for w in a.values {
+        if valid(w) { more.line("valid")? } else {
+            more.line("invalid")?
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bisipv4", "bisipv4 0.1.0") { a => kit.exit("bisipv4", try run(a)) }
+    }
+}

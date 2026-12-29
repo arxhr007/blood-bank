@@ -1,0 +1,46 @@
+/// `broutes`: lists the IPv4 routes.
+namespace broutes
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "broutes", about: "Lists the IPv4 routes")
+priv struct Args {
+
+}
+
+/// The kernel writes addresses backwards in hex.
+priv fn turned(s: str) -> u64 {
+    let v: u64 = 0
+    let i: u64 = s.len()
+    while i >= 2 {
+        i -= 2
+        v = v * 256 + ops.digit(s.byte(i)).to_u64() * 16 + ops.digit(s.byte(i + 1)).to_u64()
+    }
+    v
+}
+
+priv fn dotted(v: u64) -> str { "${v / 16777216 % 256}.${v / 65536 % 256}.${v / 256 % 256}.${v % 256}" }
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    more.line("destination        gateway          interface")?
+    for line in more.peek("/proc/net/route").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() < 8 || w[0] == "Iface" { continue }
+        let mask: u64 = turned(w[7])
+        let bits: u64 = 0
+        while mask > 0 {
+            bits += mask & 1u64
+            mask = mask >> 1u64
+        }
+        let to: str = if bits == 0 { "default" } else { "${dotted(turned(w[1]))}/$bits" }
+        more.line("${more.left(to, 19)}${more.left(dotted(turned(w[2])), 17)}${w[0]}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("broutes", "broutes 0.1.0") { a => kit.exit("broutes", try run(a)) }
+    }
+}

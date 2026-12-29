@@ -1,0 +1,8 @@
+{
+  "about": "Lists the files that hold nothing",
+  "group": "files",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

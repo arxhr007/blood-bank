@@ -1,0 +1,8 @@
+{
+  "about": "Lists the open TCP connections",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

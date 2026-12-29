@@ -1,0 +1,8 @@
+{
+  "about": "Prints the version of the kernel",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

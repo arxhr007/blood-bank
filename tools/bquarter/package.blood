@@ -1,0 +1,9 @@
+/// `bquarter`: prints the quarter of the year of a date.
+Package {
+    name: "bquarter"
+    src: "."
+    entry: "bquarter.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

@@ -1,0 +1,40 @@
+/// `brandword`: makes up a pronounceable word.
+namespace brandword
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "brandword", about: "Makes up a pronounceable word")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", help: "how many (1)") priv count: Option<u64>,
+}
+
+/// A whole number under `n`, none favoured.
+priv fn below(n: u64) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let limit: u64 = std.u64.MAX - std.u64.MAX % n
+    while true {
+        let v: u64 = 0
+        for b in more.random(8)?.view_of() { v = (v << 8u64) | b.to_u64() }
+        if v < limit { return v % n }
+    }
+    0
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    for _ in 0..std.num.min(a.count ?? 1, 100000) {
+        let out: str = ""
+        let first: str = "bdfgklmnprstvz"
+        let second: str = "aeiou"
+        for _ in 0..4 {
+            out.push(ops.str_of([first.byte(below(first.len())?)]))
+            out.push(ops.str_of([second.byte(below(second.len())?)]))
+        }
+        more.line(out)?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("brandword", "brandword 0.1.0") { a => kit.exit("brandword", try run(a)) }
+    }
+}

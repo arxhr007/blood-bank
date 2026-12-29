@@ -1,0 +1,44 @@
+/// `bisipv6`: says whether values are IPv6 addresses.
+namespace bisipv6
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bisipv6", about: "Says whether values are IPv6 addresses")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "values to check") priv values: Vec<str>,
+}
+
+pub fn valid(s: str) -> bool {
+    let halves: Vec<str> = s.split("::")
+    if halves.len() > 2 { return false }
+    let groups: u64 = 0
+    for h in halves {
+        if h.is_empty() { continue }
+        for g in h.split(":") {
+            if g.is_empty() || g.len() > 4 { return false }
+            for c in ops.chars(g.clone()) {
+                if ops.digit(c) > 15u8 { return false }
+            }
+            groups += 1
+        }
+    }
+    if halves.len() == 2 { groups < 8 } else { groups == 8 }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bisipv6", "expected a value") }
+    let code: u8 = 0
+    for w in a.values {
+        if valid(w) { more.line("valid")? } else {
+            more.line("invalid")?
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bisipv6", "bisipv6 0.1.0") { a => kit.exit("bisipv6", try run(a)) }
+    }
+}

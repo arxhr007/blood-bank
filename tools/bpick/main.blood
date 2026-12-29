@@ -1,0 +1,33 @@
+/// `bpick`: picks one of the arguments, or one line of standard input.
+namespace bpick
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bpick", about: "Picks one of the arguments, or one line of standard input")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "ITEM", help: "choices") priv values: Vec<str>,
+}
+
+/// A whole number under `n`, none favoured.
+priv fn below(n: u64) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let limit: u64 = std.u64.MAX - std.u64.MAX % n
+    while true {
+        let v: u64 = 0
+        for b in more.random(8)?.view_of() { v = (v << 8u64) | b.to_u64() }
+        if v < limit { return v % n }
+    }
+    0
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let items: Vec<str> = if a.values.len() > 0 { a.values.clone() } else { more.text([])?.lines() }
+    if items.len() == 0 { return 1 }
+    more.line(items[below(items.len())?].clone())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpick", "bpick 0.1.0") { a => kit.exit("bpick", try run(a)) }
+    }
+}

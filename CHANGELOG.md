@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+340 more small tools written in Blood, which makes 545 with Anomaly's 19.
+
+- Text: changing case and naming style, trimming, quoting, filtering and reordering lines, and finding tags,
+  links and code in HTML and Markdown.
+- Data: encoders and decoders, checksums and hashes, statistics, number theory, bases, unit and colour
+  conversion, dates, IP addresses, versions and checks for card, book and bank numbers.
+- System and files: what `/proc` knows about the machine and its processes, and searches over a folder.
+- None of them takes over an old command name. They are compared with expected output in `tests/many.py`,
+  and the system ones are only checked for running correctly.
+
 ## 0.11.1
 
 Seventeen new tools, among them the nine that were asked for in the issues.

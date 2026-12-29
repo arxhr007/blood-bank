@@ -1,0 +1,31 @@
+/// `bsrcs`: lists the src addresses in HTML.
+namespace bsrcs
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bsrcs", about: "Lists the src addresses in HTML")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn find(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let parts: Vec<str> = s.split("src=\"")
+    for i in 1..parts.len() {
+        let v: Vec<str> = parts[i].split("\"")
+        if v.len() > 1 { out.push(v[0].clone()) }
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let text: str = more.text(a.files)?
+    for x in find(text) { more.line(x)? }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bsrcs", "bsrcs 0.1.0") { a => kit.exit("bsrcs", try run(a)) }
+    }
+}

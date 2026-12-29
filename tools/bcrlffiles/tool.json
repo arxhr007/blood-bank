@@ -1,0 +1,8 @@
+{
+  "about": "Lists the files that have Windows line endings",
+  "group": "files",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

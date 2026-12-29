@@ -1,0 +1,8 @@
+{
+  "about": "Picks one of the arguments, or one line of standard input",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

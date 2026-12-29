@@ -1,0 +1,8 @@
+{
+  "about": "Prints the arguments a process was started with",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

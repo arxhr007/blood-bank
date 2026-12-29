@@ -1,0 +1,8 @@
+{
+  "about": "Adds up the sizes of the files under a folder",
+  "group": "files",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

@@ -1,0 +1,39 @@
+/// `benergy`: converts energy: J kJ cal kcal Wh kWh BTU.
+namespace benergy
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "benergy", about: "Converts energy: J kJ cal kcal Wh kWh BTU")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE FROM TO", help: "VALUE FROM TO") priv values: Vec<str>,
+}
+
+pub fn answer(v: Vec<str>) -> Option<str> {
+    let x: f64 = ops.float(v[0]) ?? return .None
+    let names: Vec<str> = "J kJ cal kcal Wh kWh BTU".split(" ")
+    let sizes: [f64; 7] = [1.0, 1000.0, 4.184, 4184.0, 3600.0, 3600000.0, 1055.05585262]
+    let from: u64 = 7
+    let to: u64 = 7
+    for i in 0..7u64 {
+        if names[i] == v[1] { from = i }
+        if names[i] == v[2] { to = i }
+    }
+    if from == 7 || to == 7 { return .None }
+    .Some(ops.show(x * sizes[from] / sizes[to]))
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() != 3 { return kit.usage("benergy", "expected VALUE FROM TO") }
+    let .Some(out) = answer(a.values) else {
+        std.sys.Stdio.eprintln("benergy: the value is not valid")
+        return 1
+    }
+    more.line(out)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("benergy", "benergy 0.1.0") { a => kit.exit("benergy", try run(a)) }
+    }
+}

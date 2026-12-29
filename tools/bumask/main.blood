@@ -1,0 +1,25 @@
+/// `bumask`: prints the permissions new files are denied.
+namespace bumask
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bumask", about: "Prints the permissions new files are denied")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/proc/self/status").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() > 1 && w[0] == "Umask:" { more.line(w[1].clone())? }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bumask", "bumask 0.1.0") { a => kit.exit("bumask", try run(a)) }
+    }
+}

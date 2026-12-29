@@ -1,0 +1,8 @@
+{
+  "about": "Shows the temperature sensors",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

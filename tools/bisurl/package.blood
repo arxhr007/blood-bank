@@ -1,0 +1,9 @@
+/// `bisurl`: says whether values are web addresses.
+Package {
+    name: "bisurl"
+    src: "."
+    entry: "bisurl.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

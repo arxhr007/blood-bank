@@ -1,0 +1,9 @@
+{
+  "about": "Converts areas: cm2 m2 km2 in2 ft2 ac ha mi2",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

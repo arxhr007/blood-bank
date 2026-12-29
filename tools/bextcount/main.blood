@@ -1,0 +1,37 @@
+/// `bextcount`: counts the files of each extension.
+namespace bextcount
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bextcount", about: "Counts the files of each extension")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FOLDER", help: "where to look (.)") priv values: Vec<str>,
+}
+
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() > 1 { return kit.usage("bextcount", "expected one folder") }
+    let root: str = if a.values.len() == 1 { a.values[0].clone() } else { "." }
+    let found: Vec<files.Found> = files.under(root)?
+    let names: Vec<str> = []
+    for f in found {
+        if !(files.kind(f.meta) is .File) { continue }
+        let p: Vec<str> = f.name.split(".")
+        names.push(if p.len() < 2 || (p.len() == 2 && p[0].is_empty()) { "(none)" } else { ops.lowered(p[p.len() - 1]) })
+    }
+    names.sort()
+    let i: u64 = 0
+    while i < names.len() {
+        let j: u64 = i
+        while j < names.len() && names[j] == names[i] { j += 1 }
+        more.line("${j - i} ${names[i]}")?
+        i = j
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bextcount", "bextcount 0.1.0") { a => kit.exit("bextcount", try run(a)) }
+    }
+}

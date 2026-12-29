@@ -1,0 +1,26 @@
+/// `barptable`: lists the neighbours on the local network.
+namespace barptable
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "barptable", about: "Lists the neighbours on the local network")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/proc/net/arp").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() < 6 || w[0] == "IP" { continue }
+        more.line("${more.left(w[0].clone(), 17)}${w[3]} ${w[5]}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("barptable", "barptable 0.1.0") { a => kit.exit("barptable", try run(a)) }
+    }
+}

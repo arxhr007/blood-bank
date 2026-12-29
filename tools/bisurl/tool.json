@@ -1,0 +1,9 @@
+{
+  "about": "Says whether values are web addresses",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

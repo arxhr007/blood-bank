@@ -1,0 +1,46 @@
+/// `bisbn`: checks ISBN-10 and ISBN-13 book numbers.
+namespace bisbn
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bisbn", about: "Checks ISBN-10 and ISBN-13 book numbers")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "values to check") priv values: Vec<str>,
+}
+
+pub fn valid(s: str) -> bool {
+    let d: Vec<u64> = []
+    for i in 0..s.len() {
+        let c: u8 = s.byte(i)
+        if c == '-' || c == ' ' { continue }
+        if ops.is_digit(c) { d.push((c - '0').to_u64()) }
+        else if (c == 'X' || c == 'x') && d.len() == 9 && i + 1 == s.len() { d.push(10) }
+        else { return false }
+    }
+    let sum: u64 = 0
+    if d.len() == 10 {
+        for i in 0..10u64 { sum += d[i] * (10 - i) }
+        return sum % 11 == 0
+    }
+    if d.len() != 13 { return false }
+    for i in 0..13u64 { sum += d[i] * if i % 2 == 0 { 1u64 } else { 3u64 } }
+    sum % 10 == 0
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bisbn", "expected a value") }
+    let code: u8 = 0
+    for w in a.values {
+        if valid(w) { more.line("valid")? } else {
+            more.line("invalid")?
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bisbn", "bisbn 0.1.0") { a => kit.exit("bisbn", try run(a)) }
+    }
+}

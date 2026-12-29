@@ -1,0 +1,8 @@
+{
+  "about": "Prints what the kernel was started with",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

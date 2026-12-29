@@ -1,0 +1,9 @@
+{
+  "about": "Lists the parameters of a web address",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

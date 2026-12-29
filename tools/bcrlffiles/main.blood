@@ -1,0 +1,35 @@
+/// `bcrlffiles`: lists the files that have Windows line endings.
+namespace bcrlffiles
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bcrlffiles", about: "Lists the files that have Windows line endings")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FOLDER", help: "where to look (.)") priv values: Vec<str>,
+}
+
+
+priv fn holds_crlf(d: [u8]) -> bool {
+    for i in 1..d.len {
+        if d[i] == '\n' && d[i - 1] == '\r' { return true }
+    }
+    false
+}
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() > 1 { return kit.usage("bcrlffiles", "expected one folder") }
+    let root: str = if a.values.len() == 1 { a.values[0].clone() } else { "." }
+    let found: Vec<files.Found> = files.under(root)?
+    for f in found {
+        if !(files.kind(f.meta) is .File) || f.meta.size > 10000000 { continue }
+        let d: std.bytes.Bytes = kit.read_all(f.path)?
+        if holds_crlf(d.view_of()) { more.line(f.path.clone())? }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bcrlffiles", "bcrlffiles 0.1.0") { a => kit.exit("bcrlffiles", try run(a)) }
+    }
+}

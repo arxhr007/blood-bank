@@ -1,0 +1,49 @@
+/// `btopmem`: lists the ten processes using the most memory.
+namespace btopmem
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "btopmem", about: "Lists the ten processes using the most memory")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    let sizes: Vec<u64> = []
+    let lines: Vec<str> = []
+    for p in more.pids()? {
+        let size: u64 = 0
+        let name: str = ""
+        for line in more.peek("/proc/$p/status").lines() {
+            let w: Vec<str> = more.words(line)
+            if w.len() > 1 && w[0] == "Name:" { name = w[1].clone() }
+            if w.len() > 1 && w[0] == "VmRSS:" { size = more.num(w[1]) ?? 0 }
+        }
+        if size > 0 {
+            sizes.push(size)
+            lines.push("${more.right("${size / 1024}", 8)} MiB ${more.right("$p", 7)} $name")
+        }
+    }
+    let shown: Set<u64> = Set.new<u64>()
+    for _ in 0..std.num.min(10, sizes.len()) {
+        let best: u64 = 0
+        let size: u64 = 0
+        for i in 0..sizes.len() {
+            if sizes[i] >= size && !shown.contains(i) {
+                best = i
+                size = sizes[i]
+            }
+        }
+        shown.insert(best)
+        more.line(lines[best].clone())?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("btopmem", "btopmem 0.1.0") { a => kit.exit("btopmem", try run(a)) }
+    }
+}

@@ -1,0 +1,45 @@
+/// `bdice`: rolls dice such as 2d6.
+namespace bdice
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bdice", about: "Rolls dice such as 2d6")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "NdM", help: "number of dice and sides (1d6)") priv values: Vec<str>,
+}
+
+/// A whole number under `n`, none favoured.
+priv fn below(n: u64) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let limit: u64 = std.u64.MAX - std.u64.MAX % n
+    while true {
+        let v: u64 = 0
+        for b in more.random(8)?.view_of() { v = (v << 8u64) | b.to_u64() }
+        if v < limit { return v % n }
+    }
+    0
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() > 1 { return kit.usage("bdice", "expected NdM") }
+    let text: str = if a.values.len() == 1 { a.values[0].clone() } else { "1d6" }
+    let p: Vec<str> = text.split("d")
+    if p.len() != 2 { return kit.usage("bdice", "expected NdM") }
+    let n: u64 = if p[0].is_empty() { 1 } else { more.num(p[0]) ?? return kit.usage("bdice", "expected NdM") }
+    let sides: u64 = more.num(p[1]) ?? return kit.usage("bdice", "expected NdM")
+    if n < 1 || n > 1000 || sides < 2 || sides > 1000000 { return kit.usage("bdice", "1 to 1000 dice of 2 or more sides") }
+    let rolls: Vec<str> = []
+    let total: u64 = 0
+    for _ in 0..n {
+        let r: u64 = 1 + below(sides)?
+        total += r
+        rolls.push("$r")
+    }
+    more.line("${std.text.join(rolls, " ")}${if n > 1 { " = $total" } else { "" }}")?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdice", "bdice 0.1.0") { a => kit.exit("bdice", try run(a)) }
+    }
+}

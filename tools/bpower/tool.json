@@ -1,0 +1,9 @@
+{
+  "about": "Converts power: W kW MW hp PS",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

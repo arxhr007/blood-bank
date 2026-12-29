@@ -1,0 +1,9 @@
+{
+  "about": "Raises the major number of a version",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

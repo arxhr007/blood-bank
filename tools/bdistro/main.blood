@@ -1,0 +1,28 @@
+/// `bdistro`: prints the name of the Linux distribution.
+namespace bdistro
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bdistro", about: "Prints the name of the Linux distribution")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/etc/os-release").split("\n") {
+        if line.starts_with("PRETTY_NAME=") {
+            let name: str = line.replace("PRETTY_NAME=", "").replace("\"", "")
+            more.line(name)?
+            return 0
+        }
+    }
+    1
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdistro", "bdistro 0.1.0") { a => kit.exit("bdistro", try run(a)) }
+    }
+}

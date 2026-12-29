@@ -1,0 +1,9 @@
+{
+  "about": "Lists the text inside curly brackets",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

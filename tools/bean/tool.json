@@ -1,0 +1,9 @@
+{
+  "about": "Checks EAN and UPC barcode numbers",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

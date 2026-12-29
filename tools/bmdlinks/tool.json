@@ -1,0 +1,9 @@
+{
+  "about": "Lists the link targets in a Markdown file",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

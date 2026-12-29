@@ -1,0 +1,9 @@
+{
+  "about": "Converts speeds: mps kmh mph kn fps",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

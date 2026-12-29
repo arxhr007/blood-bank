@@ -1,0 +1,35 @@
+/// `bisdate`: says whether values are real dates such as 2024-02-29.
+namespace bisdate
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bisdate", about: "Says whether values are real dates such as 2024-02-29")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "values to check") priv values: Vec<str>,
+}
+
+pub fn valid(s: str) -> bool {
+    if s.len() != 10 { return false }
+    try {
+        let _ = std.time.parse_date(s)?
+        true
+    } catch { std.Malformed { .. } => false }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bisdate", "expected a value") }
+    let code: u8 = 0
+    for w in a.values {
+        if valid(w) { more.line("valid")? } else {
+            more.line("invalid")?
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bisdate", "bisdate 0.1.0") { a => kit.exit("bisdate", try run(a)) }
+    }
+}

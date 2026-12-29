@@ -1,0 +1,9 @@
+/// `bprocstate`: prints the state of a process.
+Package {
+    name: "bprocstate"
+    src: "."
+    entry: "bprocstate.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

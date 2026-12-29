@@ -1,0 +1,30 @@
+/// `bprocenv`: lists the environment of a process.
+namespace bprocenv
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bprocenv", about: "Lists the environment of a process")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "PID", help: "process number (this one)") priv values: Vec<str>,
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() > 1 { return kit.usage("bprocenv", "expected one PID") }
+    let pid: str = if a.values.len() == 1 { a.values[0].clone() } else { "self" }
+    if pid != "self" && !kit.digits(pid.clone()) { return kit.usage("bprocenv", "expected a PID") }
+    if more.peek("/proc/$pid/status").is_empty() {
+        std.sys.Stdio.eprintln("bprocenv: no such process")
+        return 1
+    }
+    for part in more.peek("/proc/$pid/environ").split("\u{0}") {
+        if !part.is_empty() { more.line(part.clone())? }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bprocenv", "bprocenv 0.1.0") { a => kit.exit("bprocenv", try run(a)) }
+    }
+}

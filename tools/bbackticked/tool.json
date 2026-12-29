@@ -1,0 +1,9 @@
+{
+  "about": "Lists the text inside backticks",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

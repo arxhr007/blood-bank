@@ -1,0 +1,9 @@
+{
+  "about": "Converts lengths: mm cm m km in ft yd mi nmi",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

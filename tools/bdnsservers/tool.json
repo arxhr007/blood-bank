@@ -1,0 +1,8 @@
+{
+  "about": "Lists the name servers in use",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

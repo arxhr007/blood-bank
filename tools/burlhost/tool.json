@@ -1,0 +1,9 @@
+{
+  "about": "Prints the host of a web address",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

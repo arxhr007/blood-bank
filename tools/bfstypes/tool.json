@@ -1,0 +1,8 @@
+{
+  "about": "Lists the file systems the kernel can read",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

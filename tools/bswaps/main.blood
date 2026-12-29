@@ -1,0 +1,26 @@
+/// `bswaps`: lists the swap areas.
+namespace bswaps
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bswaps", about: "Lists the swap areas")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/proc/swaps").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() < 4 || w[0] == "Filename" { continue }
+        more.line("${w[0]} ${w[1]} ${w[2]} KiB, ${w[3]} used")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bswaps", "bswaps 0.1.0") { a => kit.exit("bswaps", try run(a)) }
+    }
+}

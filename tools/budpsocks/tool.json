@@ -1,0 +1,8 @@
+{
+  "about": "Lists the UDP sockets",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

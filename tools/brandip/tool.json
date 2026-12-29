@@ -1,0 +1,8 @@
+{
+  "about": "Makes up an IPv4 address in the 10.x.x.x range",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

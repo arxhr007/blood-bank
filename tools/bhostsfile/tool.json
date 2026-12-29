@@ -1,0 +1,8 @@
+{
+  "about": "Lists the entries of the hosts file",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

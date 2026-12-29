@@ -1,0 +1,9 @@
+{
+  "about": "Converts pressures: Pa kPa bar psi atm mmHg",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Converts angles: deg rad grad turn",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

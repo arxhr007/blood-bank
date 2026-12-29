@@ -1,0 +1,46 @@
+/// `budpsocks`: lists the UDP sockets.
+namespace budpsocks
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "budpsocks", about: "Lists the UDP sockets")
+priv struct Args {
+
+}
+
+/// `0100007F:1F90` as `127.0.0.1:8080`. IPv6 addresses are shown as the kernel writes them.
+priv fn endpoint(s: str) -> str {
+    let p: Vec<str> = s.split(":")
+    if p.len() != 2 { return s.clone() }
+    let port: u64 = 0
+    for c in ops.chars(p[1]) { port = port * 16 + ops.digit(c).to_u64() }
+    if p[0].len() != 8 { return "[${p[0]}]:$port" }
+    let parts: Vec<str> = []
+    let i: u64 = 8
+    while i > 0 {
+        i -= 2
+        parts.push("${ops.digit(p[0].byte(i)).to_u64() * 16 + ops.digit(p[0].byte(i + 1)).to_u64()}")
+    }
+    "${std.text.join(parts, ".")}:$port"
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/proc/net/udp").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() < 4 || w[0] == "sl" { continue }
+        more.line("${endpoint(w[1])} ${endpoint(w[2])}")?
+    }
+    for line in more.peek("/proc/net/udp6").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() < 4 || w[0] == "sl" { continue }
+        more.line("${endpoint(w[1])} ${endpoint(w[2])}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("budpsocks", "budpsocks 0.1.0") { a => kit.exit("budpsocks", try run(a)) }
+    }
+}

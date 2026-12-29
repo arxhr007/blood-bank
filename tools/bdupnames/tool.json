@@ -1,0 +1,8 @@
+{
+  "about": "Lists file names that appear in more than one folder",
+  "group": "files",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

@@ -1,0 +1,32 @@
+/// `bdeepest`: prints the most deeply nested path.
+namespace bdeepest
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bdeepest", about: "Prints the most deeply nested path")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FOLDER", help: "where to look (.)") priv values: Vec<str>,
+}
+
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() > 1 { return kit.usage("bdeepest", "expected one folder") }
+    let root: str = if a.values.len() == 1 { a.values[0].clone() } else { "." }
+    let found: Vec<files.Found> = files.under(root)?
+    let best: str = ""
+    let depth: u64 = 0
+    for f in found {
+        if f.depth > depth {
+            depth = f.depth
+            best = f.path.clone()
+        }
+    }
+    if depth > 0 { more.line(best)? }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bdeepest", "bdeepest 0.1.0") { a => kit.exit("bdeepest", try run(a)) }
+    }
+}

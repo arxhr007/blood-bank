@@ -1,0 +1,26 @@
+/// `bpartitions`: lists disks and partitions with their sizes.
+namespace bpartitions
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bpartitions", about: "Lists disks and partitions with their sizes")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/proc/partitions").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() != 4 || w[0] == "major" { continue }
+        more.line("${more.left(w[3].clone(), 12)}${more.right("${(more.num(w[2]) ?? 0) / 1024}", 10)} MiB")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpartitions", "bpartitions 0.1.0") { a => kit.exit("bpartitions", try run(a)) }
+    }
+}

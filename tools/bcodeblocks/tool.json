@@ -1,0 +1,9 @@
+{
+  "about": "Prints the code blocks of a Markdown file",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

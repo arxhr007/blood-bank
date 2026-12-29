@@ -1,0 +1,8 @@
+{
+  "about": "Prints the load over 1, 5 and 15 minutes",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

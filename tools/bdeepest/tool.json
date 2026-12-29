@@ -1,0 +1,8 @@
+{
+  "about": "Prints the most deeply nested path",
+  "group": "files",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

@@ -11,7 +11,7 @@ priv struct Args {
 pub fn convert(d: [u8]) -> Option<std.bytes.Bytes> {
     let out: std.bytes.Bytes = std.bytes.Bytes.new()
     let i: u64 = 0
-    let z: bool = false
+
     while i < d.len {
         let n: u64 = std.num.min(d.len - i, 4)
         let v: u64 = 0

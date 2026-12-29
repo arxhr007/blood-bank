@@ -1,0 +1,29 @@
+/// `busers`: lists root and the accounts of people.
+namespace busers
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "busers", about: "Lists root and the accounts of people")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/etc/passwd").lines() {
+
+        let p: Vec<str> = line.split(":")
+        if p.len() < 7 { continue }
+        let id: u64 = more.num(p[2]) ?? continue
+        if id == 0 || (id >= 1000 && id < 60000) { more.line(p[0].clone())? }
+
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("busers", "busers 0.1.0") { a => kit.exit("busers", try run(a)) }
+    }
+}

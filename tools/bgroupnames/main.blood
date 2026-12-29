@@ -1,0 +1,27 @@
+/// `bgroupnames`: lists the names of all groups.
+namespace bgroupnames
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bgroupnames", about: "Lists the names of all groups")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/etc/group").lines() {
+
+        let p: Vec<str> = line.split(":")
+        if p.len() > 2 { more.line(p[0].clone())? }
+
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bgroupnames", "bgroupnames 0.1.0") { a => kit.exit("bgroupnames", try run(a)) }
+    }
+}

@@ -1,0 +1,37 @@
+/// `bean`: checks EAN and UPC barcode numbers.
+namespace bean
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bean", about: "Checks EAN and UPC barcode numbers")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "values to check") priv values: Vec<str>,
+}
+
+pub fn valid(s: str) -> bool {
+    let n: u64 = s.len()
+    if !kit.digits(s.clone()) || (n != 8 && n != 12 && n != 13) { return false }
+    let sum: u64 = 0
+    for i in 0..n {
+        sum += (s.byte(n - 1 - i) - '0').to_u64() * if i % 2 == 0 { 1u64 } else { 3u64 }
+    }
+    sum % 10 == 0
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bean", "expected a value") }
+    let code: u8 = 0
+    for w in a.values {
+        if valid(w) { more.line("valid")? } else {
+            more.line("invalid")?
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bean", "bean 0.1.0") { a => kit.exit("bean", try run(a)) }
+    }
+}

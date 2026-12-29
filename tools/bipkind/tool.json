@@ -1,0 +1,9 @@
+{
+  "about": "Says what kind of IPv4 address this is",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

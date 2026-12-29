@@ -1,0 +1,37 @@
+/// `binterrupts`: counts the interrupts by line.
+namespace binterrupts
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "binterrupts", about: "Counts the interrupts by line")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/proc/interrupts").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() < 2 || !w[0].ends_with(":") { continue }
+        let total: u64 = 0
+        let i: u64 = 1
+        while i < w.len() && kit.digits(w[i].clone()) {
+            total += more.num(w[i]) ?? 0
+            i += 1
+        }
+        let rest: Vec<str> = []
+        while i < w.len() {
+            rest.push(w[i].clone())
+            i += 1
+        }
+        more.line("${more.left(w[0].clone(), 6)}${more.right("$total", 14)} ${std.text.join(rest, " ")}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("binterrupts", "binterrupts 0.1.0") { a => kit.exit("binterrupts", try run(a)) }
+    }
+}

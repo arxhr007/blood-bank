@@ -1,0 +1,44 @@
+/// `bluhn`: checks a number such as a card number by the Luhn rule.
+namespace bluhn
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bluhn", about: "Checks a number such as a card number by the Luhn rule")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "values to check") priv values: Vec<str>,
+}
+
+pub fn valid(s: str) -> bool {
+    let sum: u64 = 0
+    let n: u64 = 0
+    let i: u64 = s.len()
+    while i > 0 {
+        i -= 1
+        let c: u8 = s.byte(i)
+        if c == ' ' || c == '-' { continue }
+        if !ops.is_digit(c) { return false }
+        let d: u64 = (c - '0').to_u64()
+        if n % 2 == 1 { d = if d > 4 { d * 2 - 9 } else { d * 2 } }
+        sum += d
+        n += 1
+    }
+    n > 1 && sum % 10 == 0
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bluhn", "expected a value") }
+    let code: u8 = 0
+    for w in a.values {
+        if valid(w) { more.line("valid")? } else {
+            more.line("invalid")?
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bluhn", "bluhn 0.1.0") { a => kit.exit("bluhn", try run(a)) }
+    }
+}

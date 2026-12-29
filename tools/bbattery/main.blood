@@ -1,0 +1,27 @@
+/// `bbattery`: shows the charge of the battery.
+namespace bbattery
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bbattery", about: "Shows the charge of the battery")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for i in 0..64u64 {
+        let at: str = "/sys/class/power_supply/BAT$i"
+        let v: str = more.peek("$at/capacity").trim().clone()
+        if v.is_empty() { continue }
+        more.line("BAT$i $v% ${more.peek("$at/status").trim()}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bbattery", "bbattery 0.1.0") { a => kit.exit("bbattery", try run(a)) }
+    }
+}

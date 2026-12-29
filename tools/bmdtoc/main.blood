@@ -1,0 +1,46 @@
+/// `bmdtoc`: writes a table of contents for a Markdown file.
+namespace bmdtoc
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bmdtoc", about: "Writes a table of contents for a Markdown file")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn find(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let inside: bool = false
+    for line in s.lines() {
+        if line.starts_with("```") {
+            inside = !inside
+            continue
+        }
+        if inside { continue }
+        let n: u64 = 0
+        while n < line.len() && line.byte(n) == '#' { n += 1 }
+        if n == 0 || n > 6 || n >= line.len() || line.byte(n) != ' ' { continue }
+        let title: str = line[n + 1..line.len()].trim().clone()
+        let anchor: Vec<u8> = []
+        for c in ops.chars(title.clone()) {
+            if ops.is_alnum(c) || c == '-' || c == '_' { anchor.push(ops.lower(c)) }
+            else if c == ' ' { anchor.push('-') }
+        }
+        let pad: str = ""
+        for _ in 1..n { pad.push("  ") }
+        out.push("$pad- [$title](#${ops.str_of(anchor)})")
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let text: str = more.text(a.files)?
+    for x in find(text) { more.line(x)? }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bmdtoc", "bmdtoc 0.1.0") { a => kit.exit("bmdtoc", try run(a)) }
+    }
+}

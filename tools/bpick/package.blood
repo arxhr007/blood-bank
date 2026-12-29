@@ -1,0 +1,9 @@
+/// `bpick`: picks one of the arguments, or one line of standard input.
+Package {
+    name: "bpick"
+    src: "."
+    entry: "bpick.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

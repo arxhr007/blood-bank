@@ -1,0 +1,31 @@
+/// `bprocname`: prints the name of a process.
+namespace bprocname
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bprocname", about: "Prints the name of a process")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "PID", help: "process number (this one)") priv values: Vec<str>,
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() > 1 { return kit.usage("bprocname", "expected one PID") }
+    let pid: str = if a.values.len() == 1 { a.values[0].clone() } else { "self" }
+    if pid != "self" && !kit.digits(pid.clone()) { return kit.usage("bprocname", "expected a PID") }
+    for line in more.peek("/proc/$pid/status").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() > 1 && w[0] == "Name:" {
+            more.line(w[1].clone())?
+            return 0
+        }
+    }
+    std.sys.Stdio.eprintln("bprocname: no such process")
+    1
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bprocname", "bprocname 0.1.0") { a => kit.exit("bprocname", try run(a)) }
+    }
+}

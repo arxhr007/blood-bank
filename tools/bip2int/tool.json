@@ -1,0 +1,9 @@
+{
+  "about": "Writes an IPv4 address as one number",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

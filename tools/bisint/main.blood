@@ -1,0 +1,31 @@
+/// `bisint`: says whether values are whole numbers.
+namespace bisint
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bisint", about: "Says whether values are whole numbers")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "values to check") priv values: Vec<str>,
+}
+
+pub fn valid(s: str) -> bool {
+    ops.int(s).is_some()
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bisint", "expected a value") }
+    let code: u8 = 0
+    for w in a.values {
+        if valid(w) { more.line("valid")? } else {
+            more.line("invalid")?
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bisint", "bisint 0.1.0") { a => kit.exit("bisint", try run(a)) }
+    }
+}

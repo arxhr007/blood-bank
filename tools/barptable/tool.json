@@ -1,0 +1,8 @@
+{
+  "about": "Lists the neighbours on the local network",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

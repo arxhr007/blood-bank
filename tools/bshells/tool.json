@@ -1,0 +1,8 @@
+{
+  "about": "Lists the shells that may be used to log in",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

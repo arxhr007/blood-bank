@@ -1,0 +1,33 @@
+/// `bisurl`: says whether values are web addresses.
+namespace bisurl
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bisurl", about: "Says whether values are web addresses")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "values to check") priv values: Vec<str>,
+}
+
+pub fn valid(s: str) -> bool {
+    let body: str = if s.starts_with("https://") { s[8..s.len()].clone() } else if s.starts_with("http://") { s[7..s.len()].clone() } else { return false }
+    let host: str = body.split("/")[0].clone()
+    !host.is_empty() && !s.contains(" ") && !host.starts_with(".")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bisurl", "expected a value") }
+    let code: u8 = 0
+    for w in a.values {
+        if valid(w) { more.line("valid")? } else {
+            more.line("invalid")?
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bisurl", "bisurl 0.1.0") { a => kit.exit("bisurl", try run(a)) }
+    }
+}

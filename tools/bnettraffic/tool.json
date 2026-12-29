@@ -1,0 +1,8 @@
+{
+  "about": "Shows bytes received and sent by each interface",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

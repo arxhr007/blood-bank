@@ -1,0 +1,35 @@
+/// `brandmac`: makes up a private MAC address.
+namespace brandmac
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "brandmac", about: "Makes up a private MAC address")
+priv struct Args {
+    @cli.Command(short: "n", value_name: "N", help: "how many (1)") priv count: Option<u64>,
+}
+
+/// A whole number under `n`, none favoured.
+priv fn below(n: u64) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let limit: u64 = std.u64.MAX - std.u64.MAX % n
+    while true {
+        let v: u64 = 0
+        for b in more.random(8)?.view_of() { v = (v << 8u64) | b.to_u64() }
+        if v < limit { return v % n }
+    }
+    0
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    for _ in 0..std.num.min(a.count ?? 1, 100000) {
+        let out: str = "02"
+        for _ in 0..5 { out.push(":${ops.hex(below(256)?, 2)}") }
+        more.line(out)?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("brandmac", "brandmac 0.1.0") { a => kit.exit("brandmac", try run(a)) }
+    }
+}

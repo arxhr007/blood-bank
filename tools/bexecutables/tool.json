@@ -1,0 +1,8 @@
+{
+  "about": "Lists the files that may be run",
+  "group": "files",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

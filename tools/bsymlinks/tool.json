@@ -1,0 +1,8 @@
+{
+  "about": "Lists the symbolic links under a folder",
+  "group": "files",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

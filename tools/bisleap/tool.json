@@ -1,0 +1,9 @@
+{
+  "about": "Says whether a year is a leap year",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

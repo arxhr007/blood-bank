@@ -1,0 +1,8 @@
+{
+  "about": "Prints the name of a process",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

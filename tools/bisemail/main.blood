@@ -1,0 +1,41 @@
+/// `bisemail`: says whether values look like e-mail addresses.
+namespace bisemail
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bisemail", about: "Says whether values look like e-mail addresses")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "values to check") priv values: Vec<str>,
+}
+
+pub fn valid(s: str) -> bool {
+    let p: Vec<str> = s.split("@")
+    if p.len() != 2 || p[0].is_empty() || s.contains(" ") { return false }
+    let labels: Vec<str> = p[1].split(".")
+    if labels.len() < 2 { return false }
+    for l in labels {
+        if l.is_empty() || l.starts_with("-") || l.ends_with("-") { return false }
+        for c in ops.chars(l.clone()) {
+            if !ops.is_alnum(c) && c != '-' { return false }
+        }
+    }
+    true
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bisemail", "expected a value") }
+    let code: u8 = 0
+    for w in a.values {
+        if valid(w) { more.line("valid")? } else {
+            more.line("invalid")?
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bisemail", "bisemail 0.1.0") { a => kit.exit("bisemail", try run(a)) }
+    }
+}

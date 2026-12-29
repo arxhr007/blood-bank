@@ -1,0 +1,9 @@
+{
+  "about": "Checks ISBN-10 and ISBN-13 book numbers",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

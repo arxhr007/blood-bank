@@ -1,0 +1,8 @@
+{
+  "about": "Lists the IPv4 routes",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

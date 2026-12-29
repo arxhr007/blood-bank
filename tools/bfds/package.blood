@@ -1,0 +1,9 @@
+/// `bfds`: lists what a process has open.
+Package {
+    name: "bfds"
+    src: "."
+    entry: "bfds.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

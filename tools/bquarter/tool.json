@@ -1,0 +1,9 @@
+{
+  "about": "Prints the quarter of the year of a date",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Lists the headings of a Markdown file",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

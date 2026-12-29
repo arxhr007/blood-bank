@@ -1,0 +1,40 @@
+/// `bisuuid`: says whether values are UUIDs.
+namespace bisuuid
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bisuuid", about: "Says whether values are UUIDs")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE", help: "values to check") priv values: Vec<str>,
+}
+
+pub fn valid(s: str) -> bool {
+    let p: Vec<str> = s.split("-")
+    let want: [u64; 5] = [8, 4, 4, 4, 12]
+    if p.len() != 5 { return false }
+    for i in 0..5u64 {
+        if p[i].len() != want[i] { return false }
+        for c in ops.chars(p[i].clone()) {
+            if ops.digit(c) > 15u8 { return false }
+        }
+    }
+    true
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() == 0 { return kit.usage("bisuuid", "expected a value") }
+    let code: u8 = 0
+    for w in a.values {
+        if valid(w) { more.line("valid")? } else {
+            more.line("invalid")?
+            code = 1
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bisuuid", "bisuuid 0.1.0") { a => kit.exit("bisuuid", try run(a)) }
+    }
+}

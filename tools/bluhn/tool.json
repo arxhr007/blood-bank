@@ -1,0 +1,9 @@
+{
+  "about": "Checks a number such as a card number by the Luhn rule",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

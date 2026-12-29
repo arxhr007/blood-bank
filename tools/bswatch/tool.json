@@ -1,0 +1,9 @@
+{
+  "about": "Shows a colour as a block in the terminal",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

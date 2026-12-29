@@ -1,0 +1,9 @@
+/// `bdupnames`: lists file names that appear in more than one folder.
+Package {
+    name: "bdupnames"
+    src: "."
+    entry: "bdupnames.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "files", caps: [.Fs, .Stdio], allow_ffi: true }]
+}

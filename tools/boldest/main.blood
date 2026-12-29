@@ -1,0 +1,40 @@
+/// `boldest`: lists the ten files changed longest ago.
+namespace boldest
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "boldest", about: "Lists the ten files changed longest ago")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FOLDER", help: "where to look (.)") priv values: Vec<str>,
+}
+
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() > 1 { return kit.usage("boldest", "expected one folder") }
+    let root: str = if a.values.len() == 1 { a.values[0].clone() } else { "." }
+    let found: Vec<files.Found> = files.under(root)?
+    let keys: Vec<i64> = []
+    let paths: Vec<str> = []
+    for f in found {
+        if files.kind(f.meta) is .File {
+            keys.push(f.meta.mtime_sec)
+            paths.push(f.path.clone())
+        }
+    }
+    let shown: Set<u64> = Set.new<u64>()
+    for _ in 0..std.num.min(10, keys.len()) {
+        let best: u64 = keys.len()
+        for i in 0..keys.len() {
+            if !shown.contains(i) && (best == keys.len() || keys[i] < keys[best]) { best = i }
+        }
+        shown.insert(best)
+        more.line(paths[best].clone())?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("boldest", "boldest 0.1.0") { a => kit.exit("boldest", try run(a)) }
+    }
+}

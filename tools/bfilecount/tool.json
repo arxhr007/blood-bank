@@ -1,0 +1,8 @@
+{
+  "about": "Counts files, folders and links under a folder",
+  "group": "files",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

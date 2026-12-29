@@ -1,0 +1,27 @@
+/// `bdiskstats`: shows how much each disk has read and written.
+namespace bdiskstats
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bdiskstats", about: "Shows how much each disk has read and written")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    more.line("disk              read MiB   written MiB")?
+    for line in more.peek("/proc/diskstats").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() < 10 || w[2].starts_with("loop") || w[2].starts_with("ram") { continue }
+        more.line("${more.left(w[2].clone(), 14)}${more.right("${(more.num(w[5]) ?? 0) / 2048}", 12)}${more.right("${(more.num(w[9]) ?? 0) / 2048}", 14)}")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdiskstats", "bdiskstats 0.1.0") { a => kit.exit("bdiskstats", try run(a)) }
+    }
+}

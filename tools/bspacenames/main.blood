@@ -1,0 +1,26 @@
+/// `bspacenames`: lists names that hold a space.
+namespace bspacenames
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bspacenames", about: "Lists names that hold a space")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FOLDER", help: "where to look (.)") priv values: Vec<str>,
+}
+
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() > 1 { return kit.usage("bspacenames", "expected one folder") }
+    let root: str = if a.values.len() == 1 { a.values[0].clone() } else { "." }
+    let found: Vec<files.Found> = files.under(root)?
+    for f in found {
+        if f.name.contains(" ") { more.line(f.path.clone())? }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bspacenames", "bspacenames 0.1.0") { a => kit.exit("bspacenames", try run(a)) }
+    }
+}

@@ -1,0 +1,39 @@
+/// `bspeed`: converts speeds: mps kmh mph kn fps.
+namespace bspeed
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bspeed", about: "Converts speeds: mps kmh mph kn fps")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE FROM TO", help: "VALUE FROM TO") priv values: Vec<str>,
+}
+
+pub fn answer(v: Vec<str>) -> Option<str> {
+    let x: f64 = ops.float(v[0]) ?? return .None
+    let names: Vec<str> = "mps kmh mph kn fps".split(" ")
+    let sizes: [f64; 5] = [1.0, 0.2777777777777778, 0.44704, 0.5144444444444445, 0.3048]
+    let from: u64 = 5
+    let to: u64 = 5
+    for i in 0..5u64 {
+        if names[i] == v[1] { from = i }
+        if names[i] == v[2] { to = i }
+    }
+    if from == 5 || to == 5 { return .None }
+    .Some(ops.show(x * sizes[from] / sizes[to]))
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() != 3 { return kit.usage("bspeed", "expected VALUE FROM TO") }
+    let .Some(out) = answer(a.values) else {
+        std.sys.Stdio.eprintln("bspeed: the value is not valid")
+        return 1
+    }
+    more.line(out)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bspeed", "bspeed 0.1.0") { a => kit.exit("bspeed", try run(a)) }
+    }
+}

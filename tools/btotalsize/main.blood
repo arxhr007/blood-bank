@@ -1,0 +1,28 @@
+/// `btotalsize`: adds up the sizes of the files under a folder.
+namespace btotalsize
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "btotalsize", about: "Adds up the sizes of the files under a folder")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FOLDER", help: "where to look (.)") priv values: Vec<str>,
+}
+
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() > 1 { return kit.usage("btotalsize", "expected one folder") }
+    let root: str = if a.values.len() == 1 { a.values[0].clone() } else { "." }
+    let found: Vec<files.Found> = files.under(root)?
+    let n: u64 = 0
+    for f in found {
+        if files.kind(f.meta) is .File { n += f.meta.size }
+    }
+    more.line("$n")?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("btotalsize", "btotalsize 0.1.0") { a => kit.exit("btotalsize", try run(a)) }
+    }
+}

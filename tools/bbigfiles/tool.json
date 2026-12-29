@@ -1,0 +1,8 @@
+{
+  "about": "Lists the ten largest files under a folder",
+  "group": "files",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

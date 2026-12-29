@@ -1,0 +1,8 @@
+{
+  "about": "Shows the charge of the battery",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

@@ -1,0 +1,40 @@
+/// `bbracketed`: lists the text inside square brackets.
+namespace bbracketed
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bbracketed", about: "Lists the text inside square brackets")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn find(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in s.lines() {
+        let from: u64 = 0
+        let open: bool = false
+        for i in 0..line.len() {
+            let c: u8 = line.byte(i)
+            if !open && c == '[' {
+                open = true
+                from = i + 1
+            } else if open && c == ']' {
+                open = false
+                out.push(line[from..i].clone())
+            }
+        }
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let text: str = more.text(a.files)?
+    for x in find(text) { more.line(x)? }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bbracketed", "bbracketed 0.1.0") { a => kit.exit("bbracketed", try run(a)) }
+    }
+}

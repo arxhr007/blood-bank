@@ -1,0 +1,8 @@
+{
+  "about": "Prints the name of the Linux distribution",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

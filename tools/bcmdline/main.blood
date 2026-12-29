@@ -1,0 +1,30 @@
+/// `bcmdline`: prints the arguments a process was started with.
+namespace bcmdline
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bcmdline", about: "Prints the arguments a process was started with")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "PID", help: "process number (this one)") priv values: Vec<str>,
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() > 1 { return kit.usage("bcmdline", "expected one PID") }
+    let pid: str = if a.values.len() == 1 { a.values[0].clone() } else { "self" }
+    if pid != "self" && !kit.digits(pid.clone()) { return kit.usage("bcmdline", "expected a PID") }
+    if more.peek("/proc/$pid/status").is_empty() {
+        std.sys.Stdio.eprintln("bcmdline: no such process")
+        return 1
+    }
+    for part in more.peek("/proc/$pid/cmdline").split("\u{0}") {
+        if !part.is_empty() { more.line(part.clone())? }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcmdline", "bcmdline 0.1.0") { a => kit.exit("bcmdline", try run(a)) }
+    }
+}

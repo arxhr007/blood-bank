@@ -1,0 +1,8 @@
+{
+  "about": "Makes up a private MAC address",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

@@ -1,0 +1,37 @@
+/// Everything under a folder, for tools that search one.
+namespace files
+
+pub struct Found { pub path: str, pub name: str, pub depth: u64, pub meta: std.os.StatxBuf }
+
+/// What is under `root`, sorted by path. Links are listed, never followed, so this always ends.
+pub fn under(root: str) -> Vec<Found> needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: Vec<Found> = []
+    let waiting: Vec<str> = [root.clone()]
+    let depths: Vec<u64> = [0u64]
+    let next: u64 = 0
+    while next < waiting.len() {
+        let dir: str = waiting[next].clone()
+        let depth: u64 = depths[next] + 1
+        next += 1
+        let names: Vec<str> = []
+        try {
+            for e in std.sys.Fs.list(dir)? { names.push(e.name.clone()) }
+        } catch {
+            e => {
+                if next == 1 { fail e }
+                std.sys.Stdio.eprintln("$e")
+            },
+        }
+        names.sort()
+        for name in names {
+            let path: str = if dir == "." { name.clone() } else { "$dir/$name" }
+            let m: std.os.StatxBuf = meta(path, false)?
+            if kind(m) is .Dir {
+                waiting.push(path.clone())
+                depths.push(depth)
+            }
+            out.push(Found { path: path.clone(), name: name.clone(), depth, meta: m })
+        }
+    }
+    out
+}

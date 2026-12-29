@@ -1,0 +1,26 @@
+/// `bsubdirs`: lists every folder under a folder.
+namespace bsubdirs
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bsubdirs", about: "Lists every folder under a folder")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FOLDER", help: "where to look (.)") priv values: Vec<str>,
+}
+
+
+priv fn run(a: Args) -> u8 needs { files.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() > 1 { return kit.usage("bsubdirs", "expected one folder") }
+    let root: str = if a.values.len() == 1 { a.values[0].clone() } else { "." }
+    let found: Vec<files.Found> = files.under(root)?
+    for f in found {
+        if files.kind(f.meta) is .Dir { more.line(f.path.clone())? }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, files.Sys } {
+        cli.run_as<Args>("bsubdirs", "bsubdirs 0.1.0") { a => kit.exit("bsubdirs", try run(a)) }
+    }
+}

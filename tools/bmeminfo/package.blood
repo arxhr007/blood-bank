@@ -1,0 +1,9 @@
+/// `bmeminfo`: shows how the memory is used, in MiB.
+Package {
+    name: "bmeminfo"
+    src: "."
+    entry: "bmeminfo.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

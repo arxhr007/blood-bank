@@ -1,0 +1,8 @@
+{
+  "about": "Counts the interrupts by line",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

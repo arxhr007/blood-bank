@@ -1,0 +1,30 @@
+/// `bcpuflags`: lists the features of the processor.
+namespace bcpuflags
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bcpuflags", about: "Lists the features of the processor")
+priv struct Args {
+
+}
+
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = a
+    for line in more.peek("/proc/cpuinfo").lines() {
+        let w: Vec<str> = more.words(line)
+        if w.len() > 2 && (w[0] == "flags" || w[0] == "Features") {
+            for i in 2..w.len() {
+                if w[i] != ":" { more.line(w[i].clone())? }
+            }
+            break
+        }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcpuflags", "bcpuflags 0.1.0") { a => kit.exit("bcpuflags", try run(a)) }
+    }
+}

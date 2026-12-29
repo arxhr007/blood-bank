@@ -1,0 +1,9 @@
+{
+  "about": "Lists the src addresses in HTML",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

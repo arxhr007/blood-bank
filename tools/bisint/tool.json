@@ -1,0 +1,9 @@
+{
+  "about": "Says whether values are whole numbers",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

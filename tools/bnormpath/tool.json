@@ -1,0 +1,9 @@
+{
+  "about": "Tidies a path without looking at the disk",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

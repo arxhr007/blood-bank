@@ -1,0 +1,9 @@
+{
+  "about": "Lists the text inside double quotes",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

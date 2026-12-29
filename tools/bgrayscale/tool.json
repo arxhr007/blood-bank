@@ -1,0 +1,9 @@
+{
+  "about": "Prints the grey with the same brightness",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

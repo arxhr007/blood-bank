@@ -1,0 +1,9 @@
+{
+  "about": "Says whether values look like e-mail addresses",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

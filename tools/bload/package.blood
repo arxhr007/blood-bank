@@ -1,0 +1,9 @@
+/// `bload`: prints the load over 1, 5 and 15 minutes.
+Package {
+    name: "bload"
+    src: "."
+    entry: "bload.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

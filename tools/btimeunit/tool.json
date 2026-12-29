@@ -1,0 +1,9 @@
+{
+  "about": "Converts times: ms s min h d week",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

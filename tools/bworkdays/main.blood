@@ -1,0 +1,43 @@
+/// `bworkdays`: counts Monday to Friday from one date up to another.
+namespace bworkdays
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bworkdays", about: "Counts Monday to Friday from one date up to another")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "FROM TO", help: "FROM TO") priv values: Vec<str>,
+}
+
+pub fn days(s: str) -> Option<i64> {
+    if s.len() != 10 { return .None }
+    try { .Some(std.time.days_from_civil(std.time.parse_date(s)?)) } catch { std.Malformed { .. } => .None }
+}
+
+pub fn answer(v: Vec<str>) -> Option<str> {
+    let a: i64 = days(v[0]) ?? return .None
+    let b: i64 = days(v[1]) ?? return .None
+    if b < a || b - a > 200000 { return .None }
+    let n: u64 = 0
+    let day: i64 = a
+    while day <= b {
+        if ((day + 3) % 7 + 7) % 7 < 5 { n += 1 }
+        day += 1
+    }
+    .Some("$n")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() != 2 { return kit.usage("bworkdays", "expected FROM TO") }
+    let .Some(out) = answer(a.values) else {
+        std.sys.Stdio.eprintln("bworkdays: the value is not valid")
+        return 1
+    }
+    more.line(out)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bworkdays", "bworkdays 0.1.0") { a => kit.exit("bworkdays", try run(a)) }
+    }
+}

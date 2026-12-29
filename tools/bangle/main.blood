@@ -1,0 +1,39 @@
+/// `bangle`: converts angles: deg rad grad turn.
+namespace bangle
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bangle", about: "Converts angles: deg rad grad turn")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE FROM TO", help: "VALUE FROM TO") priv values: Vec<str>,
+}
+
+pub fn answer(v: Vec<str>) -> Option<str> {
+    let x: f64 = ops.float(v[0]) ?? return .None
+    let names: Vec<str> = "deg rad grad turn".split(" ")
+    let sizes: [f64; 4] = [0.017453292519943295, 1.0, 0.015707963267948967, 6.283185307179586]
+    let from: u64 = 4
+    let to: u64 = 4
+    for i in 0..4u64 {
+        if names[i] == v[1] { from = i }
+        if names[i] == v[2] { to = i }
+    }
+    if from == 4 || to == 4 { return .None }
+    .Some(ops.show(x * sizes[from] / sizes[to]))
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() != 3 { return kit.usage("bangle", "expected VALUE FROM TO") }
+    let .Some(out) = answer(a.values) else {
+        std.sys.Stdio.eprintln("bangle: the value is not valid")
+        return 1
+    }
+    more.line(out)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bangle", "bangle 0.1.0") { a => kit.exit("bangle", try run(a)) }
+    }
+}

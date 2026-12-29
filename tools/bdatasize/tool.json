@@ -1,0 +1,9 @@
+{
+  "about": "Converts sizes: bit B kB MB GB TB KiB MiB GiB TiB",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

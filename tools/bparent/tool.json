@@ -1,0 +1,8 @@
+{
+  "about": "Prints the number of a process's parent",
+  "group": "system",
+  "like": [],
+  "systems": [
+    "linux"
+  ]
+}

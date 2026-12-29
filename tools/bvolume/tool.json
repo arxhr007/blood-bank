@@ -1,0 +1,9 @@
+{
+  "about": "Converts volumes: ml l m3 tsp tbsp cup pt qt gal (US)",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

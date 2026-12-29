@@ -1,0 +1,9 @@
+{
+  "about": "Converts energy: J kJ cal kcal Wh kWh BTU",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,9 @@
+/// `brandword`: makes up a pronounceable word.
+Package {
+    name: "brandword"
+    src: "."
+    entry: "brandword.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

@@ -1,0 +1,39 @@
+/// `bpressure`: converts pressures: Pa kPa bar psi atm mmHg.
+namespace bpressure
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bpressure", about: "Converts pressures: Pa kPa bar psi atm mmHg")
+priv struct Args {
+    @cli.Command(positional: true, allow_non_letter_hyphens: true, value_name: "VALUE FROM TO", help: "VALUE FROM TO") priv values: Vec<str>,
+}
+
+pub fn answer(v: Vec<str>) -> Option<str> {
+    let x: f64 = ops.float(v[0]) ?? return .None
+    let names: Vec<str> = "Pa kPa bar psi atm mmHg".split(" ")
+    let sizes: [f64; 6] = [1.0, 1000.0, 100000.0, 6894.757293168, 101325.0, 133.322387415]
+    let from: u64 = 6
+    let to: u64 = 6
+    for i in 0..6u64 {
+        if names[i] == v[1] { from = i }
+        if names[i] == v[2] { to = i }
+    }
+    if from == 6 || to == 6 { return .None }
+    .Some(ops.show(x * sizes[from] / sizes[to]))
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if a.values.len() != 3 { return kit.usage("bpressure", "expected VALUE FROM TO") }
+    let .Some(out) = answer(a.values) else {
+        std.sys.Stdio.eprintln("bpressure: the value is not valid")
+        return 1
+    }
+    more.line(out)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpressure", "bpressure 0.1.0") { a => kit.exit("bpressure", try run(a)) }
+    }
+}

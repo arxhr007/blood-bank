@@ -1,0 +1,9 @@
+{
+  "about": "Writes a #rrggbb colour as three numbers",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}
