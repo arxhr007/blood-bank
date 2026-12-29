@@ -1,0 +1,9 @@
+{
+  "about": "Shifts printable characters by 47",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Writes words as CONSTANT_CASE",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

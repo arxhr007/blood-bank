@@ -1,0 +1,48 @@
+/// `bcommas`: puts commas in long numbers.
+namespace bcommas
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bcommas", about: "Puts commas in long numbers")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn one(s: str) -> str {
+    let v: Vec<u8> = ops.chars(s)
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    while i < v.len() {
+        if !ops.is_digit(v[i]) {
+            out.push(v[i])
+            i += 1
+            continue
+        }
+        let end: u64 = i
+        while end < v.len() && ops.is_digit(v[end]) { end += 1 }
+        // Digits after a point are left as they are.
+        let fraction: bool = i > 0 && v[i - 1] == '.'
+        for k in i..end {
+            if k > i && !fraction && (end - k) % 3 == 0 { out.push(',') }
+            out.push(v[k])
+        }
+        i = end
+    }
+    ops.str_of(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        out.push_str(one(l))
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcommas", "bcommas 0.1.0") { a => kit.exit("bcommas", try run(a)) }
+    }
+}

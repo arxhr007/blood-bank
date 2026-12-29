@@ -1,0 +1,9 @@
+{
+  "about": "Prints lines that are a number",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

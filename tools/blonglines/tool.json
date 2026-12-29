@@ -1,0 +1,9 @@
+{
+  "about": "Prints lines longer than 80 bytes",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

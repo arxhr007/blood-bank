@@ -1,0 +1,9 @@
+{
+  "about": "Puts each line in double quotes",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

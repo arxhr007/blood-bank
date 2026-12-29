@@ -1,0 +1,9 @@
+{
+  "about": "Puts each comma-separated part on its own line",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

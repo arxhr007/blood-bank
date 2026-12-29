@@ -1,0 +1,9 @@
+{
+  "about": "Writes words as camelCase",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

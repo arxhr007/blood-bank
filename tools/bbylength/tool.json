@@ -1,0 +1,9 @@
+{
+  "about": "Sorts lines by their length",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

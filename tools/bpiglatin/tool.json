@@ -1,0 +1,9 @@
+{
+  "about": "Turns words into pig latin",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

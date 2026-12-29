@@ -1,0 +1,9 @@
+{
+  "about": "Removes punctuation",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

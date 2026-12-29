@@ -1,0 +1,9 @@
+{
+  "about": "Drops the first line, such as a heading",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

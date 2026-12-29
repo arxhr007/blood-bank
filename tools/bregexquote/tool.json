@@ -1,0 +1,9 @@
+{
+  "about": "Escapes what a regular expression would read as special",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

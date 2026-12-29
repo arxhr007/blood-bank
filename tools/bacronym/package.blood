@@ -1,0 +1,9 @@
+/// `bacronym`: makes an acronym from the words of each line.
+Package {
+    name: "bacronym"
+    src: "."
+    entry: "bacronym.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

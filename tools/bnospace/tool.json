@@ -1,0 +1,9 @@
+{
+  "about": "Removes all spaces and tabs",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

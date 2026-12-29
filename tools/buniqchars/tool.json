@@ -1,0 +1,9 @@
+{
+  "about": "Keeps the first of each character in a line",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

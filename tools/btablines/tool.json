@@ -1,0 +1,9 @@
+{
+  "about": "Prints lines that hold a tab",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

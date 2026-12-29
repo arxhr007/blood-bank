@@ -1,0 +1,36 @@
+/// `bdotcase`: writes words as dot.case.
+namespace bdotcase
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bdotcase", about: "Writes words as dot.case")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn one(s: str) -> str {
+    let out: str = ""
+    for w in ops.parts(s) {
+        if out.is_empty() { out.push(ops.lowered(w.clone())) } else {
+            out.push(".")
+            out.push(ops.lowered(w.clone()))
+        }
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        out.push_str(one(l))
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdotcase", "bdotcase 0.1.0") { a => kit.exit("bdotcase", try run(a)) }
+    }
+}

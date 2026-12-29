@@ -1,0 +1,34 @@
+/// `bsortchars`: sorts the characters of each line.
+namespace bsortchars
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bsortchars", about: "Sorts the characters of each line")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn one(s: str) -> str {
+    let v: Vec<u8> = []
+    for c in ops.chars(s) {
+        if c < 128u8 { v.push(c) }
+    }
+    v.sort()
+    ops.str_of(v)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        out.push_str(one(l))
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bsortchars", "bsortchars 0.1.0") { a => kit.exit("bsortchars", try run(a)) }
+    }
+}

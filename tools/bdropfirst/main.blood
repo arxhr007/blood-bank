@@ -1,0 +1,29 @@
+/// `bdropfirst`: drops the first line, such as a heading.
+namespace bdropfirst
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bdropfirst", about: "Drops the first line, such as a heading")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn all(lines: Vec<str>) -> Vec<str> {
+    if lines.len() == 0 { [] } else { lines.slice(1, lines.len()) }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in all(more.text(a.files)?.lines()) {
+        out.push_str(l)
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdropfirst", "bdropfirst 0.1.0") { a => kit.exit("bdropfirst", try run(a)) }
+    }
+}

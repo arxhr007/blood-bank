@@ -1,0 +1,9 @@
+{
+  "about": "Writes words as Train-Case",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

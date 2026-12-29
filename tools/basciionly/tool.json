@@ -1,0 +1,9 @@
+{
+  "about": "Removes everything outside ASCII",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

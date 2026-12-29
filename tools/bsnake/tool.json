@@ -1,0 +1,9 @@
+{
+  "about": "Writes words as snake_case",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

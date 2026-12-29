@@ -1,0 +1,9 @@
+/// `bsplitcommas`: puts each comma-separated part on its own line.
+Package {
+    name: "bsplitcommas"
+    src: "."
+    entry: "bsplitcommas.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

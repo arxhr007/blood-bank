@@ -1,0 +1,9 @@
+{
+  "about": "Quotes each line as one CSV cell",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

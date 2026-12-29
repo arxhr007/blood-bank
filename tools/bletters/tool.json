@@ -1,0 +1,9 @@
+{
+  "about": "Keeps only the letters A to Z",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

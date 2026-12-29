@@ -1,0 +1,9 @@
+{
+  "about": "Prints lines with characters outside ASCII",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

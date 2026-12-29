@@ -1,0 +1,30 @@
+/// `bfirstword`: prints the first word of each line.
+namespace bfirstword
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bfirstword", about: "Prints the first word of each line")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn one(s: str) -> str {
+    let w: Vec<str> = more.words(s.clone())
+    if w.len() == 0 { "" } else { w[0].clone() }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        out.push_str(one(l))
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bfirstword", "bfirstword 0.1.0") { a => kit.exit("bfirstword", try run(a)) }
+    }
+}

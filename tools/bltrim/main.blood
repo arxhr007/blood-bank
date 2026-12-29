@@ -1,0 +1,32 @@
+/// `bltrim`: removes blanks at the start of each line.
+namespace bltrim
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bltrim", about: "Removes blanks at the start of each line")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn one(s: str) -> str {
+    let v: Vec<u8> = ops.chars(s)
+    let i: u64 = 0
+    while i < v.len() && ops.is_blank(v[i]) { i += 1 }
+    s[i..s.len()].clone()
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        out.push_str(one(l))
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bltrim", "bltrim 0.1.0") { a => kit.exit("bltrim", try run(a)) }
+    }
+}

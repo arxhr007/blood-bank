@@ -1,0 +1,9 @@
+/// `bregexquote`: escapes what a regular expression would read as special.
+Package {
+    name: "bregexquote"
+    src: "."
+    entry: "bregexquote.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

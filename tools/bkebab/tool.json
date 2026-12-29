@@ -1,0 +1,9 @@
+{
+  "about": "Writes words as kebab-case",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,32 @@
+/// `brtrim`: removes blanks at the end of each line.
+namespace brtrim
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "brtrim", about: "Removes blanks at the end of each line")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn one(s: str) -> str {
+    let v: Vec<u8> = ops.chars(s)
+    let n: u64 = v.len()
+    while n > 0 && ops.is_blank(v[n - 1]) { n -= 1 }
+    s[0..n].clone()
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        out.push_str(one(l))
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("brtrim", "brtrim 0.1.0") { a => kit.exit("brtrim", try run(a)) }
+    }
+}

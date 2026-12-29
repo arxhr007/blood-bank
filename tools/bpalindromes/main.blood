@@ -1,0 +1,35 @@
+/// `bpalindromes`: prints the lines that read the same backwards.
+namespace bpalindromes
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bpalindromes", about: "Prints the lines that read the same backwards")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn wanted(s: str) -> bool {
+    let v: Vec<u8> = []
+    for c in ops.chars(s) {
+        if ops.is_alnum(c) { v.push(ops.lower(c)) }
+    }
+    v.len() > 0 && ops.str_of(ops.reversed(v)) == ops.str_of(v)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        if wanted(l) {
+            out.push_str(l)
+            out.push_byte('\n')
+        }
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bpalindromes", "bpalindromes 0.1.0") { a => kit.exit("bpalindromes", try run(a)) }
+    }
+}

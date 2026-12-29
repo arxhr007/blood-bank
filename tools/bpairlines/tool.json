@@ -1,0 +1,9 @@
+{
+  "about": "Joins every two lines with a tab",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

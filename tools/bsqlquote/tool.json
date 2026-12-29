@@ -1,0 +1,9 @@
+{
+  "about": "Quotes each line as an SQL string",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

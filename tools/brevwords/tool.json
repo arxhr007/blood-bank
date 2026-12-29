@@ -1,0 +1,9 @@
+{
+  "about": "Puts the words of each line in reverse order",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

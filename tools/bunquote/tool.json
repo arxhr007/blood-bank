@@ -1,0 +1,9 @@
+{
+  "about": "Removes the quotes around each line",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

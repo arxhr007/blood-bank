@@ -1,0 +1,9 @@
+{
+  "about": "Prints the longest line",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

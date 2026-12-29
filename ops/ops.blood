@@ -1,0 +1,65 @@
+/// Small pure helpers for tools that work on one line or one word at a time.
+namespace ops
+
+pub fn chars(s: str) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for i in 0..s.len() { out.push(s.byte(i)) }
+    out
+}
+
+/// The text of `v`; a tool that cuts a character in half gets `?`.
+pub fn str_of(v: Vec<u8>) -> str {
+    let text: Option<str> = try { .Some(std.text.from_utf8_slice(v.view_of())?) } catch { std.Malformed { .. } => .None }
+    text ?? "?"
+}
+
+pub fn is_upper(c: u8) -> bool { c >= 'A' && c <= 'Z' }
+pub fn is_lower(c: u8) -> bool { c >= 'a' && c <= 'z' }
+pub fn is_digit(c: u8) -> bool { c >= '0' && c <= '9' }
+pub fn is_alpha(c: u8) -> bool { is_upper(c) || is_lower(c) }
+pub fn is_alnum(c: u8) -> bool { is_alpha(c) || is_digit(c) }
+pub fn is_blank(c: u8) -> bool { c == ' ' || c == '\t' }
+pub fn upper(c: u8) -> u8 { if is_lower(c) { c - 32u8 } else { c } }
+pub fn lower(c: u8) -> u8 { if is_upper(c) { c + 32u8 } else { c } }
+
+pub fn lowered(s: str) -> str {
+    let out: Vec<u8> = []
+    for c in chars(s) { out.push(lower(c)) }
+    str_of(out)
+}
+
+/// The words of a name: split at anything that is not a letter or digit, and where `aB` changes case.
+/// Letters outside ASCII stay part of their word.
+pub fn parts(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let word: Vec<u8> = []
+    let small: bool = false
+    for c in chars(s) {
+        let inside: bool = is_alnum(c) || c >= 128u8
+        if !inside || (is_upper(c) && small) {
+            if word.len() > 0 { out.push(str_of(word)) }
+            word = []
+        }
+        if inside { word.push(c) }
+        small = is_lower(c) || is_digit(c)
+    }
+    if word.len() > 0 { out.push(str_of(word)) }
+    out
+}
+
+/// `word` with its first letter large and the rest small.
+pub fn titled(word: str) -> str {
+    let out: Vec<u8> = []
+    for c in chars(word) { out.push(if out.len() == 0 { upper(c) } else { lower(c) }) }
+    str_of(out)
+}
+
+pub fn reversed(v: Vec<u8>) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let i: u64 = v.len()
+    while i > 0 {
+        i -= 1
+        out.push(v[i])
+    }
+    out
+}

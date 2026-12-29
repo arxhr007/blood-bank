@@ -1,0 +1,9 @@
+/// `boddlines`: prints the 1st, 3rd, 5th line and so on.
+Package {
+    name: "boddlines"
+    src: "."
+    entry: "boddlines.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

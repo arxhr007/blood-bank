@@ -1,0 +1,9 @@
+{
+  "about": "Sorts the characters of each line",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

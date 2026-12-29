@@ -1,0 +1,9 @@
+{
+  "about": "Puts commas in long numbers",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

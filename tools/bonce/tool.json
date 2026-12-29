@@ -1,0 +1,9 @@
+{
+  "about": "Prints the lines that come only once",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

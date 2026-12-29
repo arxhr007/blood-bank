@@ -1,0 +1,35 @@
+/// `bnato`: spells each line with the radio alphabet.
+namespace bnato
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bnato", about: "Spells each line with the radio alphabet")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn one(s: str) -> str {
+    let names: Vec<str> = "Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey Xray Yankee Zulu".split(" ")
+    let out: Vec<str> = []
+    for c in ops.chars(s) {
+        if ops.is_alpha(c) { out.push(names[(ops.lower(c) - 'a').to_u64()].clone()) }
+        else if !ops.is_blank(c) { out.push(ops.str_of([c])) }
+    }
+    std.text.join(out, " ")
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        out.push_str(one(l))
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bnato", "bnato 0.1.0") { a => kit.exit("bnato", try run(a)) }
+    }
+}

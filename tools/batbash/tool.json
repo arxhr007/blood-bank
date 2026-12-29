@@ -1,0 +1,9 @@
+{
+  "about": "Swaps A with Z, B with Y and so on",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

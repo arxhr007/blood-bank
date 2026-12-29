@@ -1,0 +1,9 @@
+{
+  "about": "Removes blank lines at the start and the end",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

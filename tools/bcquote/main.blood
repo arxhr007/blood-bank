@@ -1,0 +1,46 @@
+/// `bcquote`: writes each line with C escapes.
+namespace bcquote
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bcquote", about: "Writes each line with C escapes")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn one(s: str) -> str {
+    let out: Vec<u8> = []
+    for c in ops.chars(s) {
+        if c == '"' || c == '\\' {
+            out.push('\\')
+            out.push(c)
+        } else if c == '\t' {
+            out.push('\\')
+            out.push('t')
+        } else if c < 32u8 || c >= 127u8 {
+            out.push('\\')
+            out.push('0' + (c >> 6u8))
+            out.push('0' + ((c >> 3u8) & 7u8))
+            out.push('0' + (c & 7u8))
+        } else {
+            out.push(c)
+        }
+    }
+    ops.str_of(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        out.push_str(one(l))
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcquote", "bcquote 0.1.0") { a => kit.exit("bcquote", try run(a)) }
+    }
+}

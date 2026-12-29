@@ -1,0 +1,9 @@
+{
+  "about": "Counts equal lines, the most frequent first",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

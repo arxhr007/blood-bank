@@ -1,0 +1,9 @@
+{
+  "about": "Splits a name into small words",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

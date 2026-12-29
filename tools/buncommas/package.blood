@@ -1,0 +1,9 @@
+/// `buncommas`: removes the commas inside numbers.
+Package {
+    name: "buncommas"
+    src: "."
+    entry: "buncommas.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

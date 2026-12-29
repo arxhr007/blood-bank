@@ -1,0 +1,30 @@
+/// `bcsvquote`: quotes each line as one CSV cell.
+namespace bcsvquote
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bcsvquote", about: "Quotes each line as one CSV cell")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn one(s: str) -> str {
+    let body: str = s.replace("\"", "\"\"")
+    if s.contains(",") || s.contains("\"") { "\"$body\"" } else { s.clone() }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        out.push_str(one(l))
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bcsvquote", "bcsvquote 0.1.0") { a => kit.exit("bcsvquote", try run(a)) }
+    }
+}

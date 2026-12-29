@@ -1,0 +1,9 @@
+{
+  "about": "Joins all lines with commas",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

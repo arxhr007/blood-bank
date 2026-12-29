@@ -1,0 +1,9 @@
+{
+  "about": "Prints the shortest line",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

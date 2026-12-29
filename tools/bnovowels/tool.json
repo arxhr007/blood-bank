@@ -1,0 +1,9 @@
+{
+  "about": "Removes the vowels",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

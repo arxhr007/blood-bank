@@ -1,0 +1,38 @@
+/// `bunquote`: removes the quotes around each line.
+namespace bunquote
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bunquote", about: "Removes the quotes around each line")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn one(s: str) -> str {
+    let n: u64 = s.len()
+    if n < 2 || s.byte(0) != s.byte(n - 1) || (s.byte(0) != '"' && s.byte(0) != '\'') { return s.clone() }
+    let out: Vec<u8> = []
+    let i: u64 = 1
+    while i + 1 < n {
+        if s.byte(i) == '\\' && i + 2 < n { i += 1 }
+        out.push(s.byte(i))
+        i += 1
+    }
+    ops.str_of(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        out.push_str(one(l))
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bunquote", "bunquote 0.1.0") { a => kit.exit("bunquote", try run(a)) }
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Swaps rows and columns of words",
+  "group": "data",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

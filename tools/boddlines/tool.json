@@ -1,0 +1,9 @@
+{
+  "about": "Prints the 1st, 3rd, 5th line and so on",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,7 @@
+/// `ops`: ASCII letters, words and numbers, for the small text and number tools.
+Package {
+    name: "ops"
+    src: "."
+    version: "0.1.0"
+    caps: []
+}

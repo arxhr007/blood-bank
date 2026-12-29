@@ -1,0 +1,9 @@
+{
+  "about": "Drops lines that start with #",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

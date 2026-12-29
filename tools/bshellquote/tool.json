@@ -1,0 +1,9 @@
+{
+  "about": "Quotes each line for the shell",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

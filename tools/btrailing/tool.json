@@ -1,0 +1,9 @@
+{
+  "about": "Prints lines that end in blanks",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

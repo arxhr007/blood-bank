@@ -1,0 +1,9 @@
+{
+  "about": "Puts a space between the characters",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

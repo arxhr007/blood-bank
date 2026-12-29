@@ -1,0 +1,29 @@
+/// `bdroplast`: drops the last line.
+namespace bdroplast
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bdroplast", about: "Drops the last line")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn all(lines: Vec<str>) -> Vec<str> {
+    if lines.len() == 0 { [] } else { lines.slice(0, lines.len() - 1) }
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in all(more.text(a.files)?.lines()) {
+        out.push_str(l)
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bdroplast", "bdroplast 0.1.0") { a => kit.exit("bdroplast", try run(a)) }
+    }
+}

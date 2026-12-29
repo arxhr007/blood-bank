@@ -1,0 +1,9 @@
+{
+  "about": "Writes each line with C escapes",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

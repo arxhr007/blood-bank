@@ -1,0 +1,39 @@
+/// `baltcase`: alternates small and capital letters.
+namespace baltcase
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "baltcase", about: "Alternates small and capital letters")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn one(s: str) -> str {
+    let out: Vec<u8> = []
+    let big: bool = false
+    for c in ops.chars(s) {
+        if !ops.is_alpha(c) {
+            out.push(c)
+            continue
+        }
+        out.push(if big { ops.upper(c) } else { ops.lower(c) })
+        big = !big
+    }
+    ops.str_of(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        out.push_str(one(l))
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("baltcase", "baltcase 0.1.0") { a => kit.exit("baltcase", try run(a)) }
+    }
+}

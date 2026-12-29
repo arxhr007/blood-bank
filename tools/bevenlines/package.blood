@@ -1,0 +1,9 @@
+/// `bevenlines`: prints the 2nd, 4th, 6th line and so on.
+Package {
+    name: "bevenlines"
+    src: "."
+    entry: "bevenlines.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+}

@@ -1,0 +1,39 @@
+/// `bnumberlines`: prints lines that are a number.
+namespace bnumberlines
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "bnumberlines", about: "Prints lines that are a number")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn wanted(s: str) -> bool {
+    let v: Vec<u8> = ops.chars(s.trim().clone())
+    let digits: u64 = 0
+    let points: u64 = 0
+    for i in 0..v.len() {
+        if ops.is_digit(v[i]) { digits += 1 }
+        else if v[i] == '.' { points += 1 }
+        else if !(i == 0 && v[i] == '-') { return false }
+    }
+    digits > 0 && points < 2
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in more.text(a.files)?.lines() {
+        if wanted(l) {
+            out.push_str(l)
+            out.push_byte('\n')
+        }
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bnumberlines", "bnumberlines 0.1.0") { a => kit.exit("bnumberlines", try run(a)) }
+    }
+}

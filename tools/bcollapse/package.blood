@@ -1,0 +1,9 @@
+/// `bcollapse`: turns runs of blanks into one space.
+Package {
+    name: "bcollapse"
+    src: "."
+    entry: "bcollapse.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }, Dep { name: "ops" }]
+}

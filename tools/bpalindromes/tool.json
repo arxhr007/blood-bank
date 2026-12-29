@@ -1,0 +1,9 @@
+{
+  "about": "Prints the lines that read the same backwards",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

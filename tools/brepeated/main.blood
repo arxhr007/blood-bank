@@ -1,0 +1,35 @@
+/// `brepeated`: prints the lines that come more than once.
+namespace brepeated
+// many
+
+@derive(cli.Command)
+@cli.Command(name: "brepeated", about: "Prints the lines that come more than once")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read; standard input when there are none") priv files: Vec<str>,
+}
+
+pub fn all(lines: Vec<str>) -> Vec<str> {
+    let seen: Set<str> = Set.new<str>()
+    let shown: Set<str> = Set.new<str>()
+    let out: Vec<str> = []
+    for l in lines {
+        if !seen.insert(l.clone()) && shown.insert(l.clone()) { out.push(l.clone()) }
+    }
+    out
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for l in all(more.text(a.files)?.lines()) {
+        out.push_str(l)
+        out.push_byte('\n')
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("brepeated", "brepeated 0.1.0") { a => kit.exit("brepeated", try run(a)) }
+    }
+}

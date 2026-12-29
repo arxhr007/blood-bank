@@ -1,0 +1,9 @@
+{
+  "about": "Writes words as PascalCase",
+  "group": "text",
+  "like": [],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}
