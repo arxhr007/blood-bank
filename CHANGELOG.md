@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.1
 
 - `bsnake`, `bkebab`, `bcamel` and the other naming tools now split `HTTPServer` into `HTTP` and `Server`.
 
