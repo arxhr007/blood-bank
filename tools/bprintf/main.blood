@@ -437,7 +437,11 @@ priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError
                 continue
             }
             if kind == 'f' || kind == 'F' || kind == 'e' || kind == 'E' || kind == 'g' || kind == 'G' {
-                let (found, valid): (Option<f64>, bool) = if given { parse_float(value) } else { (.Some(0.0), true) }
+                // As for whole numbers, `'c` or `"c` is the code of a character.
+                let quoted: bool = value.len() > 1 && (value.byte(0) == '\'' || value.byte(0) == '"')
+                let (found, valid): (Option<f64>, bool) = if quoted { (.Some(value.byte(1).to_f64()), true) }
+                    else if given { parse_float(value) }
+                    else { (.Some(0.0), true) }
                 let number: f64 = 0.0
                 if found is .Some(v) { number = v }
                 if !valid {
