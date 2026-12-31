@@ -211,7 +211,7 @@ def cases(files):
     for a in ([], ["-s"], ["x"]):
         yield "barch", "arch", a, None, C
     yield "bgroups", "groups", [], None, C
-    yield from each("btac", "tac", [[]])
+    yield from each("btac", "tac", [[], ["-b"], ["--before"]])
     yield from each("brev", "rev", [[]], [f for f in texts if f not in ("raw", "nul")], UTF8)
     for o in ([], ["-s"], ["-d", ","], ["-d", ",;"], ["-d", "\\n"], ["-d", "\\0"], ["-s", "-d", "ab"]):
         for fs in (["t1", "t3"], ["t5", "empty", "t2"], ["long"], ["-", "t2", "-"], ["-", "-", "-"], ["blanks", "newline"]):
