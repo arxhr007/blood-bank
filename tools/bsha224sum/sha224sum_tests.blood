@@ -1,5 +1,5 @@
 namespace bsha224sum
 
 test "bsha224sum matches the standard answer" {
-    assert hex(digest(std.bytes.of_str("abc")).view_of()) == "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7"
+    assert sums.hash(.Sha224, std.bytes.of_str("abc").view_of()) == "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7"
 }

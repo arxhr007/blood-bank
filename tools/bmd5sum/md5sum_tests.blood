@@ -1,6 +1,6 @@
 namespace bmd5sum
 
 test "bmd5sum matches the standard answers" {
-    assert hex(digest(std.bytes.of_str("")).view_of()) == "d41d8cd98f00b204e9800998ecf8427e"
-    assert hex(digest(std.bytes.of_str("abc")).view_of()) == "900150983cd24fb0d6963f7d28e17f72"
+    assert sums.hash(.Md5, std.bytes.of_str("").view_of()) == "d41d8cd98f00b204e9800998ecf8427e"
+    assert sums.hash(.Md5, std.bytes.of_str("abc").view_of()) == "900150983cd24fb0d6963f7d28e17f72"
 }
