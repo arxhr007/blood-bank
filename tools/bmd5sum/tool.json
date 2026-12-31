@@ -4,7 +4,7 @@
   "like": [
     "md5sum"
   ],
-  "ask_first": "md5sum",
+  "alias": "md5sum",
   "systems": [
     "linux",
     "windows"

@@ -452,7 +452,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bsdbm` | Prints the sdbm hash of the input |  | yes |
 | `bsemvercmp` | Compares two versions: -1, 0 or 1 |  | yes |
 | `bsha1sum` | Prints and checks SHA-1 checksums | `sha1sum` | yes |
-| `bsha224sum` | Prints SHA-224 checksums | `sha224sum` | yes |
+| `bsha224sum` | Prints and checks SHA-224 checksums | `sha224sum` | yes |
 | `bsha256sum` | Prints and checks SHA-256 checksums | `sha256sum` | yes |
 | `bsha384sum` | Prints and checks SHA-384 checksums | `sha384sum` | yes |
 | `bsha512sum` | Prints and checks SHA-512 checksums | `sha512sum` | yes |

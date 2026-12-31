@@ -43,7 +43,7 @@ def make(dir):
     for name, d in lists.items():
         with open(os.path.join(dir, name), "wb") as f:
             f.write(d)
-    for algo in ("sha1sum", "sha512sum"):
+    for algo in ("md5sum", "sha1sum", "sha224sum", "sha512sum"):
         with open(os.path.join(dir, algo), "wb") as f:
             f.write(subprocess.run([algo, "t3", "t6", "empty"] + odd, cwd=dir, capture_output=True, check=True).stdout)
     os.mkdir(os.path.join(dir, "sub"))
@@ -127,7 +127,7 @@ def cases(files):
     for lst in ("sums", "sums-bad", "sums-gone", "sums-junk", "sums-mixed"):
         for o in (["-c"], ["-c", "--quiet"], ["-c", "--status"], ["-c", "--ignore-missing"]):
             yield "bsha256sum", "sha256sum", o + [lst], None, C
-    for tool, gnu in (("bsha1sum", "sha1sum"), ("bsha512sum", "sha512sum")):
+    for tool, gnu in (("bmd5sum", "md5sum"), ("bsha1sum", "sha1sum"), ("bsha224sum", "sha224sum"), ("bsha512sum", "sha512sum")):
         for o in ([], ["-b"]):
             for f in texts:
                 yield tool, gnu, o + [f], None, C

@@ -1,9 +1,9 @@
-/// `bsha224sum`: prints SHA-224 checksums.
+/// `bsha224sum`: prints and checks SHA-224 checksums, like `sha224sum`.
 Package {
     name: "bsha224sum"
     src: "."
     entry: "bsha224sum.main"
     version: "0.1.0"
     caps: [.Env, .Fs, .Stdio]
-    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "sums", caps: [.Fs, .Stdio] }]
 }
