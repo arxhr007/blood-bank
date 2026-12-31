@@ -37,10 +37,18 @@ pub fn convert(d: [u8], stops: Vec<u64>, all: bool) -> std.bytes.Bytes {
     let i: u64 = 0
     while i < d.len {
         let c: u8 = d[i]
+        // Beyond an explicit list, GNU unexpand leaves the rest of the line unchanged.
+        if stops.len() > 1 && column >= stops[stops.len() - 1] && c != '\n' && c != 8u8 {
+            let end: u64 = i
+            while end < d.len && d[end] != '\n' { end += 1 }
+            out.push_bytes(d[i..end])
+            i = end
+            continue
+        }
         if (c == ' ' || c == '\t') && (leading || all) {
             let end: u64 = column
             let j: u64 = i
-            while j < d.len && (d[j] == ' ' || d[j] == '\t') {
+            while j < d.len && (d[j] == ' ' || d[j] == '\t') && (stops.len() == 1 || end < stops[stops.len() - 1]) {
                 end = if d[j] == '\t' { next_stop(stops, end) ?? end + 1 } else { end + 1 }
                 j += 1
             }

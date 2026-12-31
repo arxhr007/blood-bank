@@ -1,0 +1,19 @@
+namespace bunexpand
+
+test "explicit tab stops preserve the suffix after the last stop" {
+    assert convert(std.bytes.of_str("\t\t\tX\t\n"), [2u64, 4u64], true).view_of() == std.bytes.of_str("\t\t\tX\t\n")
+    assert convert(std.bytes.of_str("1   \t  \tX\n"), [2u64, 4u64], true).view_of() == std.bytes.of_str("1\t\t\t  \tX\n")
+    assert convert(std.bytes.of_str("123456789\tA\n"), [2u64, 4u64], true).view_of() == std.bytes.of_str("123456789\tA\n")
+}
+
+test "explicit tab stops reset on the next line" {
+    assert convert(std.bytes.of_str("123456789\tA\n  X\n"), [2u64, 4u64], true).view_of() == std.bytes.of_str("123456789\tA\n\tX\n")
+}
+
+test "single tab width repeats past the first stop" {
+    assert convert(std.bytes.of_str("1234    X    Y\n"), [4u64], true).view_of() == std.bytes.of_str("1234\tX\t Y\n")
+}
+
+test "backspace can reach an explicit stop again before the list is exhausted" {
+    assert convert(std.bytes.of_str("abcd\u{8}\u{8}  X\n"), [2u64, 4u64], true).view_of() == std.bytes.of_str("abcd\u{8}\u{8}\tX\n")
+}

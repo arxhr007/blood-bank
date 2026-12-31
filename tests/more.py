@@ -248,8 +248,10 @@ def later(dir):
             like("bfold", "fold", args, data)
         for args in ([], ["-t", "4"], ["-t", "3,9,12"], ["-i"]):
             like("bexpand", "expand", args, data)
-        for args in ([], ["-a"], ["-t", "4"]):
+        for args in ([], ["-a"], ["-t", "4"], ["-t", "3,9,12"]):
             like("bunexpand", "unexpand", args, data)
+    for data in (b"\t\t\tX\t\n", b"1   \t  \tX\n", b"123456789\tA\n  X\n", b"abcd\b\b  X\n"):
+        like("bunexpand", "unexpand", ["-t", "2,4"], data)
     numbers = ["0", "1", "2", "97", "360", "65536", "1000000007", "4294967291", "600851475143",
                "999999999999999989", "18446744073709551615", "3825123056546413051"]
     numbers += [str(r.randrange(10**15)) for _ in range(20)]
