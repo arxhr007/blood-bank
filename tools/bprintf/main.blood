@@ -63,6 +63,277 @@ priv fn digits(v: u64, base: u64, upper: bool) -> str {
     out
 }
 
+priv fn zeros(n: u64) -> str {
+    let out: str = ""
+    for _ in 0..n { out.push("0") }
+    out
+}
+
+priv fn hex_value(c: u8) -> Option<u8> {
+    if c >= '0' && c <= '9' { .Some(c - '0') }
+    else if c >= 'a' && c <= 'f' { .Some(c - 'a' + 10u8) }
+    else if c >= 'A' && c <= 'F' { .Some(c - 'A' + 10u8) }
+    else { .None }
+}
+
+priv fn space_byte(c: u8) -> bool { c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 11u8 || c == 12u8 }
+
+/// Scans a hexadecimal float after `0x`: bytes used, digits seen, and its value.
+priv fn scan_hex(text: str) -> (u64, u64, f64) {
+    let i: u64 = 0
+    let seen: u64 = 0
+    let value: f64 = 0.0
+    while i < text.len() && hex_value(text.byte(i)) is .Some(d) {
+        value = value * 16.0 + d.to_f64()
+        i += 1
+        seen += 1
+    }
+    if i < text.len() && text.byte(i) == '.' {
+        i += 1
+        let place: f64 = 0.0625
+        while i < text.len() && hex_value(text.byte(i)) is .Some(d) {
+            value = value + d.to_f64() * place
+            place = place * 0.0625
+            i += 1
+            seen += 1
+        }
+    }
+    if seen == 0 { return (0u64, 0u64, 0.0) }
+    let exp: i64 = 0
+    if i < text.len() && (text.byte(i) == 'p' || text.byte(i) == 'P') {
+        let save: u64 = i
+        i += 1
+        let negative_exp: bool = false
+        if i < text.len() && (text.byte(i) == '+' || text.byte(i) == '-') {
+            negative_exp = text.byte(i) == '-'
+            i += 1
+        }
+        let from: u64 = i
+        while i < text.len() && text.byte(i) >= '0' && text.byte(i) <= '9' { i += 1 }
+        if i == from {
+            i = save
+        } else {
+            let magnitude: i64 = try { std.num.parse_i64(text[from..i])? } catch { std.Malformed { .. } | std.Overflow { .. } => 1000000i64 }
+            exp = if negative_exp { 0 - magnitude } else { magnitude }
+        }
+    }
+    (i, seen, value * std.f64.exp2(exp.to_f64()))
+}
+
+/// A floating-point argument as `printf` reads one, and whether all of it was valid.
+pub fn parse_float(text: str) -> (Option<f64>, bool) {
+    let start: u64 = 0
+    while start < text.len() && space_byte(text.byte(start)) { start += 1 }
+    if start == text.len() { return (.None, false) }
+    let s: str = text[start..text.len()].clone()
+    let negative: bool = s.byte(0) == '-'
+    let after_sign: u64 = if s.byte(0) == '-' || s.byte(0) == '+' { 1 } else { 0 }
+    if after_sign == s.len() { return (.None, false) }
+    let body: str = s[after_sign..s.len()].clone()
+    let low: str = std.text.ascii_lower_str(body)
+    if low.starts_with("infinity") {
+        let inf: f64 = if negative { std.f64.copysign(std.f64.INFINITY, -1.0) } else { std.f64.INFINITY }
+        return (.Some(inf), after_sign + 8u64 == s.len())
+    }
+    if low.starts_with("inf") {
+        let inf: f64 = if negative { std.f64.copysign(std.f64.INFINITY, -1.0) } else { std.f64.INFINITY }
+        return (.Some(inf), after_sign + 3u64 == s.len())
+    }
+    if low.starts_with("nan") {
+        let consumed: u64 = 3
+        if body.len() > 3 && body.byte(3) == '(' {
+            let close: u64 = 4
+            while close < body.len() && body.byte(close) != ')' { close += 1 }
+            if close < body.len() { consumed = close + 1 }
+        }
+        let nan: f64 = if negative { std.f64.copysign(std.f64.NAN, -1.0) } else { std.f64.NAN }
+        return (.Some(nan), after_sign + consumed == s.len())
+    }
+    if body.len() > 2 && body.byte(0) == '0' && (body.byte(1) == 'x' || body.byte(1) == 'X') {
+        let (end, seen, magnitude): (u64, u64, f64) = scan_hex(body[2..body.len()])
+        if seen > 0 {
+            let value: f64 = if negative { 0.0 - magnitude } else { magnitude }
+            return (.Some(value), after_sign + 2u64 + end == s.len())
+        }
+    }
+    let i: u64 = 0
+    let count: u64 = 0
+    while i < body.len() && body.byte(i) >= '0' && body.byte(i) <= '9' {
+        i += 1
+        count += 1
+    }
+    if i < body.len() && body.byte(i) == '.' {
+        i += 1
+        while i < body.len() && body.byte(i) >= '0' && body.byte(i) <= '9' {
+            i += 1
+            count += 1
+        }
+    }
+    if count == 0 { return (.None, false) }
+    if i < body.len() && (body.byte(i) == 'e' || body.byte(i) == 'E') {
+        let save: u64 = i
+        i += 1
+        if i < body.len() && (body.byte(i) == '+' || body.byte(i) == '-') { i += 1 }
+        let from: u64 = i
+        while i < body.len() && body.byte(i) >= '0' && body.byte(i) <= '9' { i += 1 }
+        if i == from { i = save }
+    }
+    let end: u64 = i
+    let part: str = s[0..after_sign + end].clone()
+    let clean: str = if s.byte(0) == '+' { part[1..part.len()].clone() } else { part }
+    let parsed: Option<f64> = try { .Some(std.num.parse_f64(clean)?) } catch { std.Malformed { .. } => .None }
+    (parsed, after_sign + end == s.len())
+}
+
+/// The exact decimal digits of a finite positive `f64`, and how many digits are before the point.
+pub fn decimal_digits(x: f64) -> (str, i64) {
+    let bits: u64 = std.f64.to_bits(x)
+    let expb: u64 = (bits >> 52u64) & 2047u64
+    let frac: u64 = bits & 4503599627370495u64
+    let mant: u64 = if expb == 0 { frac } else { (1u64 << 52u64) | frac }
+    let e2: i64 = if expb == 0 { -1074 } else { expb.to_i64() - 1075 }
+    let m: std.bigint.BigInt = std.bigint.BigInt.from_u64(mant)
+    let s: str = if e2 >= 0 {
+        std.bigint.BigInt.to_str(std.bigint.BigInt.shl(m, e2.to_u64()))
+    } else {
+        let k: u64 = (0 - e2).to_u64()
+        let p5: std.bigint.BigInt = std.bigint.BigInt.pow(std.bigint.BigInt.from_u64(5), k.to_u32())
+        std.bigint.BigInt.to_str(std.bigint.BigInt.mul(m, p5))
+    }
+    let point: i64 = if e2 >= 0 {
+        s.len().to_i64()
+    } else {
+        s.len().to_i64() - (0 - e2).to_u64().to_i64()
+    }
+    let end: u64 = s.len()
+    while end > 1 && s.byte(end - 1) == '0' { end -= 1 }
+    (s[0..end].clone(), point)
+}
+
+priv fn pow10(n: u64) -> std.bigint.BigInt {
+    std.bigint.BigInt.pow(std.bigint.BigInt.from_u64(10), n.to_u32())
+}
+
+/// `d * 10^shift`, rounded to a whole number with ties to even.
+priv fn round_scaled(dec: str, shift: i64) -> std.bigint.BigInt {
+    let d: std.bigint.BigInt = try { std.bigint.BigInt.parse(dec)? } catch { std.Malformed { .. } => std.bigint.BigInt.zero() }
+    if shift >= 0 {
+        if shift == 0 { return d }
+        return std.bigint.BigInt.mul(d, pow10(shift.to_u64()))
+    }
+    let div: std.bigint.BigInt = pow10((0 - shift).to_u64())
+    let pair: (std.bigint.BigInt, std.bigint.BigInt) = try { std.bigint.BigInt.div_rem(d, div)? } catch { std.DivByZero { .. } => (std.bigint.BigInt.zero(), std.bigint.BigInt.zero()) }
+    let q: std.bigint.BigInt = pair.0
+    let r: std.bigint.BigInt = pair.1
+    let twice: std.bigint.BigInt = std.bigint.BigInt.add(r, r)
+    let up: bool = if twice > div { true }
+        else if twice < div { false }
+        else { !std.bigint.BigInt.is_zero(std.bigint.BigInt.bit_and(q, std.bigint.BigInt.one())) }
+    if up { std.bigint.BigInt.add(q, std.bigint.BigInt.one()) } else { q }
+}
+
+priv fn trim_zeros(s: str) -> str {
+    let end: u64 = s.len()
+    while end > 0 && s.byte(end - 1) == '0' { end -= 1 }
+    s[0..end].clone()
+}
+
+priv fn fixed_text(r: std.bigint.BigInt, prec: u64, alternate: bool) -> str {
+    let s: str = std.bigint.BigInt.to_str(r)
+    if prec == 0 {
+        return if alternate { "$s." } else { s.clone() }
+    }
+    if s.len <= prec {
+        return "0.${zeros(prec - s.len)}$s"
+    }
+    let cut: u64 = s.len - prec
+    "${s[0..cut]}.${s[cut..s.len]}"
+}
+
+priv fn exponent_text(e: i64, upper: bool) -> str {
+    let mark: str = if upper { "E" } else { "e" }
+    let sign: str = if e < 0 { "-" } else { "+" }
+    let n: u64 = if e < 0 { (0 - e).to_u64() } else { e.to_u64() }
+    let body: str = "$n"
+    let padded: str = if body.len < 2 { "0$body" } else { body.clone() }
+    "$mark$sign$padded"
+}
+
+priv fn f_body(dec: str, point: i64, prec: u64, alternate: bool) -> str {
+    let r: std.bigint.BigInt = round_scaled(dec, point + prec.to_i64() - dec.len.to_i64())
+    fixed_text(r, prec, alternate)
+}
+
+priv fn e_body(dec: str, point: i64, prec: u64, alternate: bool, upper: bool) -> str {
+    let p: u64 = prec + 1
+    let r: std.bigint.BigInt = round_scaled(dec, p.to_i64() - dec.len.to_i64())
+    let rs: str = std.bigint.BigInt.to_str(r)
+    let e: i64 = point - 1
+    let sig: str = if rs.len > p {
+        e += 1
+        "1${zeros(prec)}"
+    } else if rs.len < p { "${rs}${zeros(p - rs.len)}" } else { rs.clone() }
+    let mant: str = if prec == 0 {
+        if alternate { "${sig[0..1]}." } else { sig[0..1].clone() }
+    } else { "${sig[0..1]}.${sig[1..p]}" }
+    "$mant${exponent_text(e, upper)}"
+}
+
+priv fn g_body(dec: str, point: i64, precision: u64, alternate: bool, upper: bool) -> str {
+    let p: u64 = if precision == 0 { 1 } else { precision }
+    let r: std.bigint.BigInt = round_scaled(dec, p.to_i64() - dec.len.to_i64())
+    let rs: str = std.bigint.BigInt.to_str(r)
+    let x: i64 = point - 1
+    let sig: str = if rs.len > p {
+        x += 1
+        if p == 1 { "1" } else { "1${zeros(p - 1)}" }
+    } else if rs.len < p { "${rs}${zeros(p - rs.len)}" } else { rs.clone() }
+    if x >= -4 && x < p.to_i64() {
+        let before_i: i64 = x + 1
+        let before: u64 = if before_i < 0 { 0u64 } else { before_i.to_u64() }
+        let int_part: str = if before == 0 { "0" } else if before >= p { sig.clone() } else { sig[0..before].clone() }
+        let frac_all: str = if before == 0 { "${zeros((0 - before_i).to_u64())}$sig" }
+            else if before < p { sig[before..p].clone() } else { "" }
+        let frac: str = if alternate { frac_all.clone() } else { trim_zeros(frac_all) }
+        if frac.is_empty() {
+            if alternate { "$int_part." } else { int_part }
+        } else { "$int_part.$frac" }
+    } else {
+        let frac: str = if p == 1 { "" }
+            else if alternate { sig[1..p].clone() }
+            else { trim_zeros(sig[1..p].clone()) }
+        let mant: str = if frac.is_empty() {
+            if alternate { "${sig[0..1]}." } else { sig[0..1].clone() }
+        } else { "${sig[0..1]}.$frac" }
+        "$mant${exponent_text(x, upper)}"
+    }
+}
+
+/// The text of one floating-point conversion, and whether the number is negative.
+pub fn format_float(kind: u8, x: f64, precision: Option<u64>, alternate: bool) -> (str, bool) {
+    let bits: u64 = std.f64.to_bits(x)
+    let negative: bool = (bits >> 63u64) != 0u64
+    let upper: bool = kind == 'F' || kind == 'E' || kind == 'G'
+    if std.f64.is_nan(x) {
+        return (if upper { "NAN" } else { "nan" }, negative)
+    }
+    if std.f64.is_infinite(x) {
+        return (if upper { "INF" } else { "inf" }, negative)
+    }
+    let mag: f64 = if negative { 0.0 - x } else { x }
+    let (dec, point): (str, i64) = if mag == 0.0 { ("0", 1i64) } else { decimal_digits(mag) }
+    if kind == 'f' || kind == 'F' {
+        let prec: u64 = precision ?? 6
+        (f_body(dec, point, prec, alternate), negative)
+    } else if kind == 'e' || kind == 'E' {
+        let prec: u64 = precision ?? 6
+        (e_body(dec, point, prec, alternate, upper), negative)
+    } else {
+        let prec: u64 = precision ?? 6
+        (g_body(dec, point, prec, alternate, upper), negative)
+    }
+}
+
 priv fn pad(mut out: std.bytes.Bytes, sign: str, body: [u8], width: u64, left: bool, zero: bool) {
     let used: u64 = sign.len() + body.len
     let fill: u64 = if width > used { width - used } else { 0u64 }
@@ -134,6 +405,7 @@ priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError
             let kind: u8 = if i < format.len() { format.byte(i) } else { 0u8 }
             i += 1
             let known: bool = kind == 's' || kind == 'b' || kind == 'c' || kind == 'd' || kind == 'i' || kind == 'u' || kind == 'x' || kind == 'X' || kind == 'o'
+                || kind == 'f' || kind == 'F' || kind == 'e' || kind == 'E' || kind == 'g' || kind == 'G'
             if !known {
                 std.sys.Stdio.write_out(out.view_of())?
                 std.sys.Stdio.eprintln("bprintf: this conversion is not supported")
@@ -162,6 +434,24 @@ priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError
                 if kind == 'c' { end = std.num.min(end, 1) }
                 if precision is .Some(p) { end = std.num.min(end, p) }
                 pad(mut out, "", body.view_range(0, end), width, left, false)
+                continue
+            }
+            if kind == 'f' || kind == 'F' || kind == 'e' || kind == 'E' || kind == 'g' || kind == 'G' {
+                // As for whole numbers, `'c` or `"c` is the code of a character.
+                let quoted: bool = value.len() > 1 && (value.byte(0) == '\'' || value.byte(0) == '"')
+                let (found, valid): (Option<f64>, bool) = if quoted { (.Some(value.byte(1).to_f64()), true) }
+                    else if given { parse_float(value) }
+                    else { (.Some(0.0), true) }
+                let number: f64 = 0.0
+                if found is .Some(v) { number = v }
+                if !valid {
+                    std.sys.Stdio.eprintln("bprintf: $value: invalid number")
+                    code = 1
+                }
+                let finite: bool = std.f64.is_finite(number)
+                let (fbody, fneg): (str, bool) = format_float(kind, number, precision, alternate)
+                let fsign: str = if fneg { "-" } else if plus { "+" } else if space { " " } else { "" }
+                pad(mut out, fsign, std.bytes.of_str(fbody), width, left, zero && finite)
                 continue
             }
             // A number: decimal, `0x` hex, leading-zero octal, or `'c` for the code of a character.
