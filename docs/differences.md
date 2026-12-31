@@ -47,7 +47,9 @@ They cover the common options, not all of them.
 - `bhostname` only reads the name, with `-s` to shorten it.
 - `bcolrm` refuses a last column before the first, and counts every character as one column wide.
 - `bhd -s` past the end of the input prints the end of the input as the offset.
-- `bcolumn` has only `-t`; `bexpr` has no `:` or `match` patterns; `bprintf` has no `%f`, `%e` or `%g`.
+- `bcolumn` has only `-t`; `bexpr` has no `:` or `match` patterns. `bprintf` has no `%a` hex-float
+  output, and its float conversions read binary64, so values outside its range and the last digits at high
+  precision can differ from the original's `long double`.
 - `bnumfmt` reads and writes whole numbers; `bod` takes one `-t` type at a time; `bchmod` has only `-R`.
 - `btsort` stops with a message when the pairs go in a circle; GNU `tsort` also prints an order.
 - `bsha1sum -c`, `bsha512sum -c` and `bsha256sum -c` read `CHECKSUM  NAME` lines, not the `SHA256 (NAME) = CHECKSUM` form.

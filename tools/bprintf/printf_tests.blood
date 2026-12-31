@@ -6,3 +6,66 @@ test "escapes" {
     assert escape(mut out, "101", 0) == 3
     assert out.len() == 2
 }
+
+test "float parsing" {
+    let (a, oka): (Option<f64>, bool) = parse_float("1.5")
+    assert (a ?? 0.0) == 1.5
+    assert oka
+    let (b, okb): (Option<f64>, bool) = parse_float("1e3")
+    assert (b ?? 0.0) == 1000.0
+    assert okb
+    let (c, okc): (Option<f64>, bool) = parse_float(" 0x1.8p1")
+    assert (c ?? 0.0) == 3.0
+    assert okc
+    let (d, okd): (Option<f64>, bool) = parse_float("inf")
+    assert (d ?? 0.0) == std.f64.INFINITY
+    assert okd
+    let (e, oke): (Option<f64>, bool) = parse_float("nan")
+    assert e.is_some()
+    assert oke
+    let (f, okf): (Option<f64>, bool) = parse_float("abc")
+    assert f.is_none()
+    assert !okf
+    let (g, okg): (Option<f64>, bool) = parse_float("1.5x")
+    assert (g ?? 0.0) == 1.5
+    assert !okg
+}
+
+test "exact decimal digits" {
+    let (d, p): (str, i64) = decimal_digits(0.5)
+    assert d == "5"
+    assert p == 0
+    let (d2, p2): (str, i64) = decimal_digits(10.0)
+    assert d2 == "1"
+    assert p2 == 2
+}
+
+test "float formatting" {
+    let neg_two: f64 = -1.5
+    let (body, neg): (str, bool) = format_float('f', neg_two, .Some(2), false)
+    assert body == "1.50"
+    assert neg
+    let plain: (str, bool) = format_float('f', 1.5, .None, false)
+    assert plain.0 == "1.500000"
+    let alt: (str, bool) = format_float('f', 1.5, .Some(0), true)
+    assert alt.0 == "2."
+    let cut: (str, bool) = format_float('f', 1.5, .Some(0), false)
+    assert cut.0 == "2"
+    let big: (str, bool) = format_float('e', 9.999, .Some(2), false)
+    assert big.0 == "1.00e+01"
+    let upper: (str, bool) = format_float('E', 0.00123, .Some(2), false)
+    assert upper.0 == "1.23E-03"
+    let gen: (str, bool) = format_float('g', 1000000.0, .None, false)
+    assert gen.0 == "1e+06"
+    let small: (str, bool) = format_float('g', 0.0001, .None, false)
+    assert small.0 == "0.0001"
+    let sharp: (str, bool) = format_float('g', 1.5, .None, true)
+    assert sharp.0 == "1.50000"
+    let point: (str, bool) = format_float('g', 100000.0, .None, true)
+    assert point.0 == "100000."
+    let inf: (str, bool) = format_float('F', std.f64.INFINITY, .None, false)
+    assert inf.0 == "INF"
+    let zero: (str, bool) = format_float('f', -0.0, .Some(1), false)
+    assert zero.0 == "0.0"
+    assert zero.1
+}
