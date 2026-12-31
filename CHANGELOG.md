@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `bmd5sum` and `bsha224sum` can check files with `-c`, like the other checksum tools. Thanks to @gavndev.
+- `bprintf` prints decimal numbers with `%f`, `%e` and `%g`. Thanks to @gavndev.
+- `bunexpand -t 2,4` leaves the rest of a line alone after the last tab stop. Thanks to @eddyflores100-lang.
+
 ## 0.12.1
 
 - `bsnake`, `bkebab`, `bcamel` and the other naming tools now split `HTTPServer` into `HTTP` and `Server`.

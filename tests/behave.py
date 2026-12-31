@@ -216,7 +216,12 @@ def pidof():
     p = subprocess.Popen(["sleep", "5"])
     try:
         time.sleep(0.1)
-        ours, theirs = b("bpidof", "sleep"), sh(["pidof", "sleep"])
+        # Other tests start and stop `sleep` while this runs, so ask again when the two lists differ.
+        for _ in range(20):
+            ours, theirs = b("bpidof", "sleep"), sh(["pidof", "sleep"])
+            if ours[0] == theirs[0]:
+                break
+            time.sleep(0.1)
         check("pidof finds a program", ours[1] == 0 and str(p.pid).encode() in ours[0].split() and ours[0] == theirs[0], (ours, theirs))
         check("pidof finds nothing", b("bpidof", "no-such-program")[1] == 1)
     finally:
