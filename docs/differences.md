@@ -24,7 +24,7 @@ They cover the common options, not all of them.
   plain `/text/`, not patterns. `btimeout` signals only the command itself, not programs it started. `bfactor` reads
   numbers up to 18446744073709551615. `bshuf` reads all its input first.
 
-- The tools added after 0.9.0 cover the common use of their originals only. `bmd5sum` and `bsha224sum` have no `-c`.
+- The tools added after 0.9.0 cover the common use of their originals only.
   `btest` takes one condition, without `-a`, `-o` or brackets. `bpgrep` matches plain text, not patterns. `bkill`
   signals single processes, never groups. `bsysctl` only reads. `bdate` prints and cannot set the clock, and knows
   `%Y %m %d %e %H %M %S %F %T %a %b %s`. `bps` takes no options. `brename` never overwrites a file. `binstall` and

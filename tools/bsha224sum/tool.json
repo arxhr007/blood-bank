@@ -1,10 +1,10 @@
 {
-  "about": "Prints SHA-224 checksums",
+  "about": "Prints and checks SHA-224 checksums",
   "group": "data",
   "like": [
     "sha224sum"
   ],
-  "ask_first": "sha224sum",
+  "alias": "sha224sum",
   "systems": [
     "linux",
     "windows"
