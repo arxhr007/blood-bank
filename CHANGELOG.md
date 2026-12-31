@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 - `bmd5sum` and `bsha224sum` can check files with `-c`, like the other checksum tools. Thanks to @gavndev.
 - `bprintf` prints decimal numbers with `%f`, `%e` and `%g`. Thanks to @gavndev.
