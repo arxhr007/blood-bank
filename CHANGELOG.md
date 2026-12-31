@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `btac` takes `-b` / `--before`, like `tac`. Thanks to @Velosand.
+
 ## 0.13.0
 
 - `bmd5sum` and `bsha224sum` can check files with `-c`, like the other checksum tools. Thanks to @gavndev.
