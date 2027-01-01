@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 - Ten new tools: `bgzcat`, `bb2sum`, `bpkill`, `bkillall`, `btput`, `bzipinfo`, `brenice`, `bprlimit`,
   `bgetconf` and `bfuser`.
