@@ -1,0 +1,71 @@
+/// `btput`: prints terminal control sequences.
+namespace btput
+
+priv const USAGE: str = "Usage: btput NAME [NUMBER...]\nNames: cols lines clear home el ed cup sc rc civis cnorm bold dim rev smul rmul smso rmso sgr0 setaf setab"
+
+/// What follows the escape byte for a name that takes no number.
+priv fn plain(name: str) -> Option<str> {
+    let names: Vec<str> = "home el ed sc rc civis bold dim rev smul rmul smso rmso".split(" ")
+    let codes: Vec<str> = "[H [K [J 7 8 [?25l [1m [2m [7m [4m [24m [7m [27m".split(" ")
+    for i in 0..names.len() {
+        if names[i] == name { return .Some(codes[i].clone()) }
+    }
+    .None
+}
+
+priv fn colour(n: u64, base: u64) -> str {
+    if n < 8 { "[${base + n}m" }
+    else if n < 16 { "[${base + 60 + n - 8}m" }
+    else { "[${base + 8};5;${n}m" }
+}
+
+priv fn escaped(mut out: std.bytes.Bytes, tail: str) {
+    out.push_byte(27u8)
+    out.push_str(tail)
+}
+
+/// The variable when it holds a number, then the terminal, then `other`.
+priv fn side(variable: str, rows: bool, other: u64) -> u64 needs { std.sys.Env, std.sys.Fs, std.sys.Tty } {
+    let given: str = std.os.env(variable) ?? ""
+    if more.num(given) is .Some(n) { return n }
+    try {
+        let tty: std.os.Fd = std.sys.Fs.open("/dev/tty", .Read)?
+        defer std.sys.Fs.close_quiet(move tty)
+        let w: std.sys.Winsize = std.sys.Tty.winsize(tty)?
+        let n: u64 = if rows { w.rows.to_u64() } else { w.cols.to_u64() }
+        if n == 0 { other } else { n }
+    } catch { std.sys.IoError { .. } => other }
+}
+
+priv fn run(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Tty } fails { std.sys.IoError } {
+    if args.len() == 0 { return kit.usage("btput", "expected a name; see --help") }
+    let name: str = args[0].clone()
+    if name == "--help" { more.line(USAGE)?; return 0 }
+    let numbers: Vec<u64> = []
+    for i in 1..args.len() {
+        let .Some(n) = more.num(args[i].clone()) else { return kit.usage("btput", "not a number: ${args[i]}") }
+        numbers.push(n)
+    }
+    let wants: u64 = if name == "cup" { 2 } else if name == "setaf" || name == "setab" { 1 } else { 0 }
+    if numbers.len() != wants { return kit.usage("btput", "'$name' takes $wants numbers") }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    if name == "cols" { out.push_str("${side("COLUMNS", false, 80)}\n") }
+    else if name == "lines" { out.push_str("${side("LINES", true, 24)}\n") }
+    else if name == "cup" { escaped(mut out, "[${numbers[0] + 1};${numbers[1] + 1}H") }
+    else if name == "setaf" { escaped(mut out, colour(numbers[0], 30)) }
+    else if name == "setab" { escaped(mut out, colour(numbers[0], 40)) }
+    else if name == "sgr0" { escaped(mut out, "(B"); escaped(mut out, "[m") }
+    else if name == "clear" { escaped(mut out, "[H"); escaped(mut out, "[2J"); escaped(mut out, "[3J") }
+    else if name == "cnorm" { escaped(mut out, "[?12l"); escaped(mut out, "[?25h") }
+    else if plain(name.clone()) is .Some(tail) { escaped(mut out, tail) }
+    else { return kit.usage("btput", "unknown name '$name'") }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args: Vec<str> = std.os.args()
+        kit.exit("btput", try run(args))
+    }
+}

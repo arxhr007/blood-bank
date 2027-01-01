@@ -1,0 +1,10 @@
+/// `bpkill`: sends a signal to processes found by name.
+Package {
+    name: "bpkill"
+    src: "."
+    entry: "bpkill.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "more", caps: [.Fs, .Stdio] }]
+    ffi: Ffi { symbols: ["kill"] }
+}

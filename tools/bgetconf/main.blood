@@ -1,0 +1,33 @@
+/// `bgetconf`: prints system configuration values.
+namespace bgetconf
+
+@target(os: "linux")
+shareable extern service Sys {
+    fn sysconf(name: i32) -> i64 = "sysconf";
+}
+
+priv fn run(args: Vec<str>) -> u8 needs { bgetconf.Sys, std.sys.Stdio } fails { std.sys.IoError } {
+    let names: Vec<str> = "ARG_MAX CHILD_MAX CLK_TCK NGROUPS_MAX OPEN_MAX PAGESIZE PAGE_SIZE LINE_MAX LOGIN_NAME_MAX TTY_NAME_MAX _NPROCESSORS_CONF _NPROCESSORS_ONLN _PHYS_PAGES SYMLOOP_MAX HOST_NAME_MAX".split(" ")
+    let numbers: [i32; 15] = [0, 1, 2, 3, 4, 30, 30, 43, 71, 72, 83, 84, 85, 173, 180]
+    if args.len() != 1 { return kit.usage("bgetconf", "expected one name; see --help") }
+    if args[0] == "--help" {
+        more.line("Usage: bgetconf NAME\nNames: LONG_BIT ${std.text.join(names, " ")}")?
+        return 0
+    }
+    if args[0] == "LONG_BIT" { more.line("64")?; return 0 }
+    for i in 0..names.len() {
+        if names[i] != args[0] { continue }
+        let v: i64 = Sys.sysconf(numbers[i])
+        if v < 0 { more.line("undefined")? } else { more.line("$v")? }
+        return 0
+    }
+    std.sys.Stdio.eprintln("bgetconf: unknown name '${args[0]}'")
+    1
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bgetconf.Sys } {
+        let args: Vec<str> = std.os.args()
+        kit.exit("bgetconf", try run(args))
+    }
+}

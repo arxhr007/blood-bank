@@ -1,0 +1,9 @@
+/// `bgzcat`: prints the content of gzip files.
+Package {
+    name: "bgzcat"
+    src: "."
+    entry: "bgzcat.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

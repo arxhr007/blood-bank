@@ -1,0 +1,10 @@
+{
+  "about": "Prints terminal control sequences",
+  "group": "system",
+  "like": [
+    "tput"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

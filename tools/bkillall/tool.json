@@ -1,0 +1,10 @@
+{
+  "about": "Sends a signal to every process with a name",
+  "group": "system",
+  "like": [
+    "killall"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

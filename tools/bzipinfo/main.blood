@@ -1,0 +1,53 @@
+/// `bzipinfo`: lists the names in a zip file.
+namespace bzipinfo
+
+@derive(cli.Command)
+@cli.Command(name: "bzipinfo", about: "Lists the names in a zip file")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "zip file to read") priv files: Vec<str>,
+}
+
+priv fn short_at(d: [u8], at: u64) -> u64 { d[at].to_u64() | (d[at + 1].to_u64() << 8u64) }
+priv fn word_at(d: [u8], at: u64) -> u64 { short_at(d, at) | (short_at(d, at + 2) << 16u64) }
+
+/// One name to a line, read from the central directory. Zip64 files are turned down.
+pub fn names(d: [u8]) -> Option<std.bytes.Bytes> {
+    if d.len < 22 { return .None }
+    let end: u64 = d.len - 22
+    while word_at(d, end) != 101010256 {
+        if end == 0 || d.len - end > 65557 { return .None }
+        end -= 1
+    }
+    let count: u64 = short_at(d, end + 10)
+    let at: u64 = word_at(d, end + 16)
+    if count == 65535 || at == 4294967295 { return .None }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for _ in 0..count {
+        if at + 46 > d.len || word_at(d, at) != 33639248 { return .None }
+        let size: u64 = short_at(d, at + 28)
+        let next: u64 = at + 46 + size + short_at(d, at + 30) + short_at(d, at + 32)
+        if at + 46 + size > d.len { return .None }
+        out.push_bytes(d[at + 46..at + 46 + size])
+        out.push_byte('\n')
+        at = next
+    }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    if a.files.len() != 1 { return kit.usage("bzipinfo", "expected one zip file") }
+    let d: std.bytes.Bytes = kit.read_all(a.files[0].clone())?
+    let .Some(out) = names(d.view_of()) else {
+        std.sys.Stdio.eprintln("bzipinfo: ${a.files[0]}: not a zip file, or one this tool cannot read")
+        return 1
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bzipinfo", "bzipinfo 0.1.0") { a => kit.exit("bzipinfo", try run(a)) }
+    }
+}

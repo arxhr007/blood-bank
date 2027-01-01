@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ten new tools: `bgzcat`, `bb2sum`, `bpkill`, `bkillall`, `btput`, `bzipinfo`, `brenice`, `bprlimit`,
+  `bgetconf` and `bfuser`.
 - `btac` takes `-b` / `--before`, like `tac`. Thanks to @Velosand.
 
 ## 0.13.0

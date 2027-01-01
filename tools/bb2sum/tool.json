@@ -1,0 +1,11 @@
+{
+  "about": "Prints and checks BLAKE2b checksums",
+  "group": "data",
+  "like": [
+    "b2sum"
+  ],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

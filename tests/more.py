@@ -326,6 +326,98 @@ def later(dir):
     got = b("blorem", "-n", "5")[1]
     check("blorem counts words", len(got.split()) == 5, got)
 
+def originals(dir):
+    """Tools compared with an original. Only processes started here are signalled or changed."""
+    import gzip, io, zipfile
+    r = random.Random(SEED)
+    blobs = [b"", b"a", b"abc\n" * 5000, bytes(range(256)) * 300, r.randbytes(70000)]
+    blobs += [r.randbytes(n) for n in (127, 128, 129, 256, 257)]
+    for i, data in enumerate(blobs):
+        with open(f"{dir}/d{i}", "wb") as f:
+            f.write(data)
+        like("bb2sum", "b2sum", [f"d{i}"], cwd=dir)
+        for level in (0, 1, 9):
+            like("bgzcat", "zcat", stdin=gzip.compress(data, level), cwd=dir)
+    like("bgzcat", "zcat", stdin=gzip.compress(b"one\n") + gzip.compress(b"two\n") + b"\0" * 20)
+    with gzip.GzipFile(f"{dir}/named.gz", "wb") as f:
+        f.write(b"a name in the header\n" * 100)
+    like("bgzcat", "zcat", ["named.gz"], cwd=dir)
+    whole = gzip.compress(b"hello hello hello\n")
+    for bad in (b"not gzip at all, but long enough to be one", whole[:-3], whole[:-8] + b"\0" * 8):
+        got = b("bgzcat", stdin=bad)
+        check("bgzcat refuses damage", got[0] == 1, got)
+    with open(f"{dir}/list", "wb") as f:
+        f.write(run(["b2sum", "d0", "d2", "d4"], cwd=dir)[1])
+    like("bb2sum", "b2sum", ["-c", "list"], cwd=dir)
+
+    with zipfile.ZipFile(f"{dir}/a.zip", "w") as z:
+        for name in ("one.txt", "folder/", "folder/two", "with space", "x" * 200):
+            z.writestr(name, "text " * 20)
+        z.comment = b"a comment"
+    with zipfile.ZipFile(f"{dir}/none.zip", "w"):
+        pass
+    like("bzipinfo", "zipinfo", ["a.zip"], cwd=dir) if not shutil.which("zipinfo") else check(
+        "bzipinfo like zipinfo -1", b("bzipinfo", "a.zip", cwd=dir)[1] == run(["zipinfo", "-1", "a.zip"], cwd=dir)[1])
+    check("bzipinfo empty zip", b("bzipinfo", "none.zip", cwd=dir)[:2] == (0, b""))
+    check("bzipinfo refuses other files", b("bzipinfo", "d4", cwd=dir)[0] == 1)
+
+    term = {**ENV, "TERM": "xterm-256color", "COLUMNS": "91", "LINES": "17"}
+    asks = [[n] for n in "cols lines clear home el ed sc rc civis cnorm bold dim rev smul rmul smso rmso sgr0".split()]
+    asks += [[n, str(c)] for n in ("setaf", "setab") for c in (0, 1, 7, 8, 15, 16, 200, 255)] + [["cup", "0", "0"], ["cup", "4", "11"]]
+    if shutil.which("tput"):
+        wrong = [(a, o, t) for a in asks for o, t in [(b("btput", *a, env=term)[1], run(["tput", *a], env=term)[1])] if o != t]
+        check("btput like tput on xterm", not wrong, wrong[:3])
+    check("btput refuses other names", b("btput", "nonsense", env=term)[0] == 2)
+
+    for name in "ARG_MAX CHILD_MAX CLK_TCK NGROUPS_MAX OPEN_MAX PAGESIZE PAGE_SIZE LINE_MAX LOGIN_NAME_MAX TTY_NAME_MAX _NPROCESSORS_CONF _NPROCESSORS_ONLN SYMLOOP_MAX HOST_NAME_MAX LONG_BIT".split():
+        like("bgetconf", "getconf", [name])
+    check("bgetconf pages", int(b("bgetconf", "_PHYS_PAGES")[1]) > 0)
+
+    # A copy of `sleep` under a name nothing else has.
+    mine = f"bbz{os.getpid()}"
+    shutil.copy(shutil.which("sleep"), f"{dir}/{mine}")
+    started = []
+    def start():
+        p = subprocess.Popen([f"{dir}/{mine}", "60"])
+        started.append(p)
+        time.sleep(0.2)
+        return p
+    try:
+        one, two = start(), start()
+        if shutil.which("prlimit"):
+            ours = b("bprlimit", "-p", str(one.pid))[1].split(b"\n")
+            theirs = run(["prlimit", f"--pid={one.pid}", "--raw", "--noheadings", "-o", "RESOURCE,SOFT,HARD"])[1].split(b"\n")
+            check("bprlimit like prlimit", [x.split() for x in ours] == [x.split() for x in theirs], (ours[:4], theirs[:4]))
+        if shutil.which("renice"):
+            for args in (["5"], ["-n", "7"], ["25"]):
+                ours = b("brenice", *args, str(one.pid))
+                theirs = run(["renice", *args, "-p", str(two.pid)])
+                check(f"brenice {args} like renice", (ours[0], ours[1].replace(str(one.pid).encode(), b"N")) ==
+                      (theirs[0], theirs[1].replace(str(two.pid).encode(), b"N")), (ours, theirs))
+        with open(f"{dir}/d2", "rb"):
+            ours = b("bfuser", "d2", cwd=dir)
+            check("bfuser finds the holder", ours[0] == 0 and str(os.getpid()).encode() in ours[1].split(), ours)
+            if shutil.which("fuser"):
+                theirs = run(["fuser", "d2"], cwd=dir)
+                check("bfuser like fuser", sorted(ours[1].split()) == sorted(theirs[1].split()), (ours, theirs))
+        check("bfuser finds nothing", b("bfuser", "d4", cwd=dir)[:2] == (1, b""))
+        got = b("bpkill", "-x", mine)
+        check("bpkill ends both", got[0] == 0 and one.wait(5) == -15 and two.wait(5) == -15, got)
+        three = start()
+        got = b("bkillall", "-KILL", mine)
+        check("bkillall -KILL", got[0] == 0 and three.wait(5) == -9, got)
+        for tool, original in (("bpkill", "pkill"), ("bkillall", "killall")):
+            if shutil.which(original):
+                like(tool, original, [mine])
+        four = start()
+        got = b("bpkill", "-f", f"{mine} 60")
+        check("bpkill -f", got[0] == 0 and four.wait(5) == -15, got)
+        check("bpkill refuses nothing", b("bpkill", "")[0] == 2 and b("bkillall")[0] == 2)
+    finally:
+        for p in started:
+            if p.poll() is None:
+                p.kill()
+
 def starts():
     """The Windows installer test runs every tool with --help, so each must answer and stop."""
     bad = []
@@ -341,7 +433,7 @@ def starts():
     check("every tool answers --help", not bad, bad)
 
 def main():
-    for group in (compare, text, system, changes, later):
+    for group in (compare, text, system, changes, later, originals):
         with tempfile.TemporaryDirectory() as dir:
             try:
                 group(dir)

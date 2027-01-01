@@ -1,0 +1,10 @@
+{
+  "about": "Sends a signal to processes found by name",
+  "group": "system",
+  "like": [
+    "pkill"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

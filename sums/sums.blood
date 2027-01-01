@@ -2,7 +2,7 @@
 namespace sums
 
 @derive(Copy, Eq)
-pub enum Algo { Md5, Sha1, Sha224, Sha256, Sha384, Sha512 }
+pub enum Algo { Blake2b, Md5, Sha1, Sha224, Sha256, Sha384, Sha512 }
 
 /// What a tool was asked to do.
 pub struct Opts { pub tool: str, pub algo: Algo, pub check: bool, pub binary: bool, pub quiet: bool, pub status: bool, pub ignore_missing: bool }
@@ -123,9 +123,63 @@ priv fn sha224(d: [u8]) -> std.bytes.Bytes {
     out
 }
 
+/// BLAKE2b with 512 bits (RFC 7693). Sums wrap around.
+@overflow(wrap)
+priv fn blake2b(d: [u8]) -> std.bytes.Bytes {
+    let iv: [u64; 8] = [0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b, 0xa54ff53a5f1d36f1,
+        0x510e527fade682d1, 0x9b05688c2b3e6c1f, 0x1f83d9abfb41bd6b, 0x5be0cd19137e2179]
+    let order: [u64; 160] = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3,
+        11, 8, 12, 0, 5, 2, 15, 13, 10, 14, 3, 6, 7, 1, 9, 4, 7, 9, 3, 1, 13, 12, 11, 14, 2, 6, 5, 10, 4, 0, 15, 8,
+        9, 0, 5, 7, 2, 4, 10, 15, 14, 1, 11, 12, 6, 8, 3, 13, 2, 12, 6, 10, 0, 11, 8, 3, 4, 13, 7, 5, 15, 14, 1, 9,
+        12, 5, 1, 15, 14, 13, 4, 10, 0, 7, 6, 3, 9, 2, 8, 11, 13, 11, 7, 14, 12, 1, 3, 9, 5, 0, 15, 4, 8, 6, 2, 10,
+        6, 15, 14, 9, 11, 3, 0, 8, 12, 2, 13, 7, 1, 4, 10, 5, 10, 2, 8, 4, 7, 6, 1, 5, 15, 11, 9, 14, 3, 12, 13, 0,
+    ]
+    let pick: [u64; 32] = [0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15, 0, 5, 10, 15, 1, 6, 11, 12, 2, 7, 8, 13, 3, 4, 9, 14]
+    let h: [u64; 8] = iv
+    h[0] = h[0] ^ 0x01010040u64
+    let at: u64 = 0
+    while true {
+        let last: bool = d.len - at <= 128
+        let size: u64 = if last { d.len - at } else { 128 }
+        let m: [u64; 16] = [0u64; 16]
+        for i in 0..size { m[i / 8] = m[i / 8] | (d[at + i].to_u64() << (i % 8 * 8)) }
+        at += size
+        let v: [u64; 16] = [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], iv[0], iv[1], iv[2], iv[3], iv[4] ^ at, iv[5], iv[6], iv[7]]
+        if last { v[14] = v[14] ^ 0xffffffffffffffffu64 }
+        for round in 0..12u64 {
+            let row: u64 = (round % 10) * 16
+            for g in 0..8u64 {
+                let a: u64 = pick[g * 4]
+                let b: u64 = pick[g * 4 + 1]
+                let c: u64 = pick[g * 4 + 2]
+                let e: u64 = pick[g * 4 + 3]
+                v[a] = v[a] + v[b] + m[order[row + g * 2]]
+                v[e] = turn(v[e] ^ v[a], 32)
+                v[c] = v[c] + v[e]
+                v[b] = turn(v[b] ^ v[c], 24)
+                v[a] = v[a] + v[b] + m[order[row + g * 2 + 1]]
+                v[e] = turn(v[e] ^ v[a], 16)
+                v[c] = v[c] + v[e]
+                v[b] = turn(v[b] ^ v[c], 63)
+            }
+        }
+        for i in 0..8u64 { h[i] = h[i] ^ v[i] ^ v[i + 8] }
+        if last { break }
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0..8u64 {
+        for j in 0..8u64 { out.push_byte(((h[i] >> (j * 8)) & 255u64).to_u8()) }
+    }
+    out
+}
+
+priv fn turn(x: u64, n: u64) -> u64 { (x >> n) | (x << (64u64 - n)) }
+
 /// The checksum of a byte slice, in small hex letters.
 pub fn hash(algo: Algo, d: [u8]) -> str {
     match algo {
+        .Blake2b => { let out: std.bytes.Bytes = blake2b(d); hex(out.view_of()) },
         .Md5 => { let out: std.bytes.Bytes = md5(d); hex(out.view_of()) },
         .Sha1 => { let h: std.crypto.Sha1 = std.crypto.Sha1.new(); h.update(d); let out: [u8; 20] = h.finish(); hex(out) },
         .Sha224 => { let out: std.bytes.Bytes = sha224(d); hex(out.view_of()) },
@@ -138,6 +192,10 @@ pub fn hash(algo: Algo, d: [u8]) -> str {
 /// The checksum of one input, in small hex letters.
 pub fn digest(algo: Algo, path: str) -> str needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     match algo {
+        .Blake2b => {
+            let d: std.bytes.Bytes = kit.read_all(path)?
+            hash(algo, d.view_of())
+        },
         .Md5 => {
             let d: std.bytes.Bytes = kit.read_all(path)?
             hash(algo, d.view_of())
@@ -154,6 +212,7 @@ priv fn digest_stream(algo: Algo, path: str) -> str needs { std.sys.Fs, std.sys.
     let i: kit.Input = kit.Input.open(path)?
     defer kit.Input.close(move i)
     match algo {
+        .Blake2b => "",
         .Md5 => "",
         .Sha224 => "",
         .Sha1 => {
@@ -186,7 +245,7 @@ priv fn digest_stream(algo: Algo, path: str) -> str needs { std.sys.Fs, std.sys.
 /// How many hex letters a checksum has.
 pub fn width(algo: Algo) -> u64 {
     match algo {
-        .Md5 => 32, .Sha1 => 40, .Sha224 => 56, .Sha256 => 64, .Sha384 => 96, .Sha512 => 128,
+        .Blake2b => 128, .Md5 => 32, .Sha1 => 40, .Sha224 => 56, .Sha256 => 64, .Sha384 => 96, .Sha512 => 128,
     }
 }
 

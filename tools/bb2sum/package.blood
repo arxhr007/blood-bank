@@ -1,0 +1,9 @@
+/// `bb2sum`: prints and checks BLAKE2b checksums, like `b2sum`.
+Package {
+    name: "bb2sum"
+    src: "."
+    entry: "bb2sum.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }, Dep { name: "sums", caps: [.Fs, .Stdio] }]
+}

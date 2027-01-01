@@ -1,0 +1,11 @@
+{
+  "about": "Lists the names in a zip file",
+  "group": "data",
+  "like": [
+    "zipinfo"
+  ],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

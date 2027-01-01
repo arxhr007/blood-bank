@@ -1,0 +1,65 @@
+/// `bpkill`: sends a signal to processes found by name.
+namespace bpkill
+
+@target(os: "linux")
+shareable extern service Sys {
+    fn kill(pid: i32, signal: i32) -> i32 fails { std.os.Errno } = "kill";
+}
+
+priv const NAMES: str = "HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM STKFLT CHLD CONT STOP TSTP TTIN TTOU URG XCPU XFSZ VTALRM PROF WINCH IO PWR SYS"
+
+priv fn signal_number(spec: str) -> Option<u64> {
+    if more.num(spec.clone()) is .Some(n) { return if n <= 64 { .Some(n) } else { .None } }
+    let bare: str = if spec.starts_with("SIG") { spec[3..spec.len()].clone() } else { spec.clone() }
+    let names: Vec<str> = NAMES.split(" ")
+    for i in 0..names.len() {
+        if names[i] == bare { return .Some(i + 1) }
+    }
+    .None
+}
+
+
+priv fn run(args: Vec<str>) -> u8 needs { bpkill.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if args.len() == 1 && args[0] == "--help" {
+        more.line("Usage: bpkill [-SIGNAL] [-x] [-f] NAME")?
+        return 0
+    }
+    let signal: u64 = 15
+    let exact: bool = false
+    let full: bool = false
+    let wanted: Vec<str> = []
+    for i in 0..args.len() {
+        let arg: str = args[i].clone()
+        if !arg.starts_with("-") { wanted.push(arg) }
+        else if arg == "-x" { exact = true }
+        else if arg == "-f" { full = true }
+        else {
+            let .Some(n) = signal_number(arg[1..arg.len()].clone()) else { return kit.usage("bpkill", "unknown option or signal '$arg'") }
+            signal = n
+        }
+    }
+    if wanted.len() != 1 || wanted[0].is_empty() { return kit.usage("bpkill", "expected one name") }
+    let text: str = wanted[0].clone()
+    let own: u64 = more.num(std.sys.Fs.read_link("/proc/self")?) ?? 0
+    let code: u8 = 1
+    for pid in more.pids()? {
+        if pid == own { continue }
+        let name: str = more.peek("/proc/$pid/comm").trim().clone()
+        if name.is_empty() { continue }
+        let line: str = if full { more.peek("/proc/$pid/cmdline").replace("\0", " ").trim().clone() } else { name.clone() }
+        let hit: bool = if exact { line == text } else { line.contains(text) }
+        if !hit { continue }
+        try {
+            let _ = Sys.kill(pid.to_i32(), signal.to_i32())?
+            code = 0
+        } catch { std.os.Errno { code: number } => std.sys.Stdio.eprintln("bpkill: ${std.sys.io_of(number, name)}") }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bpkill.Sys } {
+        let args: Vec<str> = std.os.args()
+        kit.exit("bpkill", try run(args))
+    }
+}

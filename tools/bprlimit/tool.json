@@ -1,0 +1,10 @@
+{
+  "about": "Shows the resource limits of a process",
+  "group": "system",
+  "like": [
+    "prlimit"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

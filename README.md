@@ -276,6 +276,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `barea` | Converts areas: cm2 m2 km2 in2 ft2 ac ha mi2 |  | yes |
 | `bascii` | Shows the ASCII table, or the codes of the text given |  | yes |
 | `bascii85` | Encodes as Ascii85 |  | yes |
+| `bb2sum` | Prints and checks BLAKE2b checksums | `b2sum` | yes |
 | `bb36dec` | Reads base 36 numbers |  | yes |
 | `bbase32` | Encodes or decodes base32 | `base32` | yes |
 | `bbase45` | Encodes as base45, the form used in QR codes |  | yes |
@@ -347,6 +348,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bgcd` | Prints the greatest common divisor |  | yes |
 | `bgray` | Prints the Gray code of N |  | yes |
 | `bgrayscale` | Prints the grey with the same brightness |  | yes |
+| `bgzcat` | Prints the content of gzip files | `zcat` | yes |
 | `bhd` | Shows bytes in hex and as text | `hd` | yes |
 | `bhex` | Shows a file as hex, or where two files differ | `xxd` | yes |
 | `bhex2bin` | Writes hex numbers in binary |  | yes |
@@ -512,6 +514,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bxorsum` | Prints all bytes of the input combined by XOR |  | yes |
 | `byearday` | Prints the day of the year of a date |  | yes |
 | `byesterday` | Prints the day before a date |  | yes |
+| `bzipinfo` | Lists the names in a zip file | `zipinfo` | yes |
 | `bzodiac` | Prints the zodiac sign of a date |  | yes |
 | `bzscore` | Prints how many standard deviations each number is from the mean |  | yes |
 
@@ -547,6 +550,8 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bflock` | Runs a program while holding a lock on a file, so two never run at once | `flock` |  |
 | `bfree` | Shows how much memory is free | `free` |  |
 | `bfstypes` | Lists the file systems the kernel can read |  |  |
+| `bfuser` | Shows which processes have a file open | `fuser` |  |
+| `bgetconf` | Prints system configuration values | `getconf` |  |
 | `bgroupnames` | Lists the names of all groups |  |  |
 | `bgroups` | Prints the groups you are in | `groups` |  |
 | `bhostid` | Prints the number that identifies this host | `hostid` |  |
@@ -559,6 +564,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bipcs` | Lists shared memory, message queues and semaphores | `ipcs` |  |
 | `bkernel` | Prints the version of the kernel |  |  |
 | `bkill` | Sends a signal to processes |  |  |
+| `bkillall` | Sends a signal to every process with a name | `killall` |  |
 | `blimits` | Shows the limits of a process |  |  |
 | `bload` | Prints the load over 1, 5 and 15 minutes |  |  |
 | `blogname` | Prints the name you logged in with | `logname` |  |
@@ -579,16 +585,19 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bpgrep` | Finds processes by name | `pgrep` |  |
 | `bpidof` | Prints the process numbers of a program | `pidof` |  |
 | `bpidwait` | Waits until processes have ended |  |  |
+| `bpkill` | Sends a signal to processes found by name | `pkill` |  |
 | `bpm` * | Shows running processes | `ps`, `top` |  |
 | `bpmap` | Shows the memory a process has mapped | `pmap` |  |
 | `bports` | Lists the network ports that are being listened on |  |  |
 | `bprintenv` | Prints environment variables | `printenv` | yes |
+| `bprlimit` | Shows the resource limits of a process | `prlimit` |  |
 | `bproccount` | Counts the running processes |  |  |
 | `bprocenv` | Lists the environment of a process |  |  |
 | `bprocname` | Prints the name of a process |  |  |
 | `bprocstate` | Prints the state of a process |  |  |
 | `bps` | Lists the running processes |  |  |
 | `bpwdx` | Shows the folder each process is working in | `pwdx` |  |
+| `brenice` | Changes the priority of running processes | `renice` |  |
 | `bshells` | Lists the shells that may be used to log in |  |  |
 | `bsleep` | Waits for a length of time | `sleep` | yes |
 | `bswaps` | Lists the swap areas |  |  |
@@ -600,6 +609,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `btime` | Runs a program and says how long it took |  |  |
 | `btimeout` | Stops a command after a time limit | `timeout` |  |
 | `btopmem` | Lists the ten processes using the most memory |  |  |
+| `btput` | Prints terminal control sequences | `tput` |  |
 | `btrue` | Does nothing, successfully | `true` |  |
 | `bts` | Puts the time in front of every line | `ts` |  |
 | `btty` | Prints the name of your terminal | `tty` |  |
@@ -614,7 +624,7 @@ On Windows it adds Linux names that Windows lacks, such as `head`, `awk` and `se
 | `bxargs` | Runs commands built from input, several at once | `xargs` | yes |
 | `byes` | Prints the same line until stopped | `yes` | yes |
 
-545 tools: 526 written here, and 19 marked * made by
+555 tools: 536 written here, and 19 marked * made by
 [Anomaly](https://github.com/anomalyco/blood), the authors of Blood, and included unchanged.
 <!-- /tools -->
 

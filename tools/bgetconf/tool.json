@@ -1,0 +1,10 @@
+{
+  "about": "Prints system configuration values",
+  "group": "system",
+  "like": [
+    "getconf"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

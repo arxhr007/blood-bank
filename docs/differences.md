@@ -54,6 +54,10 @@ They cover the common options, not all of them.
 - `btsort` stops with a message when the pairs go in a circle; GNU `tsort` also prints an order.
 - `bsha1sum -c`, `bsha512sum -c` and `bsha256sum -c` read `CHECKSUM  NAME` lines, not the `SHA256 (NAME) = CHECKSUM` form.
 - `bsleep` takes plain numbers with `s`, `m`, `h` or `d`, not exponents or hexadecimal.
+- `bpkill` matches plain text, not patterns. `btput` knows the common names only and writes `xterm` sequences
+  whatever `TERM` says. `bzipinfo` only lists names, and does not read Zip64 files. `brenice` takes process numbers,
+  not groups or users. `bprlimit` only shows limits. `bgetconf` knows the names in its `--help`. `bfuser` compares
+  resolved paths and has no options. `bgzcat` reads gzip only, and holds the whole file in memory.
 - `btac`, `bpaste`, `bcomm`, `bbase64` and `bxargs` read their whole input into memory.
 - `bless` searches for plain text, not patterns, and keeps what it has read in memory. It shows control
   characters instead of sending them to the terminal; only colours get through.

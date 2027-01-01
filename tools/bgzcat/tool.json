@@ -1,0 +1,11 @@
+{
+  "about": "Prints the content of gzip files",
+  "group": "data",
+  "like": [
+    "zcat"
+  ],
+  "systems": [
+    "linux",
+    "windows"
+  ]
+}

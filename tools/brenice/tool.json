@@ -1,0 +1,10 @@
+{
+  "about": "Changes the priority of running processes",
+  "group": "system",
+  "like": [
+    "renice"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

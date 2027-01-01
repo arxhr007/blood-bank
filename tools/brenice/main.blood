@@ -1,0 +1,59 @@
+/// `brenice`: changes the priority of running processes.
+namespace brenice
+
+@target(os: "linux")
+shareable extern service Sys {
+    fn set(which: i32, who: u32, priority: i32) -> i32 fails { std.os.Errno } = "setpriority";
+}
+
+/// The nice value: the 17th field after the name in `/proc/PID/stat`.
+priv fn current(pid: u64) -> Option<str> needs { std.sys.Fs } {
+    let parts: Vec<str> = more.peek("/proc/$pid/stat").split(") ")
+    if parts.len() < 2 { return .None }
+    let fields: Vec<str> = parts[parts.len() - 1].split(" ")
+    if fields.len() < 17 { return .None }
+    .Some(fields[16].clone())
+}
+
+priv fn run(args: Vec<str>) -> u8 needs { brenice.Sys, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if args.len() == 1 && args[0] == "--help" {
+        more.line("Usage: brenice [-n] PRIORITY [-p] PID...")?
+        return 0
+    }
+    let first: u64 = if args.len() > 0 && args[0] == "-n" { 1 } else { 0 }
+    if args.len() < first + 2 { return kit.usage("brenice", "expected a priority and a process number") }
+    let text: str = args[first].clone()
+    let negative: bool = text.starts_with("-")
+    let digits: str = if negative || text.starts_with("+") { text[1..text.len()].clone() } else { text.clone() }
+    let .Some(size) = more.num(digits) else { return kit.usage("brenice", "not a priority: $text") }
+    let limited: u64 = std.num.min(size, if negative { 20u64 } else { 19 })
+    let priority: i32 = if negative { 0i32 - limited.to_i32() } else { limited.to_i32() }
+    let code: u8 = 0
+    for i in first + 1..args.len() {
+        if args[i] == "-p" { continue }
+        let pid: u64 = more.num(args[i].clone()) ?? 0
+        let .Some(old) = current(pid) else {
+            std.sys.Stdio.eprintln("brenice: ${args[i]}: no such process")
+            code = 1
+            continue
+        }
+        let failed: Option<i32> = try {
+            let _ = Sys.set(0i32, pid.to_u32(), priority)?
+            .None
+        } catch { std.os.Errno { code: number } => .Some(number) }
+        if failed is .Some(number) {
+            std.sys.Stdio.eprintln("brenice: ${std.sys.io_of(number, args[i].clone())}")
+            code = 1
+        } else {
+            more.line("$pid (process ID) old priority $old, new priority $priority")?
+        }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, brenice.Sys } {
+        let args: Vec<str> = std.os.args()
+        kit.exit("brenice", try run(args))
+    }
+}

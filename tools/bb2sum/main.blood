@@ -1,0 +1,24 @@
+/// `bb2sum`: prints and checks BLAKE2b checksums.
+namespace bb2sum
+
+@derive(cli.Command)
+@cli.Command(name: "bb2sum", about: "Print BLAKE2b checksums, or check them with -c")
+priv struct Args {
+    @cli.Command(short: "c", help: "read checksums from each FILE and check them") priv check: bool,
+    @cli.Command(short: "b", help: "mark names as read in binary mode") priv binary: bool,
+    @cli.Command(help: "with -c, do not print the files that are right") priv quiet: bool,
+    @cli.Command(help: "with -c, print nothing: the exit status tells") priv status: bool,
+    @cli.Command(help: "with -c, skip files that are not there") priv ignore_missing: bool,
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let o: sums.Opts = sums.Opts { tool: "bb2sum", algo: .Blake2b, check: a.check, binary: a.binary, quiet: a.quiet, status: a.status, ignore_missing: a.ignore_missing }
+    sums.run(o, a.files)?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bb2sum", "bb2sum 0.1.0") { a => kit.exit("bb2sum", try run(a)) }
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "about": "Shows which processes have a file open",
+  "group": "system",
+  "like": [
+    "fuser"
+  ],
+  "systems": [
+    "linux"
+  ]
+}

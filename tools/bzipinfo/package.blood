@@ -1,0 +1,9 @@
+/// `bzipinfo`: lists the names in a zip file.
+Package {
+    name: "bzipinfo"
+    src: "."
+    entry: "bzipinfo.main"
+    version: "0.1.0"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "kit", caps: [.Fs, .Stdio] }]
+}

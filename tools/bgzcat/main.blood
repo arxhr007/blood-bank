@@ -1,0 +1,213 @@
+/// `bgzcat`: prints the content of gzip files.
+namespace bgzcat
+
+@derive(cli.Command)
+@cli.Command(name: "bgzcat", about: "Prints the content of gzip files")
+priv struct Args {
+    @cli.Command(positional: true, value_name: "FILE", help: "files to read, or - for standard input") priv files: Vec<str>,
+}
+
+/// Bits of a deflate stream, lowest first. `bad` is set when the input ends too soon.
+priv struct Bits { pub at: u64, pub hold: u64, pub count: u64, pub bad: bool }
+
+priv fn bits(d: [u8], mut b: Bits, n: u64) -> u64 {
+    while b.count < n {
+        if b.at >= d.len { b.bad = true; return 0 }
+        b.hold = b.hold | (d[b.at].to_u64() << b.count)
+        b.at += 1
+        b.count += 8
+    }
+    let v: u64 = b.hold & ((1u64 << n) - 1)
+    b.hold = b.hold >> n
+    b.count -= n
+    v
+}
+
+/// A canonical Huffman code: how many codes of each length, and the symbols in code order.
+priv struct Code { pub counts: Vec<u64>, pub symbols: Vec<u64> }
+
+priv fn code_of(lengths: Vec<u64>) -> Code {
+    let counts: Vec<u64> = []
+    for _ in 0..16u64 { counts.push(0) }
+    for i in 0..lengths.len() { counts[lengths[i]] += 1 }
+    let symbols: Vec<u64> = []
+    for n in 1..16u64 {
+        for i in 0..lengths.len() {
+            if lengths[i] == n { symbols.push(i) }
+        }
+    }
+    Code { counts: counts, symbols: symbols }
+}
+
+priv fn symbol(d: [u8], mut b: Bits, c: Code) -> Option<u64> {
+    let value: u64 = 0
+    let first: u64 = 0
+    let index: u64 = 0
+    for n in 1..16u64 {
+        value = value | bits(d, mut b, 1)
+        if b.bad { return .None }
+        let have: u64 = c.counts[n]
+        if value < first + have { return .Some(c.symbols[index + value - first]) }
+        index += have
+        first = (first + have) << 1u64
+        value = value << 1u64
+    }
+    .None
+}
+
+/// The lengths of the two codes that a block carries in front of its data.
+priv fn dynamic(d: [u8], mut b: Bits) -> Option<(Code, Code)> {
+    let literals: u64 = bits(d, mut b, 5) + 257
+    let distances: u64 = bits(d, mut b, 5) + 1
+    let used: u64 = bits(d, mut b, 4) + 4
+    let order: [u64; 19] = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+    let small: Vec<u64> = []
+    for _ in 0..19u64 { small.push(0) }
+    for i in 0..used { small[order[i]] = bits(d, mut b, 3) }
+    if b.bad { return .None }
+    let lengths_code: Code = code_of(small)
+    let all: Vec<u64> = []
+    while all.len() < literals + distances {
+        let .Some(s) = symbol(d, mut b, lengths_code) else { return .None }
+        if s < 16 { all.push(s); continue }
+        if s == 16 && all.len() == 0 { return .None }
+        let value: u64 = if s == 16 { all[all.len() - 1] } else { 0 }
+        let times: u64 = if s == 16 { 3 + bits(d, mut b, 2) } else if s == 17 { 3 + bits(d, mut b, 3) } else { 11 + bits(d, mut b, 7) }
+        for _ in 0..times { all.push(value) }
+    }
+    if all.len() != literals + distances { return .None }
+    let first: Vec<u64> = []
+    let second: Vec<u64> = []
+    for i in 0..all.len() {
+        if i < literals { first.push(all[i]) } else { second.push(all[i]) }
+    }
+    .Some((code_of(first), code_of(second)))
+}
+
+priv fn fixed() -> (Code, Code) {
+    let first: Vec<u64> = []
+    for i in 0..288u64 { first.push(if i < 144 { 8u64 } else if i < 256 { 9 } else if i < 280 { 7 } else { 8 }) }
+    let second: Vec<u64> = []
+    for _ in 0..30u64 { second.push(5) }
+    (code_of(first), code_of(second))
+}
+
+/// The data of one block with codes `lit` and `dist`; `false` when it is damaged.
+priv fn block(d: [u8], mut b: Bits, lit: Code, dist: Code, mut out: std.bytes.Bytes, start: u64) -> bool {
+    let base: [u64; 29] = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258]
+    let more_bits: [u64; 29] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0]
+    let far: [u64; 30] = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577]
+    while true {
+        let .Some(s) = symbol(d, mut b, lit) else { return false }
+        if s == 256 { return true }
+        if s < 256 { out.push_byte(s.to_u8()); continue }
+        if s > 285 { return false }
+        let length: u64 = base[s - 257] + bits(d, mut b, more_bits[s - 257])
+        let .Some(t) = symbol(d, mut b, dist) else { return false }
+        if t > 29 { return false }
+        let extra: u64 = if t < 2 { 0u64 } else { t / 2 - 1 }
+        let back: u64 = far[t] + bits(d, mut b, extra)
+        if b.bad || back > out.len() - start { return false }
+        for _ in 0..length {
+            let c: u8 = out.view_of()[out.len() - back]
+            out.push_byte(c)
+        }
+    }
+    false
+}
+
+priv fn inflate(d: [u8], mut b: Bits, mut out: std.bytes.Bytes) -> bool {
+    let start: u64 = out.len()
+    while true {
+        let last: u64 = bits(d, mut b, 1)
+        let kind: u64 = bits(d, mut b, 2)
+        if b.bad || kind == 3 { return false }
+        if kind == 0 {
+            b.hold = 0
+            b.count = 0
+            if b.at + 4 > d.len { return false }
+            let size: u64 = d[b.at].to_u64() | (d[b.at + 1].to_u64() << 8u64)
+            let check: u64 = d[b.at + 2].to_u64() | (d[b.at + 3].to_u64() << 8u64)
+            b.at += 4
+            if (size ^ check) != 65535 || b.at + size > d.len { return false }
+            out.push_bytes(d[b.at..b.at + size])
+            b.at += size
+        } else if kind == 1 {
+            let (lit, dist): (Code, Code) = fixed()
+            if !block(d, mut b, lit, dist, mut out, start) { return false }
+        } else {
+            let .Some(pair) = dynamic(d, mut b) else { return false }
+            if !block(d, mut b, pair.0, pair.1, mut out, start) { return false }
+        }
+        if last == 1 { return true }
+    }
+    false
+}
+
+priv fn crc32(d: [u8]) -> u64 {
+    let table: [u64; 256] = [0u64; 256]
+    for i in 0..256u64 {
+        let c: u64 = i
+        for _ in 0..8u64 { c = if (c & 1u64) == 1 { 3988292384u64 ^ (c >> 1u64) } else { c >> 1u64 } }
+        table[i] = c
+    }
+    let crc: u64 = 4294967295
+    for x in d { crc = table[(crc ^ x.to_u64()) & 255u64] ^ (crc >> 8u64) }
+    crc ^ 4294967295u64
+}
+
+priv fn word(d: [u8], at: u64) -> u64 {
+    d[at].to_u64() | (d[at + 1].to_u64() << 8u64) | (d[at + 2].to_u64() << 16u64) | (d[at + 3].to_u64() << 24u64)
+}
+
+/// The content of every gzip member in `d` (RFC 1952), or nothing when any is damaged.
+pub fn gunzip(d: [u8]) -> Option<std.bytes.Bytes> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let at: u64 = 0
+    while at < d.len {
+        // Zeros after the last member are padding.
+        if at > 0 && d[at] == 0u8 { break }
+        if at + 18 > d.len || d[at] != 31u8 || d[at + 1] != 139u8 || d[at + 2] != 8u8 { return .None }
+        let flags: u8 = d[at + 3]
+        let p: u64 = at + 10
+        if (flags & 4u8) != 0u8 { p += 2 + d[p].to_u64() + (d[p + 1].to_u64() << 8u64) }
+        for bit in [8u8, 16u8] {
+            if (flags & bit) != 0u8 {
+                while p < d.len && d[p] != 0u8 { p += 1 }
+                p += 1
+            }
+        }
+        if (flags & 2u8) != 0u8 { p += 2 }
+        let b: Bits = Bits { at: p, hold: 0, count: 0, bad: false }
+        let from: u64 = out.len()
+        if !inflate(d, mut b, mut out) || b.at + 8 > d.len { return .None }
+        if crc32(out.view_range(from, out.len())) != word(d, b.at) || ((out.len() - from) & 4294967295u64) != word(d, b.at + 4) { return .None }
+        at = b.at + 8
+    }
+    if d.len == 0 { return .None }
+    .Some(out)
+}
+
+priv fn run(a: Args) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+
+    let code: u8 = 0
+    for f in kit.inputs(a.files) {
+        try {
+            let d: std.bytes.Bytes = kit.read_all(f)?
+            match gunzip(d.view_of()) {
+                .Some(out) => std.sys.Stdio.write_out(out.view_of())?,
+                .None => {
+                    std.sys.Stdio.eprintln("bgzcat: $f: not in gzip format, or damaged")
+                    code = 1
+                },
+            }
+        } catch { e => { kit.report("bgzcat", e)?; code = 1 } }
+    }
+    code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        cli.run_as<Args>("bgzcat", "bgzcat 0.1.0") { a => kit.exit("bgzcat", try run(a)) }
+    }
+}
